@@ -1,5 +1,15 @@
 # Faultline — page contracts
 
+## Chat · Use these results · 21 December 2026
+
+After a workbook answer, “Turn these results into an HTML dashboard” uses the same saved result references as “these figures”. Check the overview and full analysis. A different calculation or filter still needs analysis. No change to paper layouts.
+
+## My work · Change the proposed direction · 21 December 2026
+
+Compare the Engineering and Packaging reliability Lever Trees, then ask Luna to join them. Before opening the map, say “Actually, the other way round”. Check both endpoints, reload the conversation, then say “Cancel that connection”. Reopening must show no pending review. Try again and choose Review connection. Only Connect trees changes the map. Check both directions in luna-my-objective. The room demo shows the same correction and cancellation. Printed trees stay unchanged until a confirmed edit.
+
+In ordinary conversation, read an older message while text arrives, then return to the end. Check both positions while resizing the conversation. The stream test measures reply growth separately from available height.
+
 ## My work and two related trees · 20 December 2026
 
 Type different unsent ideas on two pinned objectives. Open one and compare two named Lever Trees. Reopen that same conversation and say “Join those two”. Review connection should show the first tree above the second. Connect trees should be the first write to the map. Check a changed source and a different customer cannot reuse this pair. “Merge those two” after the comparison instead offers a new draft and preserves both originals.

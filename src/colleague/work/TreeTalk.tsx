@@ -14,7 +14,7 @@ import {outline,prompt,proposalFor} from './treeAdvice';
 import type {Plan} from './tracker';
 
 type Suggestion=Omit<ReturnType<typeof proposalFor>,'next'>&{next:Plan;base:Plan;title:string;entry?:string;workTitle?:string;progress?:string};
-export type TalkDraft={input:string;treePair?:import('./treePair').TreePair;pendingBoard?:import('./workspaceDraft').BoardQuestion;top?:number;follow?:boolean};
+export type TalkDraft={input:string;connection?:import('./treeJoin').PendingConnection;treePair?:import('./treePair').TreePair;pendingBoard?:import('./workspaceDraft').BoardQuestion;top?:number;follow?:boolean};
 export function TreeTalk({opening,remember,design,modelHistory,compose,card,saving,draft,branches,scope,quickReview,checkSnapshot,daily,book,brief,work,plan,title,selected,apply,privateWork,undo,history,setHistory}:{
   opening?:import('./homeDesign').DesignRequest;
   design?:(question:string)=>string|undefined;modelHistory?:string[];compose?:(words:string,signal:AbortSignal,preview:(message:string)=>void)=>Promise<string|undefined>;

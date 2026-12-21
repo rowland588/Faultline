@@ -69,7 +69,8 @@ try {
   });
   await t.go('#/ai?c='+cid);
   const ask=async words=>{await page.locator('.ai-box').fill(words);await page.getByRole('button',{name:'Send',exact:true}).click();};
-  await ask('Turn these visuals into an HTML dashboard');
+  await ask(dense?'Turn these visuals into an HTML dashboard':'Turn these results into an HTML dashboard');
+  assert.equal(modelRequest,undefined,'A direct conversion should use the existing results');
   const preview=page.locator('[data-artifact-preview]');
   if(!await preview.isVisible({timeout:1200})) {
     const receipt=page.locator('.luna-file-receipt').last();

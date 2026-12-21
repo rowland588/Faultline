@@ -84,6 +84,9 @@ const addFollowup = /^(?:luna[, ]+)?(?:add|bring in|compare|show) (?:the |a )?fo
 /** A short, deliberate reply once playback has ended can repeat words from Luna's offer. */
 const discussTrees = /^(?:luna[, ]+)?(?:compare|discuss|show me) (?:the )?(?:lever trees )?engineering and packaging reliability(?: lever trees)?$/i;
 const joinTrees = /^(?:luna[, ]+)?(?:please )?join those two(?: lever trees| trees)?$/i;
+const reverseTrees = /^(?:luna[, ]+)?(?:actually[, ]+)?the other way (?:a)?round$/i;
+const cancelTrees = /^(?:luna[, ]+)?(?:please )?cancel (?:that|the) connection$/i;
+const treeReview = 'Example · Review connection';
 const treeDiscussion = 'Example · Engineering and Packaging reliability';
 const showObjectives = /^(?:luna[, ]+)?(?:please )?show (?:me )?my objectives$/i;
 const pressBoardRequest = /^(?:luna[, ]+)?(?:please )?simplify (?:the |our )?busy press[ -]shop white ?board$/i;
@@ -91,7 +94,7 @@ const boardRequest = /\b(?:build|show|make|create|design|draw|sketch) (?:me |us 
 const packRequest = /^(?:luna[, ]+)?(?:show|make|create|build) (?:me )?(?:the |an? )?(?:A3 )?investigation pack$/i;
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || discussTrees.test(s) || joinTrees.test(s) || showObjectives.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || discussTrees.test(s) || joinTrees.test(s) || reverseTrees.test(s) || cancelTrees.test(s) || showObjectives.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
@@ -296,14 +299,28 @@ export async function demoAnswer(
       { label: 'Packaging reliability', value: 'Prevent repeat stops on the wrapper' },
     ] }, words: 'Engineering sets the goal. Preventing repeat wrapper stops helps keep that equipment available. Try “Join those two”.' };
   }
-  if (joinTrees.test(s)) {
-    if (state.view !== 'analysis' || state.analysis?.question !== treeDiscussion)
-      return { ...state, playing: false, words: 'Which two Lever Trees? Try “Compare the Engineering and Packaging reliability Lever Trees”.' };
-    return { ...state, playing: false, view: 'analysis', analysis: { question: 'Example · Review connection', rows: [
-      { label: 'Link below', value: 'Engineering' },
-      { label: 'Supporting tree', value: 'Packaging reliability' },
-      { label: 'Open on', value: 'Goal · Prevent repeat stops on the wrapper' },
-    ] }, words: 'Nothing has been saved. Choose Review connection in chat. Check the direction in the Strategy map, then choose Connect trees to save the link. A merge creates a separate draft and leaves both originals intact.' };
+  if (joinTrees.test(s) || reverseTrees.test(s) || cancelTrees.test(s)) {
+    const reviewing = state.view === 'analysis' && state.analysis?.question === treeReview;
+    if (joinTrees.test(s)) {
+      if (state.view !== 'analysis' || state.analysis?.question !== treeDiscussion)
+        return { ...state, playing: false, words: 'Which two Lever Trees? Try “Compare the Engineering and Packaging reliability Lever Trees”.' };
+    } else if (!reviewing) {
+      return { ...state, playing: false, words: 'There’s no proposed connection to change. Which two Lever Trees should we discuss?' };
+    }
+    if (cancelTrees.test(s)) {
+      return { ...state, playing: false, view: 'analysis', analysis: { question: 'Example · Connection cancelled', rows: [
+        { label: 'Engineering and Packaging reliability', value: 'Both trees unchanged' },
+      ] }, words: 'I cancelled the proposed connection. Nothing has been saved.' };
+    }
+    const reversed = reviewing && state.analysis?.rows[0]?.value === 'Engineering';
+    return { ...state, playing: false, view: 'analysis', analysis: { question: treeReview, rows: [
+      { label: 'Link below', value: reversed ? 'Packaging reliability' : 'Engineering' },
+      { label: 'Supporting tree', value: reversed ? 'Engineering' : 'Packaging reliability' },
+      { label: 'Open on', value: reversed ? 'Goal · Keep critical equipment available' : 'Goal · Prevent repeat stops on the wrapper' },
+    ] }, words: (reviewing ? 'I swapped the two trees in the proposal. ' : '') +
+      'Nothing has been saved. Choose Review connection in chat. Check the direction in the Strategy map, then choose Connect trees to save the link. ' +
+      (reviewing ? 'To drop the proposal, say “Cancel that connection”.' :
+        'A merge creates a separate draft and leaves both originals intact. Try “Actually, the other way round”.') };
   }
   if (showObjectives.test(s)) {
     const question = 'Who tells the line what we decided?';

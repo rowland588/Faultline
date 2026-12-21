@@ -75,7 +75,7 @@ export function visualsOf(turn: ColleagueTurn, request: string, outs: VisualOutp
 /** Only direct conversions of existing work go to the local exporter. Bespoke analysis stays with Luna. */
 export function dashboardRequest(text: string) {
   const words = text.toLowerCase().trim().replace(/^(?:hey\s+)?luna[,\s]+/, '').replace(/[.!?]+$/, '').replace(/\s+/g, ' ');
-  return /^(?:(?:please|can you|could you|would you)\s+)*(?:turn|convert|make|create|build|save|put|export)\s+(?:(?:me|us)\s+)?(?:(?:these|those|the|this|that|my|our|all the|all these|all those)\s+(?:graphs?|charts?|diagrams?|visuals?|figures?|report|presentation)|them|it|this|that)?\s*(?:(?:as|into|in|to)\s+)?(?:a |an |the )?(?:interactive |animated )?(?:html\s+)?dashboard(?:\s+(?:of|from|with|for)\s+(?:these|those|the|this|that)(?:\s+(?:graphs?|charts?|diagrams?|visuals?|figures?|report|presentation))?)?(?:\s+(?:in|to) artifacts)?(?:,? please)?$/i.test(words);
+  return /^(?:(?:please|can you|could you|would you)\s+)*(?:turn|convert|make|create|build|save|put|export)\s+(?:(?:me|us)\s+)?(?:(?:these|those|the|this|that|my|our|all the|all these|all those)\s+(?:graphs?|charts?|diagrams?|visuals?|figures?|results?|report|presentation)|them|it|this|that)?\s*(?:(?:as|into|in|to)\s+)?(?:a |an |the )?(?:interactive |animated )?(?:html\s+)?dashboard(?:\s+(?:of|from|with|for)\s+(?:these|those|the|this|that)(?:\s+(?:graphs?|charts?|diagrams?|visuals?|figures?|results?|report|presentation))?)?(?:\s+(?:in|to) artifacts)?(?:,? please)?$/i.test(words);
 }
 
 export function galleryRef(id: string, label = 'Visuals'): WorkRef { return { kind: 'visuals', id, label, href: '' }; }

@@ -1,5 +1,15 @@
 # Luna — current state, 2 December 2026
 
+## Workbook dashboard from a reply · 21 December 2026
+
+The chat exporter now recognises a direct request for these results in either order. Check the weekly dashboard with its existing results and no further model turn. In the FMEA browser test run the clock between the two explicit deadlines. The live overdue rule correctly flagged the former future date on 21 December.
+
+## My work · Correct before connecting · 21 December 2026
+
+Previously the next instruction cleared the local review and a reversal fell through to chat. A private pending connection now records the two endpoints, source revisions, scope and completed turn. Recheck them before offering review again. Swapping keeps the branch with its tree. Cancel or leave the proposal for another discussion without saving a link. Approval stays in the Strategy map. Test a reload before and after cancellation. The integrated room demo includes the correction.
+
+An intermittent desktop read-back test took two separate measurements while the conversation height could change by 89 px. Check the growing reply over stable frames and deliberately resize both while following and while reading older messages. See #221 for release evidence, including limits of scripted responses.
+
 ## Discuss two Lever Trees in My work · 20 December 2026
 
 A short follow-up used to lose the two named trees. Compare only the two requested outlines. A completed comparison keeps their IDs and revisions in the private thread. Recheck the preceding user turn, owner, customer, objective, branch and both records before proposing a connection or separate merged draft. Review the direction before saving. The existing map is still the only place to confirm a link. Reopening never repeats a request. Every pinned objective has its own composer. See #221 for synthetic checks and release evidence.

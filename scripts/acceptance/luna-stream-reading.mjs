@@ -66,29 +66,54 @@ for (const width of [390,1440]){
    await checkDraft('while streaming');
    const list=page.locator('.ai-turns:visible').first();
    const metrics=()=>list.evaluate(el=>[el.scrollTop,el.scrollHeight-el.clientHeight]);
-   const atEnd=(previous=500)=>page.waitForFunction(limit=>{
-     const el=[...document.querySelectorAll('.ai-turns')].find(el=>el.clientHeight>0);
-     return el && el.scrollHeight>el.clientHeight+limit && el.scrollHeight-el.clientHeight-el.scrollTop<=48;
-   },previous,{timeout:5000});
+   // A transient composer resize can change the available height without
+   // adding any words. Read a settled position and the actual reply together.
+   const atEnd=(previous=500,replyHeight=0)=>list.evaluate(async(el,[limit,prior])=>{
+     const until=performance.now()+5000;
+     let last;
+     do{
+       await new Promise(requestAnimationFrame);
+       const sample=[el.scrollTop,el.scrollHeight-el.clientHeight,el.lastElementChild.offsetHeight];
+       const [top,end,height]=sample;
+       if(end>limit&&end-top<=48&&height>prior&&last?.every((n,i)=>n===sample[i]))return sample;
+       last=sample;
+     }while(performance.now()<until);
+     throw Error('Reply did not settle at the bottom: '+JSON.stringify(last));
+   },[previous,replyHeight]);
+   const resize=async reading=>{
+     const height=await list.evaluate(el=>{
+       const start=el.clientHeight;
+       el.style.maxHeight=(start-89)+'px';
+       return start;
+     });
+     try{
+       assert.ok(await list.evaluate(el=>el.clientHeight)<height,'Exercise a smaller conversation area');
+       if(!reading)await atEnd();
+       else {
+         await list.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true)))));
+         assert.ok(Math.abs((await metrics())[0]-172)<=1,'Preserve the older message while resizing');
+       }
+     }finally{await list.evaluate(el=>el.style.removeProperty('max-height'));}
+   };
    await page.evaluate(()=>document.fonts.ready.then(()=>true));
-   await atEnd();
-   const initial=await metrics();
+   const initial=await atEnd();
    await list.evaluate(el=>{el.scrollTo({top:172,behavior:'instant'})});
    await page.waitForTimeout(250);
    const before=await metrics();
+   await resize(true);
    await page.evaluate(()=>window.part({delta:' Compare the gas readings.'}));
    await page.getByText('Compare the gas readings.',{exact:false}).last().waitFor({timeout:5000});
    await page.waitForTimeout(350);
    const after=await metrics();
    await list.evaluate(el=>el.scrollTo({top:el.scrollHeight,behavior:'instant'}));
-   await atEnd();
    // Record the settled height immediately before adding more lines. Loading
    // fonts and the initial composer resize can shrink the first measurement.
-   const baseline=await metrics();
+   const baseline=await atEnd();
    await page.evaluate(()=>window.part({delta:' Check the burner settings.'.repeat(85)}));
    await page.getByText('Check the burner settings.',{exact:false}).last().waitFor({timeout:5000});
-   await atEnd(Math.max(baseline[1],initial[1]));
-   const resumed=await metrics();
+   const resumed=await atEnd(Math.max(baseline[1],initial[1]),baseline[2]);
+   await resize(false);
+   await atEnd();
    await list.evaluate(el=>el.scrollTo({top:172,behavior:'instant'}));
    await page.waitForTimeout(150);
    await page.locator('.ai-send.is-stop:visible').first().click();

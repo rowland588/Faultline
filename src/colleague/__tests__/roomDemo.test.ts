@@ -176,6 +176,8 @@ describe('Luna audience demonstration', () => {
     expect(state?.analysis?.rows[1].value).toContain('contents unchecked');
   });
   it('offers the discussed trees for review and keeps a merge separate from a link', async () => {
+    vi.mocked(saveRoomArtifact).mockClear();
+    vi.mocked(invokeColleague).mockClear();
     const compare = 'Compare the Engineering and Packaging reliability Lever Trees';
     const join = 'Join those two';
     expect(demoVoiceChoice(compare)).toBe(true);
@@ -192,6 +194,27 @@ describe('Luna audience demonstration', () => {
     ]);
     expect(review?.words).toMatch(/Nothing has been saved.*Review connection.*Connect trees to save the link/);
     expect(review?.words).toContain('A merge creates a separate draft and leaves both originals intact');
+    if (!review) throw new Error('Expected a proposed connection');
+    const reverse = 'Actually, the other way round';
+    const cancel = 'Cancel that connection';
+    for (const words of [reverse, cancel]) {
+      expect(demoVoiceChoice(words)).toBe(true);
+      expect((await demoAnswer(discussion, words))?.words).toContain('no proposed connection');
+    }
+    const swapped = await demoAnswer(review, reverse);
+    if (!swapped) throw new Error('Expected the reversed proposal');
+    expect(swapped.analysis?.rows).toEqual([
+      { label: 'Link below', value: 'Packaging reliability' },
+      { label: 'Supporting tree', value: 'Engineering' },
+      { label: 'Open on', value: 'Goal · Keep critical equipment available' },
+    ]);
+    expect(swapped.words).toMatch(/Nothing has been saved.*Review connection.*Connect trees to save the link/);
+    expect((await demoAnswer(swapped, reverse))?.analysis).toEqual(review.analysis);
+    const cancelled = await demoAnswer(swapped, cancel);
+    if (!cancelled) throw new Error('Expected the cancellation');
+    expect(cancelled.words).toContain('cancelled the proposed connection. Nothing has been saved.');
+    expect((await demoAnswer(cancelled, reverse))?.words).toContain('no proposed connection');
+    expect(saveRoomArtifact).not.toHaveBeenCalled();
     expect(invokeColleague).not.toHaveBeenCalled();
   });
   it('shows how to bring an existing tree into My objectives and start a discussion', async () => {

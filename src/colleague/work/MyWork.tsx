@@ -161,7 +161,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
         if(!saved)warn('Can’t read drafts on this device. Saved work is still available.');
         else{
           const inProgress=(s:WorkspaceSession)=>s.item?.dirty||s.draft.input.trim()||s.choice?.edit?.board||
-            s.draft.pendingBoard?.end===discussionOnly(s.history).length;
+            s.draft.connection?.end===discussionOnly(s.history).length||s.draft.pendingBoard?.end===discussionOnly(s.history).length;
           const pending=saved.map(point=>point.session).filter(inProgress);
           setThreads(new Map(saved.map(p=>p.session).filter(s=>s.objective).map(s=>[s.objective||'',s])));
           setActiveThread(pending.find(s=>!s.objective)||newSession());

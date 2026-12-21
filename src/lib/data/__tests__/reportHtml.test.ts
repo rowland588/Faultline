@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { runQuery, type Measure } from '../../workbook/query';
+import { readTiny } from '../../workbook/__tests__/tinyBook';
 import { dashboardGap, dashboardFinding } from '../dashboardAnalysis';
 import { dashboardStatuses } from '../dashboardTargets';
 import { reportHtml } from '../reportHtml';
@@ -62,6 +64,64 @@ describe('Luna standalone HTML', () => {
     expect(card(await render(mixed,{'R1/0':{direction:'at-least',value:5}}),0)).not.toContain('data-secondary');
     const countOnly={...mixed,query:{measures:[{op:'count'}]},result:{...mixed.result,measures:['rows'],totals:[4]}};
     expect(card(await render(countOnly),0)).not.toContain('data-secondary');
+  });
+
+  it('retains the two-column headings for distinct batch codes and preserves a mixed form', async () => {
+    const {p} = await readTiny({
+      Runs: [['Batch code','Minutes'],['P1',12],['P2',10],['P3',0],['P4',4]],
+      Signoff: [['Operator ID','Pat'],['Area','South'],['Checked',12],['Rejected',1],['Action','Recheck']],
+    });
+    expect(p.sheets[0].columns.map(c=>c.name)).toEqual(['Batch code','Minutes']);
+    expect(p.sheets[0].rows).toBe(4);
+    expect(p.sheets[1].form).toBe(true);
+  });
+
+  it('keeps distinct quality tickets on the overview when corrected giveaway tickets are supporting counts', async () => {
+    const board: ConvReport = {...report, title:'Packing review', sections:[
+      {id:'A', kind:'table', heading:'Giveaway', resultId:'G'},
+      {id:'B', kind:'table', heading:'Quality', resultId:'Q'},
+    ]};
+    const tickets: Measure = {op:'distinct', column:'Ticket ID'};
+    async function render(corrected: boolean) {
+      const {store, p} = await readTiny({
+        Giveaway: [
+          ['Ticket ID', 'Grams'], ['A', 12], ['A', 6], ['B', 0], ['C', corrected ? 9 : null],
+        ],
+        Quality: [
+          ['Ticket ID', 'Inspection'], ['A', 'Initial'], ['A', 'Repeat'], ['D', 'Initial'],
+        ],
+      }, 'Packing.xlsx');
+      async function ask(id: string, sheet: string, measures: Measure[]): Promise<DataResult> {
+        const query = {sheet, measures};
+        return {id, title:sheet, at:1, query, result:await runQuery(store, p, query),
+          source:{kind:'workbook', id:corrected ? 'revision' : 'original', name:p.name}};
+      }
+      // Four quantity measures could fill the overview on their own.
+      const grams = await ask('G', 'Giveaway', [tickets, {op:'count',column:'Grams'},
+        {op:'sum',column:'Grams'}, {op:'avg',column:'Grams'}, {op:'max',column:'Grams'}, {op:'min',column:'Grams'}]);
+      const quality = await ask('Q', 'Quality', [tickets]);
+      const html = await reportHtml({report:board, dashboard:true, printed:'Today', charts:new Map(),
+        results:new Map([['G', grams], ['Q', quality]])}).text();
+      const card = (id:string, index:number) => html.match(new RegExp(
+        '<details class="metric-drill"[^>]*data-result="'+id+'" data-measure="'+index+'"><summary>.*?</summary>'))?.[0];
+      // Three giveaway tickets support a weight total. Two quality tickets are the KPI despite three inspections.
+      expect(card('G',0)).toContain('data-secondary');
+      expect(card('G',0)).toContain('<strong>3</strong>');
+      expect(card('G',1)).toContain('data-secondary');
+      expect(card('G',2)).not.toContain('data-secondary');
+      expect(card('Q',0)).toContain('<strong>2</strong>');
+      expect(card('Q',0)).not.toContain('data-secondary');
+      return {sum:card('G',2), recorded:card('G',1)};
+    }
+
+    const before = await render(false);
+    expect(before.recorded).toContain('<strong>3</strong>');
+    expect(before.sum).toContain('<strong>18</strong>');
+    expect(before.sum).toContain('Partial · 1 of 4 excluded');
+    const after = await render(true);
+    expect(after.recorded).toContain('<strong>4</strong>');
+    expect(after.sum).toContain('<strong>27</strong>');
+    expect(after.sum).not.toContain('data-coverage-warning');
   });
 
   it('keeps negative values visible when refreshed data no longer fits a pie chart', async () => {

@@ -1,6 +1,6 @@
 import {comparison,pairPointer,type PairContext} from '../treePair';
 import {describe,expect,it} from 'vitest';
-import {treeJoin} from '../treeJoin';
+import {treeJoin,correctConnection,pendingConnection,reviewedConnection} from '../treeJoin';
 import type {Plan,Stream} from '../tracker';
 
 const row=(id:string,title:string,plan:Partial<Plan>={}):Stream=>({
@@ -144,3 +144,46 @@ describe('Continue a two-tree design discussion',()=>{
   });
 });
 
+
+describe('Correcting a proposed tree connection in the same discussion',()=>{
+  const words='Connect branch 1 of Shift basics Lever Tree to step 1.1 of Quality Lever Tree';
+  const request=join(words);
+  const ctx={objective:'c',node:'sc',history:[] as string[]};
+  const ref=request?.edge&&pendingConnection(rows,'me','site',ctx,request.edge);
+  const done={...ctx,history:['You · '+words,'Luna · '+request?.message]};
+  const current=reviewedConnection(rows,'me','site',done,structuredClone(ref));
+  const reverse='Actually, the other way round.';
+  it('swaps the numbered endpoints, reopens, swaps back or cancels without touching the originals',()=>{
+    const before=structuredClone(rows);
+    expect(current?.edge).toEqual({...goals,branch:'ca',focus:'sb'});
+    const result=correctConnection(reverse,current);
+    expect(result?.edge).toEqual({parent:'b',branch:'sb',child:'a',focus:'ca'});
+    expect(result?.message).toContain('Quality (1.1)');
+    const next=result?.edge&&pendingConnection(rows,'me','site',done,result.edge);
+    const reopened=reviewedConnection(rows,'me','site',{...done,history:[...done.history,'You · '+reverse,'Luna · '+result?.message]},next);
+    expect(correctConnection('Could you swap them please?',reopened)?.edge).toEqual(current?.edge);
+    expect(correctConnection('Cancel that connection',reopened)?.message).toMatch(/cancelled/i);
+    expect(correctConnection('Cancel that connection',reopened)?.edge).toBeUndefined();
+    expect(rows).toEqual(before);
+  });
+  it('checks both trees, both endpoints, the thread and the most recent response before displaying a review',()=>{
+    expect(ref).toBeDefined();
+    for(const key of ['a','b']){
+      for(const change of [{revision:4},{owner_id:'else'},{customer:'else'},{plan:{...a.plan,conditions:[],steps:[]}}]){
+        const other=rows.map(r=>r.id===key?{...r,...change}:r);
+        expect(reviewedConnection(other,'me','site',done,ref)).toBeUndefined();
+      }
+    }
+    for(const change of [{node:'purpose'},{objective:'b'},{history:done.history.slice(0,1)},
+      {history:[...done.history,'You · explain more','Luna · Done']},{history:[done.history[0],'Luna · wrong tree']}]){
+      expect(reviewedConnection(rows,'me','site',{...done,...change},ref)).toBeUndefined();
+    }
+    expect(reviewedConnection(rows,'me','other',done,ref)).toBeUndefined();
+    expect(reviewedConnection(rows,'other','site',done,ref)).toBeUndefined();
+    expect(correctConnection(reverse,undefined)?.edge).toBeUndefined();
+    expect(correctConnection('Reverse the connection',undefined)?.message).toContain('no current connection');
+    for(const phrase of ['Don’t reverse it','Reverse the chart','Cancel the document','Swap them and publish']){
+      expect(correctConnection(phrase,current)).toBeUndefined();
+    }
+  });
+});

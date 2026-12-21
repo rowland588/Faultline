@@ -226,31 +226,73 @@ try{
   assert.equal(calls.length,1);
   console.log('PASS Branch 1.1 files one private Escalation card in Evidence without the trainer answer or a model call',width);
 
-  await ask(discussion);
-  await log.getByText('Luna · '+advice,{exact:true}).waitFor();
-  assert.equal(calls.length,2);
-  assert.equal(calls[1].workspace,'discussion');
-  assert.match(calls[1].turns[0].text,/Keep critical equipment available/);
-  assert.match(calls[1].turns[0].text,/Prevent repeat stoppages/);
-  assert.doesNotMatch(calls[1].turns[0].text,/Return the escalation decision|Get the basics right/);
-  assert.ok(calls[1].turns.some(turn=>turn.text.includes(discussion)));
-  assert.doesNotMatch(JSON.stringify(calls[1]),/PRIVATE NOTE|Private document wording|Trainer answer|Morgan|Sample Produce/i);
-  assert.equal(await button(assistant,'Review connection').count(),0);
-  assert.deepEqual(collectionWrites,['evidence']);
-  await assistant.locator('[data-draft-sync="synced"]').waitFor({state:'attached'});
-  await page.reload();
-  await open();
-  await checkList([embedded]);
-  await button(card(embedded),'Work with Luna').click();
-  await log.getByText('You · '+discussion,{exact:true}).waitFor();
-  await log.getByText('Luna · '+advice,{exact:true}).waitFor();
-  assert.equal(await button(assistant,'Review connection').count(),0);
-  await ask('Join those two');
-  await button(assistant,'Review connection').click();
-  assert.equal(calls.length,2,'The restored discussion should resolve the two trees without another model call');
+  const review=button(assistant,'Review connection');
   const map=page.getByRole('dialog',{name:'Strategy map',exact:true});
-  await map.getByRole('heading',{name:'Link below Engineering',exact:true}).waitFor();
-  assert.equal(await map.getByRole('combobox',{name:'Supporting tree',exact:true}).inputValue(),unselected.id);
+  const unchanged=()=>{
+    checkStored(true);
+    assert.deepEqual(collectionWrites,['evidence']);
+    assert.deepEqual(collections,[evidence]);
+  };
+  const compare=async expectedCalls=>{
+    const answers=log.getByText('Luna · '+advice,{exact:true});
+    const before=await answers.count();
+    await ask(discussion);
+    await answers.nth(before).waitFor();
+    assert.equal(calls.length,expectedCalls);
+    const request=calls.at(-1);
+    assert.equal(request.workspace,'discussion');
+    assert.match(request.turns[0].text,/Keep critical equipment available/);
+    assert.match(request.turns[0].text,/Prevent repeat stoppages/);
+    assert.doesNotMatch(request.turns[0].text,/Return the escalation decision|Get the basics right/);
+    assert.ok(request.turns.some(turn=>turn.text.includes(discussion)));
+    assert.doesNotMatch(JSON.stringify(request),/PRIVATE NOTE|Private document wording|Trainer answer|Morgan|Sample Produce/i);
+    assert.equal(await review.count(),0);
+    unchanged();
+  };
+  const reopen=async (lastRequest,pending=false)=>{
+    await assistant.locator('[data-draft-sync="synced"]').waitFor({state:'attached'});
+    await page.reload();
+    await open();
+    await checkList([embedded]);
+    await button(card(embedded),'Work with Luna').click();
+    await log.getByText('You · '+lastRequest,{exact:true}).last().waitFor();
+    assert.equal(await review.count(),pending?1:0);
+    assert.equal(await map.count(),0);
+    unchanged();
+  };
+  const join='Join those two';
+  const reverse='Actually, the other way round';
+  const cancel='Cancel that connection';
+  const follow=async words=>{
+    const turns=log.getByText('You · '+words,{exact:true});
+    const before=await turns.count();
+    const priorCalls=calls.length;
+    await ask(words);
+    await turns.nth(before).waitFor();
+    await review.waitFor({state:words===cancel?'detached':'visible'});
+    assert.equal(calls.length,priorCalls,words+' should not need another model call');
+    assert.equal(await map.count(),0);
+    unchanged();
+  };
+  await compare(2);
+  await reopen(discussion);
+  await log.getByText('Luna · '+advice,{exact:true}).waitFor();
+  await follow(join);
+  await follow(reverse);
+  await reopen(reverse,true);
+  await follow(cancel);
+  await reopen(cancel);
+  assert.equal(calls.length,2);
+  console.log('PASS A reversed connection can be cancelled and stays cancelled after reopening',width);
+
+  await compare(3);
+  await follow(join);
+  const reversed=width<850;
+  if(reversed)await follow(reverse);
+  const [parent,child]=reversed?[unselected,engineering]:[engineering,unselected];
+  await review.click();
+  await map.getByRole('heading',{name:'Link below '+parent.title,exact:true}).waitFor();
+  assert.equal(await map.getByRole('combobox',{name:'Supporting tree',exact:true}).inputValue(),child.id);
   assert.equal(await map.getByRole('combobox',{name:'Open on',exact:true}).inputValue(),'purpose');
   assert.deepEqual(collectionWrites,['evidence']);
   assert.deepEqual(collections,[evidence]);
@@ -261,12 +303,12 @@ try{
   assert.deepEqual(collections[0],evidence);
   assert.deepEqual(collections[1].plan.collection,{
     type:'strategy',title:'Strategy map',entries:[],
-    strategy:{links:[{parent:engineering.id,branch:'purpose',child:unselected.id,focus:'purpose'}]},
+    strategy:{links:[{parent:parent.id,branch:'purpose',child:child.id,focus:'purpose'}]},
   });
   await button(map,'Close map').click();
   await map.waitFor({state:'hidden'});
   checkStored(true);
-  assert.equal(calls.length,2);
+  assert.equal(calls.length,3);
   assert.deepEqual(t.errors,[]);
-  console.log('PASS Join those two uses the restored discussion without a model call and only Connect trees saves the link',width);
+  console.log('PASS Only Connect trees saves the reviewed direction without another model call',parent.title,'→',child.title,width);
 }finally{await t.browser.close();}
