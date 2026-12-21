@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## My work → Lever Trees → client review
+
+Open a tree by name and expand a condition. Explore a supporting tree. Zoom out or follow Supports to return. In My work or Lever Trees, Resume remembers the originating condition in this tab. This leaves My objectives unchanged. Under Tree options choose Preview for client. Where available, tick Now to include the current context and select any dependencies separately. Check Where we are now in the preview before printing or approving the client window. Notes and history stay private.
+
 ## My work · return from a study
 
 In a saved visual Lever Tree, expand Evidence and choose Open source. Back from the study returns to the same Evidence in this tab if the branch, link and access remain. In Documents, if a newer form edition is found during save, compare its headings and choose Save as separate edition to keep both. Closing keeps the draft in the same tab. Screen navigation only. Existing downloaded documents and PDFs retain their original editions.
