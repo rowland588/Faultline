@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Workbook dashboard from a reply · 21 December 2026
+
+The chat exporter now recognises a direct request for these results in either order. Check the weekly dashboard with its existing results and no further model turn. In the FMEA browser test run the clock between the two explicit deadlines. The live overdue rule correctly flagged the former future date on 21 December.
+
 ## My work · Correct before connecting · 21 December 2026
 
 Previously the next instruction cleared the local review and a reversal fell through to chat. A private pending connection now records the two endpoints, source revisions, scope and completed turn. Recheck them before offering review again. Swapping keeps the branch with its tree. Cancel or leave the proposal for another discussion without saving a link. Approval stays in the Strategy map. Test a reload before and after cancellation. The integrated room demo includes the correction.

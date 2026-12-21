@@ -37,6 +37,9 @@ const ctx = await browser.newContext({ serviceWorkers: 'block', viewport: { widt
 await ctx.route('**://*.supabase.co/**', r => r.abort());
 await ctx.addInitScript(([k, s]) => { try { localStorage.setItem(k, JSON.stringify(s)); } catch { /* private mode */ } }, [`sb-${REF}-auth-token`, SESSION]);
 const page = await ctx.newPage();
+// Exercise the original open, overdue and completed states between the
+// October and December deadlines regardless of the runner's calendar.
+await page.clock.install({time:new Date('2026-11-15T12:00:00Z')});
 const errors = [];
 page.on('pageerror', e => errors.push(e.message.split('\n')[0]));
 page.on('console', m => { if (m.type() === 'error' && !IGNORE.test(m.text()) && !/same key/.test(m.text())) errors.push(`console: ${m.text().slice(0, 200)}`); });
