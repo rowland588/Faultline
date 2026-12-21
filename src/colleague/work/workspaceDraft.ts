@@ -1,3 +1,4 @@
+import {combineLinked,linkedTreeRequest,strategyRecord} from './linkedTree';
 import {treeJoin} from './treeJoin';
 import {comparison,discussionPrompt,pairPointer,type TreePair} from './treePair';
 import {activeTrees} from './strategyMap';
@@ -19,13 +20,14 @@ import {customerKey} from '../../lib/customers';
 import {activeClientNow} from '../../lib/activeClient';
 import {todayISO} from '../../lib/weeks';
 import {invokeColleague} from '../colleagueAsk';
-import {hasLiveTree,loadWork,emptyPlan,parseWork,record,saveWork,type Plan,type Stream} from './tracker';
+import {hasLiveTree,loadWork,loadCollections,emptyPlan,parseWork,record,saveWork,type Plan,type Stream} from './tracker';
 import {meetingRequest,meetingTree,populate,readDraft,treeHandoff,treeProgress,writePrompt} from './treeDraft';
 import {departmentNames} from './departmentNames';
 import {prompt,proposalFor} from './treeAdvice';
 import {workPrompt,workProposal,type Material} from './workAdvice';
 
 export type WorkspaceDraft={
+  mergeMap?:{id:string;revision:number};
   mergeSources?:{id:string;revision:number}[];
   partialRevision?:{shorter:Material;previousCount:number;merged:boolean};
   owner:string; customer:string; base?:Stream; fromObjective?:{id:string;revision:number}; materialDraft?:boolean;revisionBlocked?:boolean;mapPages?:boolean; used?:Finding[]; linkStamp?:string; dirty:boolean;
@@ -106,10 +108,13 @@ export const locationOf=(p:Plan)=>p.collection?.type==='studio'?'Documents':p.ki
 
 export function currentVersion(draft:WorkspaceDraft,rows:Stream[],owner:string,client:string){
   const customer=customerKey(client);
+  if(draft.mergeMap&&(!draft.mergeSources||!draft.mergeMap.id||!Number.isSafeInteger(draft.mergeMap.revision)||draft.mergeMap.revision<1))return false;
   if(draft.fromObjective||draft.mergeSources){
     if(draft.base||draft.plan.kind!=='tree'||!hasLiveTree(draft.plan))return false;
-    if(draft.mergeSources&&(!Array.isArray(draft.mergeSources)||draft.mergeSources.length!==2||
-      draft.mergeSources[0]?.id===draft.mergeSources[1]?.id))return false;
+    const sources=draft.mergeSources;
+    if(sources&&(!Array.isArray(sources)||sources.length!==(draft.mergeMap?3:2)||
+      new Set(sources.map(s=>s?.id)).size!==sources.length||
+      sources.some(s=>!s?.id||!Number.isSafeInteger(s.revision)||s.revision<1)))return false;
     const live=(s:{id:string;revision:number},pinned=false)=>rows.filter(r=>valid(r,owner,customer)&&
       r.id===s?.id&&r.revision===s.revision&&hasLiveTree(r.plan)&&(!pinned||r.plan.objective)).length===1;
     if(draft.fromObjective&&!live(draft.fromObjective,true)||draft.mergeSources?.some(s=>!live(s)))return false;
@@ -122,6 +127,11 @@ export async function saveDraft(owner:string,client:string,draft:WorkspaceDraft)
   if(!draft.dirty||owner!==draft.owner||draft.customer!==customerKey(client))throw Error('Check the open draft.');
   if((draft.mergeSources||draft.fromObjective)&&!currentVersion(draft,await loadWork(owner,client),owner,client))
     throw Error('One of the source trees changed. Reopen the originals before saving.');
+  if(draft.mergeMap){
+    const map=strategyRecord(await loadCollections(owner,client),owner,client);
+    if(!map||map.id!==draft.mergeMap.id||map.revision!==draft.mergeMap.revision)
+      throw Error('The supporting links changed. Review the updated map before saving.');
+  }
   const text=draft.progress||(draft.base?'Plan revised in workspace chat':'Created in workspace chat');
   const plan=draft.plan.collection?{...draft.plan,collection:{...draft.plan.collection,title:draft.title}}:draft.plan;
   return saveWork(owner,client,draft.title,record(plan,text),draft.base);
@@ -263,6 +273,20 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     replace();return card.dirty?'Draft discarded. Saved work is unchanged.':'Closed.';
   }
   if(card&&!currentVersion(card,rows,owner,client))return changed;
+  if(linkedTreeRequest(words)){
+    if(card?.dirty)return blocked;
+    if(!await active())return changed;
+    const map=strategyRecord(await loadCollections(owner,client),owner,client);
+    const result=combineLinked(available,owner,client,words,map,parent?.id);
+    if(typeof result==='string')return result;
+    const {review,...tree}=result;
+    const next:WorkspaceDraft={owner,customer,dirty:true,...tree,
+      plan:{...result.plan,objective:true},
+      ...(parent?{fromObjective:{id:parent.id,revision:parent.revision}}:{})};
+    if(!currentVersion(next,rows,owner,client)||ctx.verifySources&&!await ctx.verifySources()||!await active())return changed;
+    replace(next);
+    return review+' I used the tree wording and map, without reading separate documents. Choose “Save to My work” to keep this as a new Lever Tree alongside the originals.';
+  }
   const pairContext={history,objective:ctx.objective,node:ctx.node,treePair:ctx.board?.treePair};
   const join=treeJoin(available,owner,client,words,undefined,pairContext);
   if(join){
@@ -313,7 +337,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
     }
   }
   const fileDocument=card?.materialDraft&&/^(?:ok(?:ay)?[, ]+)?(?:please )?(?:save|put|file|keep) (?:that|it|this|the (?:sheet|document)) (?:in|into|to) (?:my )?documents(?: and i(?:’ll|'ll| will) (?:print|send|share)\b.*)?$/i.test(cmd);
-  if(save.test(cmd)||fileDocument){
+  if(save.test(cmd)||fileDocument||card?.mergeMap&&/^save (?:it )?(?:in|to) my work$/i.test(cmd)){
     if(words.trim().endsWith('?'))return 'Say “save it” to confirm. I haven’t saved anything yet.';
     if(!card)return 'There is no open draft to save.';
     if(/tree/i.test(cmd)&&card.plan.kind!=='tree'||/workstream/i.test(cmd)&&locationOf(card.plan)!=='My work'||/document/i.test(cmd)&&!card.plan.materials?.length)
@@ -335,6 +359,7 @@ export async function compose(ctx:Context,words:string,signal:AbortSignal):Promi
       if(ctx.reference)ctx.reference.boardRef=card.materialDraft?approvedBoard(saved,document?.id):undefined;
       replace(card.fromObjective&&parent?stored(parent):stored(saved));
     }
+    if(card.mergeMap&&saved.plan.objective)return 'Saved “'+saved.title+'” in Lever Trees and My work. Close this conversation and choose View tree under My objectives.';
     return 'Saved “'+saved.title+'” in '+locationOf(saved.plan)+'.'+(saved.plan.materials?.length&&!saved.plan.collection?' The materials are also in Documents.':'');
   }
   if(card?.materialDraft&&!ctx.objective){

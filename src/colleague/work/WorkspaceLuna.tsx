@@ -1,4 +1,6 @@
 import {changedConnection,correctConnection,pendingConnection,reviewedConnection,treeJoin} from './treeJoin';
+import {linkedTreeRequest} from './linkedTree';
+import {MergedTree} from './MergedTree';
 import type {RouteLink} from './strategyMap';
 import {filingRequest} from './collection';
 import {fileMaterial} from './fileMaterial';
@@ -130,7 +132,7 @@ export function WorkspaceLuna({reviewLink,showTree,draftStatus,checkpoint,storag
         try{return await persist(draft);}finally{lock(false);}
       }},words,signal);
       // A board title is a selection, even if it reads like a request.
-      if(choice?.kind==='whiteboard'||boardTurn(words))return await composeHere()??'Choose a listed whiteboard or cancel.';
+      if(choice?.kind==='whiteboard'||linkedTreeRequest(words)||boardTurn(words))return await composeHere()??'Choose a listed whiteboard or cancel.';
       const proposal:ReturnType<typeof treeJoin>=changedConnection(words,rows,owner,client,connectionContext,expired)||
         correctConnection(words,connection)||
         treeJoin(rows,owner,client,words,undefined,{...connectionContext,treePair:session.draft.treePair});
@@ -378,7 +380,7 @@ export function WorkspaceLuna({reviewLink,showTree,draftStatus,checkpoint,storag
           {savedItems.filter(r=>choice.ids.includes(r.id)&&r.owner_id===owner&&r.customer===customerKey(client)&&!r.plan.deletedOn&&(!r.plan.collection||r.plan.collection.type==='studio'))
             .map(r=><button type="button" key={r.id} disabled={disabled} onClick={()=>send(choice.edit?r.title:'Open '+choice.kind+' called “'+r.title+'”')}>{r.title}</button>)}
         </article>:item&&currentVersion(item,savedItems,owner,client)?<article className="wa-result" aria-label="Work in this conversation">
-          <small>{treeView?'Lever Trees':locationOf(item.plan)} · {item.dirty?'Private draft':'Saved'}</small>
+          <small>{item.materialDraft?'Documents':treeView?'Lever Trees':locationOf(item.plan)} · {item.dirty?'Private draft':'Saved'}</small>
           {!desk&&<h3>{item.title}</h3>}
           {!desk&&item.base&&item.dirty&&treeView&&item.changes?.length?
             <details className="wa-diff"><summary>Review changes ({item.changes.length})</summary>
@@ -415,7 +417,7 @@ export function WorkspaceLuna({reviewLink,showTree,draftStatus,checkpoint,storag
               <button type="button" disabled={disabled} onClick={()=>send('Keep earlier draft')}>Keep earlier draft</button>:
             item.revisionBlocked?<><span role="status">Earlier draft · latest edit failed</span>
               <button type="button" disabled={disabled} onClick={()=>replace({...item,revisionBlocked:false})}>Keep earlier draft</button></>:
-              item.dirty?<button type="button" disabled={disabled} className="mw-main" onClick={()=>send('Save it')}>Save it</button>:
+              item.dirty?<button type="button" disabled={disabled} className="mw-main" onClick={()=>send(item.mergeMap?'Save to My work':'Save it')}>{item.mergeMap?'Save to My work':'Save it'}</button>:
               item.plan.collection||desk?null:<button type="button" disabled={disabled} onClick={()=>item.base&&open({row:item.base,label:item.title,detail:'',branch:!!embedded})}>Open editor</button>}
             {partial&&<button type="button" disabled={disabled} onClick={()=>send('Keep only the revised pages')}>Keep only the revised pages</button>}
             {!desk&&!item.dirty&&item.plan.kind==='tree'&&!!item.plan.conditions?.length&&item.plan.outcome?.trim()&&
@@ -483,7 +485,7 @@ function ChatTree({item}:{item:WorkspaceDraft}){
   useLayoutEffect(()=>{
     const before=previous.current;
     previous.current=new Map(rows.map(n=>[n.id,n]));
-    if(!dirty||!list.current||!details.current)return;
+    if(!dirty||item.mergeMap||!list.current||!details.current)return;
     // Follow the latest edit inside the preview. Never move the chat or steal focus.
     const index=rows.findIndex(n=>{
       const old=before?.get(n.id);
@@ -493,11 +495,11 @@ function ChatTree({item}:{item:WorkspaceDraft}){
     details.current.open=true;
     const target=list.current.children[index] as HTMLElement;
     list.current.scrollTop=Math.max(0,target.offsetTop-list.current.clientHeight/4);
-  },[rows,dirty]);
+  },[rows,dirty,item.mergeMap]);
   const conditions=plan.conditions?.length??0,steps=plan.steps?.length??0;
   return <>
-    <div>{plan.outcome}</div>
-    <details ref={details} open={dirty} className="wa-tree">
+    {item.mergeMap?<MergedTree plan={plan}/>:<div>{plan.outcome}</div>}
+    <details ref={details} open={dirty&&!item.mergeMap} className="wa-tree">
       <summary>{conditions} {conditions===1?'condition':'conditions'} · {steps} proposed {steps===1?'step':'steps'}</summary>
       <ol ref={list} className={dirty?'wa-proposal':undefined} tabIndex={0} aria-label={dirty?'Proposed tree':'Saved tree'}>
         {rows.map(n=>{

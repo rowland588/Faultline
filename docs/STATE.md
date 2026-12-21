@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## My work · One visual tree from three · 21 December 2026
+
+Reproduced the review-then-integrate request at 390 px against synthetic trees. It reached the objective writer without creating a tree. The linked design path now assembles actual condition and step text from the primary and two direct whole-tree links, validates editions and creates a fresh objective on explicit save. No writer call, approvals, task or document migration. A saved copy is independent. The preview is private, the existing editor and print path use the resulting real tree. With no unique map or with partial supporting links, clarify before proceeding. Separate document contents are outside this structural review.
+
+Check #221 for published, isolated browser and release evidence. Physical device and live provider quality remain separate. Next resume the archived task, project thread and supply freshness regressions. Never repeat the paid Excel turns.
+
 ## Conversation and revised tree branches · 21 December 2026
 
 On fbea3ff2 changing the order of Engineering steps, refreshing and resending “Use branch 1.1 instead” went to the model with no valid proposal. In My work, check the original turn and scope before using current, accessible rows to explain the number. Require a new explicit request and review. In luna-my-objective, insert a new 1.1 while a second connection is being discussed. The earlier saved link must retain its IDs and the model call count must stay fixed.

@@ -82,6 +82,7 @@ const askOutcome = /^(?:luna[, ]+)?(?:did (?:the|that|this) (?:action|change|fix
 const addFollowup = /^(?:luna[, ]+)?(?:add|bring in|compare|show) (?:the |a )?follow[ -]?up shift$/i;
 
 /** A short, deliberate reply once playback has ended can repeat words from Luna's offer. */
+const unifiedTrees = /^(?:luna[, ]+)?(?:combine|merge|integrate) (?:the |my )?linked (?:lever )?trees into one(?: visual)?(?: lever)? tree$/i;
 const discussTrees = /^(?:luna[, ]+)?(?:compare|discuss|show me) (?:the )?(?:lever trees )?engineering and packaging reliability(?: lever trees)?$/i;
 const joinTrees = /^(?:luna[, ]+)?(?:please )?join those two(?: lever trees| trees)?$/i;
 const reverseTrees = /^(?:luna[, ]+)?(?:actually[, ]+)?the other way (?:a)?round$/i;
@@ -101,7 +102,7 @@ const boardRequest = /\b(?:build|show|make|create|design|draw|sketch) (?:me |us 
 const packRequest = /^(?:luna[, ]+)?(?:show|make|create|build) (?:me )?(?:the |an? )?(?:A3 )?investigation pack$/i;
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || discussTrees.test(s) || joinTrees.test(s) || reverseTrees.test(s) || moveBranch.test(s) || cancelTrees.test(s) || showObjectives.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || unifiedTrees.test(s) || discussTrees.test(s) || joinTrees.test(s) || reverseTrees.test(s) || moveBranch.test(s) || cancelTrees.test(s) || showObjectives.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
@@ -299,6 +300,14 @@ export async function demoAnswer(
       {label:'Second hour · different loaf',value:change.to+' kg'},
       {label:'Bread waste',value:change.difference+' kg '+change.direction}
     ]},words:'Bread waste was '+change.difference+' kg lower. The supervisor credits a guide adjustment. The loaf changed too. Repeat with the same loaf at comparable throughput before crediting the adjustment.'};
+  }
+  if (unifiedTrees.test(s)) {
+    return {...state,playing:false,view:'analysis',analysis:{question:'Example · One operational control tree',rows:[
+      {label:'Purpose',value:'Resolve problems at the lowest capable tier'},
+      {label:'Shift control',value:'Give the next meeting a decision to make'},
+      {label:'Tier 3 → Working standards',value:'Review the revised standard with the line'},
+      {label:'Engineering → Equipment reliability',value:'Verify the repair with the shift lead'}
+    ]},words:'This example keeps each supporting tree under its own meeting. In My work, open the main objective and ask me to combine its two linked trees into one visual tree. Check the branches, then choose Save to My work. The original trees stay in place.'};
   }
   if (discussTrees.test(s)) {
     const rows = [exampleConnection.parent, exampleConnection.child].map(tree => ({ label: tree.title, value: tree.goal }));
