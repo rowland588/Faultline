@@ -127,10 +127,12 @@ export async function sourcesInHand(): Promise<Source[]> {
 }
 /** This chat's files (and its Luna project's library). Without a conversation, the customer in hand's — keep-up, tests. */
 export async function sourcesForChat(ctx: CapCtx, snapshot?: HandSnapshot): Promise<Source[]> {
-  // Share only this read's input rows. Chat membership, owner selection and
-  // the server-verified archive exception are checked on every invocation.
+  // With no candidate files, membership or an archive exception cannot
+  // add a result. Recheck both for every nonempty source list.
+  const candidates = snapshot && sourcesOf(snapshot.studies);
+  if (candidates?.length === 0) return [];
   const [all, h, scope] = await Promise.all([
-    snapshot ? sourcesOf(snapshot.studies) : allSources(),
+    candidates ?? allSources(),
     snapshot ? {
       ac: snapshot.active,
       lineClient: snapshot.scope.lineClient,

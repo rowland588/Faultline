@@ -1,6 +1,6 @@
 import {comparison,pairPointer,type PairContext} from '../treePair';
 import {describe,expect,it} from 'vitest';
-import {treeJoin,correctConnection,pendingConnection,reviewedConnection} from '../treeJoin';
+import {changedConnection,treeJoin,correctConnection,pendingConnection,reviewedConnection} from '../treeJoin';
 import type {Plan,Stream} from '../tracker';
 
 const row=(id:string,title:string,plan:Partial<Plan>={}):Stream=>({
@@ -177,6 +177,24 @@ describe('Correcting a proposed tree connection in the same discussion',()=>{
   const pointer=review?.edge&&pendingConnection(twins,'me','site',ctx,review.edge);
   const initial=reviewedConnection(twins,'me','site',done,pointer);
   const moved={...goals,branch:'returna',focus:'sb'};
+  it('checks current wording after renumbering and never renews the previous approval',()=>{
+    const changed=structuredClone(twins);
+    changed[0].revision++;
+    changed[0].plan.steps!.unshift({id:'new',condition:'ca',what:'Inspect the isolation'});
+    expect(reviewedConnection(changed,'me','site',done,pointer)).toBeUndefined();
+    const words='Use branch 1.1 instead';
+    expect(changedConnection(words,changed,'me','site',done,pointer)).toEqual({
+      message:expect.stringMatching(/1.1 now means “Inspect the isolation”/)
+    });
+    expect(changedConnection('Use supporting branch 1.1',changed,'me','site',done,pointer)?.message).toContain('Log the issue');
+    expect(changedConnection('What else?',changed,'me','site',done,pointer)).toBeUndefined();
+    expect(changedConnection(words,changed,'you','site',done,pointer)).toBeUndefined();
+    expect(changedConnection(words,changed,'me','other',done,pointer)).toBeUndefined();
+    expect(changedConnection(words,changed,'me','site',{...done,node:'elsewhere'},pointer)).toBeUndefined();
+    expect(changedConnection(words,changed,'me','site',{...done,history:done.history.concat('Later')},pointer)).toBeUndefined();
+    expect(changedConnection(words,changed.slice(0,1),'me','site',done,pointer)?.message).not.toContain('Inspect');
+    expect(join('Connect branch 1.1 of Shift basics to Quality',changed)?.edge).toEqual({...goals,branch:'new'});
+  });
   it('moves just the requested endpoint, then reopens for a further correction',()=>{
     const before=structuredClone(twins);
     const result=correctConnection(change,initial);

@@ -197,8 +197,7 @@ import { LunaFiles } from '../colleague/LunaFiles';
 import { dashboardShelfHref, dashboardWorkHref } from '../colleague/dashboardNavigation';
 import { DashboardSourceSheet } from '../colleague/DashboardSourceSheet';
 import { LunaDrawer } from '../colleague/LunaDrawer';
-import { allPaceLines } from '../db/pace';
-import { listWorkspaces as readFactoryLines } from '../db/workspaces';
+import { displayWorkspaces, displayPaceLines } from '../lib/displayLines';
 import { allProjects, ensureProjectFolder } from '../db/projects';
 import { LunaProjectOverview } from '../colleague/LunaProjectOverview';
 import { newLunaFolder, customerOfChat, customerOfFolder, folderIdOf, isLunaFolder, type LunaFolderFacts } from '../colleague/lunaFolder';
@@ -258,7 +257,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   const listRequest = useRef(0);
   const load = useCallback(async () => {
     const request = ++listRequest.current;
-    const [studies, methods, factory, placement] = await Promise.all([displayStudies(), allProjects(), readFactoryLines(), allPaceLines()]);
+    const [studies, methods, factory, placement] = await Promise.all([displayStudies(), allProjects(), displayWorkspaces(), displayPaceLines()]);
     const customers = clientScope(factory, placement, '');
     const nextArtifacts = await standingArtifacts(studies);
     if (listRequest.current !== request) return;
@@ -682,7 +681,7 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
   const chosenName = accountName(session?.user.user_metadata?.preferred_name);
   const me = chosenName || displayName(email) || undefined;
   const [places,setPlaces]=useState<LocationWorkspace[]>([]);
-  useEffect(()=>{let live=true,epoch=0;const load=()=>{const n=++epoch;void listWorkspaces().then(ws=>{if(live&&n===epoch)setPlaces(ws);});};load();const off=onDataChange(load);return()=>{live=false;off();};},[]);
+  useEffect(()=>{let live=true,epoch=0;const load=()=>{const n=++epoch;void displayWorkspaces().then(ws=>{if(live&&n===epoch)setPlaces(ws);});};load();const off=onDataChange(load);return()=>{live=false;off();};},[]);
   const [study, setStudy] = useState<ToolStudy | null | undefined>(id ? undefined : null);
   const sid = useRef<string | undefined>(id);
   const reads = useRef({ requested: 0, applied: 0 });

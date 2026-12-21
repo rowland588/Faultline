@@ -1,4 +1,4 @@
-import {correctConnection,pendingConnection,reviewedConnection,treeJoin} from './treeJoin';
+import {changedConnection,correctConnection,pendingConnection,reviewedConnection,treeJoin} from './treeJoin';
 import type {RouteLink} from './strategyMap';
 import {filingRequest} from './collection';
 import {fileMaterial} from './fileMaterial';
@@ -122,6 +122,7 @@ export function WorkspaceLuna({reviewLink,showTree,draftStatus,checkpoint,storag
     return boardReviewRequest(last)||boardRethink(last);
   };
   const run=async(words:string,signal:AbortSignal,preview:(message:string)=>void)=>{
+    const expired=!connection&&!item?.dirty?session.draft.connection:undefined;
     setMenu(false);wait(true);session.draft.connection=undefined;
     try{
       const composeHere=()=>compose({verifySources:()=>workspaceUnchanged(owner,client,savedItems,signal),reference:session,board:session.draft,node,point,preview,objective:item?.fromObjective?session.objective:objective?.base?.id,edition:include,selected:objective?excerpts:[],owner,client,rows:savedItems,history:discussionOnly(history),choice,choose,current:item,replace,persist:async draft=>{
@@ -130,7 +131,8 @@ export function WorkspaceLuna({reviewLink,showTree,draftStatus,checkpoint,storag
       }},words,signal);
       // A board title is a selection, even if it reads like a request.
       if(choice?.kind==='whiteboard'||boardTurn(words))return await composeHere()??'Choose a listed whiteboard or cancel.';
-      const proposal=correctConnection(words,connection)||
+      const proposal:ReturnType<typeof treeJoin>=changedConnection(words,rows,owner,client,connectionContext,expired)||
+        correctConnection(words,connection)||
         treeJoin(rows,owner,client,words,undefined,{...connectionContext,treePair:session.draft.treePair});
       if(proposal?.merge)return await composeHere();
       if(proposal){

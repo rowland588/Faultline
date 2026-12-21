@@ -220,6 +220,7 @@ describe('Luna audience demonstration', () => {
       { label: 'Open on', value: 'Goal · Keep critical equipment available' },
     ]);
     expect(moved.words).toMatch(/Nothing has been saved.*Review connection.*Connect trees to save the link/);
+    expect(moved.words).toContain('Refresh workspace. Your draft stays. Check what 1.2 means now');
     const missing = await demoAnswer(moved, 'Use branch 9.7 instead');
     expect(missing?.analysis).toEqual(moved.analysis);
     expect(missing?.words).toContain('proposal is unchanged');
