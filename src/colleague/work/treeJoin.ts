@@ -8,14 +8,15 @@ import type {Stream} from './tracker';
 
 // Only the pending endpoints and editions travel with a private draft.
 // Never infer an approval or a pair of trees from an assistant response.
+type Retry=true|'supporting';
 export type PendingConnection={
-  edge:RouteLink;scope:string;end:number;parentRevision:number;childRevision:number;
+  retry?:Retry;edge:RouteLink;scope:string;end:number;parentRevision:number;childRevision:number;
 };
-export function pendingConnection(rows:Stream[],owner:string,client:string,ctx:PairContext,edge:RouteLink){
+export function pendingConnection(rows:Stream[],owner:string,client:string,ctx:PairContext,edge:RouteLink,retry?:Retry){
   const trees=activeTrees(rows,owner,client);
   const parent=trees.find(t=>t.id===edge.parent),child=trees.find(t=>t.id===edge.child);
   if(!parent||!child||![parent,child].every(t=>Number.isSafeInteger(t.revision)&&t.revision>0))return;
-  return {edge,scope:pairScope(owner,client,ctx),end:ctx.history.length+2,
+  return {edge,...(retry?{retry}:{}),scope:pairScope(owner,client,ctx),end:ctx.history.length+2,
     parentRevision:parent.revision,childRevision:child.revision};
 }
 
@@ -34,10 +35,33 @@ export function reviewedConnection(rows:Stream[],owner:string,client:string,ctx:
   const a=end(parent,pending.parentRevision,branch),b=end(child,pending.childRevision,focus);
   if(!a||!b)return;
   const proposal=propose(a,b,false);
-  if(proposal.edge&&ctx.history[ctx.history.length-1]==='Luna · '+proposal.message)return {parent:a,child:b,edge:proposal.edge};
+  if(!proposal.edge)return;
+  const current={parent:a,child:b,edge:proposal.edge,retry:pending.retry};
+  const answer=ctx.history[ctx.history.length-1];
+  if(!pending.retry)return answer==='Luna · '+proposal.message?current:undefined;
+  // A clarification keeps the pair available, but never shows an old link
+  // for approval. Reconstruct the question against the same two editions.
+  const question=ctx.history[ctx.history.length-2].slice('You · '.length);
+  const again=correctConnection(question,current);
+  if(again?.retry===pending.retry&&answer==='Luna · '+again.message)return current;
 }
 
-export function correctConnection(words:string,current:ReturnType<typeof reviewedConnection>):TreeJoin|undefined{
+// The map runs from a parent branch to a supporting tree. Only an explicit
+// reference to the supporting end moves that side of a pending connection.
+function destination(cmd:string){
+  const request=cmd.replace(/ instead$/,'');
+  const change=/^(?:change|switch|move) (?:the )?(?:(parent|supporting|child) )?(?:branch|condition|step|link|connection|it|that) to (.+)$/.exec(request);
+  const place=/^(?:put|move|link|connect) (?:that|it|the link|the connection) (?:under|to|on) (.+)$/.exec(request);
+  const use=/^(?:use|try|make (?:that|it)|switch to) (.+)$/.exec(request);
+  const target=change?.[2]??place?.[1]??use?.[1];
+  if(!target)return;
+  const match=/^(?:the )?(?:(parent|supporting|child) )?(?:(?:branch|step|condition) )?(\d+(?:\.\d+)*|goal|purpose)$/.exec(target);
+  if(!match||change?.[1]&&match[1]&&change[1]!==match[1])return;
+  const side=change?.[1]||match[1];
+  return {side,supporting:side==='child'||side==='supporting',label:/^\d/.test(match[2])?match[2]:'Goal'};
+}
+
+export function correctConnection(words:string,current:ReturnType<typeof reviewedConnection>,config?:MapConfig):TreeJoin|undefined{
   const cmd=clean(words).replace(/^(?:luna|actually|please|no|sorry|can you|could you)(?:[, ]+(?:actually|please|no|sorry|can you|could you))*[, ]+/,'')
     .replace(/[.?!]+$/,'').replace(/[, ]+please$/,'');
   const cancel=/^(?:cancel|drop|discard|forget) (?:(?:that|the|this|proposed) )*(?:link|connection)$/.test(cmd);
@@ -48,11 +72,23 @@ export function correctConnection(words:string,current:ReturnType<typeof reviewe
   }
   if(cancel||/^(?:cancel|cancel that|never mind|nevermind)$/.test(cmd))
     return {message:'Connection cancelled. The map is unchanged.'};
-  if(reverse)return propose(current.child,current.parent,false);
+  if(reverse)return propose(current.child,current.parent,false,config);
+  const move=destination(cmd)??(current.retry?destination('use '+cmd):undefined);
+  if(!move)return;
+  const supporting=move.side?move.supporting:current.retry==='supporting';
+  const tree=(supporting?current.child:current.parent).tree;
+  const available=points(tree);
+  const matches=available.filter(p=>p.label===move.label);
+  const point=matches[0];
+  if(matches.length!==1||!point.id||available.filter(p=>p.id===point.id).length!==1){
+    const options=available.slice(0,8).map(p=>p.label).join(', ');
+    return {retry:supporting?'supporting':true,message:'I can’t identify '+move.label+' on '+tree.title+'. Which '+(supporting?'supporting ':'')+'branch should I use? Options include '+options+'. Nothing has changed.'};
+  }
+  return supporting?propose(current.parent,{tree,point},false,config):propose({tree,point},current.child,false,config);
 }
 
 type MergeBrief={sources:{id:string;revision:number}[];request:string};
-export type TreeJoin={message:string;edge?:RouteLink;merge?:MergeBrief};
+export type TreeJoin={retry?:Retry;message:string;edge?:RouteLink;merge?:MergeBrief};
 const clarify='Which two saved Lever Trees should I link? Give both full names and the parent branch, or use the goals.';
 const clean=(s:string)=>s.trim().replace(/\s+/g,' ').toLowerCase();
 const title=(s:string)=>clean(s).replace(/\s+lever\s*tree$/,'');

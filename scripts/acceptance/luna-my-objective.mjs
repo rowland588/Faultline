@@ -27,6 +27,9 @@ const embedded=tree(title,'Make the tier meeting useful to every shift',{
     pages:[{heading:'Escalation',body:'Private document wording',question:'Who needs the decision?',answer:'Trainer answer'}]}],
 });
 const unselected=tree('Packaging reliability','Prevent repeat stoppages');
+// Both trees have a 1.2. A correction refers to the parent in the current proposal.
+engineering.plan.steps.push({id:'repair',condition:'shift',what:'Check the repair at restart'});
+unselected.plan.steps.push({id:'wrapper',condition:'shift',what:'Verify the wrapper after changeover'});
 const deleted=tree('Obsolete objective','Old shift pattern',{deletedOn:'2026-12-13',objective:true});
 const removed=tree('Withdrawn tree','Old scope',{deletedOn:'2026-12-14'});
 const plain=tree('Supplier visit','',{kind:'work',conditions:[],steps:[]});
@@ -290,8 +293,18 @@ try{
   const reversed=width<850;
   if(reversed)await follow(reverse);
   const [parent,child]=reversed?[unselected,engineering]:[engineering,unselected];
+  const target=reversed?'wrapper':'repair';
+  const move='Actually use branch 1.2 instead';
+  const lastAnswer=log.getByText(/^Luna · /).last();
+  assert.ok((await lastAnswer.innerText()).includes(parent.title+' (Goal)'));
+  await follow(move);
+  assert.ok((await lastAnswer.innerText()).includes(parent.title+' (1.2)'));
+  await reopen(move,true);
+  assert.ok((await lastAnswer.innerText()).includes(parent.title+' (1.2)'));
+  await (width<850?desk.locator('.od-toggle'):assistant.locator('.obj-context')).getByText('1.1 · '+step,{exact:true}).waitFor();
   await review.click();
   await map.getByRole('heading',{name:'Link below '+parent.title,exact:true}).waitFor();
+  await map.locator('fieldset').getByText(parent.plan.steps[1].what,{exact:true}).waitFor();
   assert.equal(await map.getByRole('combobox',{name:'Supporting tree',exact:true}).inputValue(),child.id);
   assert.equal(await map.getByRole('combobox',{name:'Open on',exact:true}).inputValue(),'purpose');
   assert.deepEqual(collectionWrites,['evidence']);
@@ -303,12 +316,12 @@ try{
   assert.deepEqual(collections[0],evidence);
   assert.deepEqual(collections[1].plan.collection,{
     type:'strategy',title:'Strategy map',entries:[],
-    strategy:{links:[{parent:parent.id,branch:'purpose',child:child.id,focus:'purpose'}]},
+    strategy:{links:[{parent:parent.id,branch:target,child:child.id,focus:'purpose'}]},
   });
   await button(map,'Close map').click();
   await map.waitFor({state:'hidden'});
   checkStored(true);
   assert.equal(calls.length,3);
   assert.deepEqual(t.errors,[]);
-  console.log('PASS Only Connect trees saves the reviewed direction without another model call',parent.title,'→',child.title,width);
+  console.log('PASS Only Connect trees saves the corrected 1.2 after reopening without another model call',parent.title,'→',child.title,width);
 }finally{await t.browser.close();}

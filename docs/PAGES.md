@@ -1,5 +1,13 @@
 # Faultline — page contracts
 
+## My work · Change the branch before approval · 21 December 2026
+
+After proposing a connection, “Actually use branch 1.2 instead” selects the numbered branch on the parent tree. “Change the supporting branch to 1.1” changes where the next tree opens. For an unavailable number ask again and hide Review connection until the person identifies a valid point. Reopen, review both ends in the Strategy map and use Connect trees to save. The conversation stays on its own objective and branch.
+
+## Dashboard · Job counts · 21 December 2026
+
+On a downtime result, distinct job identifiers support the minutes. Keep the count visible in Full analysis. Give it a headline for its own target or a count-only result. A separate site-wide claims count remains visible on Overview.
+
 ## Chat · Use these results · 21 December 2026
 
 After a workbook answer, “Turn these results into an HTML dashboard” uses the same saved result references as “these figures”. Check the overview and full analysis. A different calculation or filter still needs analysis. No change to paper layouts.
