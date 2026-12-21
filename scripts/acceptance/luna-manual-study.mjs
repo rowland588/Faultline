@@ -21,6 +21,7 @@ const open=async()=>{
 };
 const name='Operational control tier meetings',doc='Decision card.txt',content='Before handover, confirm who owns issue 72.';
 const uploads=new Map();
+let offline=false,interrupted=false,posts=0,check='original';
 const releaseUpload=Promise.withResolvers();
 async function setup(t){
   const {page}=t;
@@ -43,10 +44,15 @@ async function setup(t){
   await page.route('**/rest/v1/consultant_workstreams*',r=>{
     const req=r.request(),query=new URL(req.url()).searchParams;
     if(req.method()==='OPTIONS')return r.fulfill({status:204});
+    if(offline)return r.abort('internetdisconnected');
     if(req.method()==='POST'){
       const row={...req.postDataJSON(),id:randomUUID(),revision:1};
       assert.equal(row.owner_id,owner);assert.equal(row.customer,'sample bakery');
       (row.plan.collection?collections:rows).push(row);
+      if(step&&!interrupted&&row.plan.collection){
+        interrupted=offline=true;
+        return r.abort('internetdisconnected');
+      }
       return r.fulfill({json:row});
     }
     const matches=(row,key)=>query.get(key)==='eq.'+row[key];
@@ -60,14 +66,24 @@ async function setup(t){
   await page.route('**/storage/v1/object/**',async r=>{
     const req=r.request(),path=new URL(req.url()).pathname;
     if(req.method()==='OPTIONS')return r.fulfill({status:204});
+    if(offline)return r.abort('internetdisconnected');
     assert.ok(path.includes('/consultant-evidence/'+owner+'/'));
     const id=path.split('/').pop();
     if(req.method()==='POST'){
       assert.ok(req.postDataBuffer().includes(Buffer.from(content)));
       await releaseUpload.promise;
+      posts++;
+      assert.ok(!uploads.has(id));
       uploads.set(id,content);
+      if(!step&&!interrupted){
+        interrupted=offline=true;
+        return r.abort('internetdisconnected');
+      }
       return r.fulfill({json:{Key:path,Id:randomUUID()}});
     }
+    assert.equal(req.method(),'GET');
+    if(check==='denied')return r.fulfill({status:403,json:{message:'Access changed'}});
+    if(check==='different')return r.fulfill({body:'X'.repeat(content.length),contentType:'text/plain'});
     assert.ok(uploads.has(id));return r.fulfill({body:uploads.get(id),contentType:'text/plain'});
   });
   await t.go('#/ai');
@@ -105,11 +121,32 @@ try{
     assert.ok(await button(panel,'Back').isDisabled());
     assert.equal(rows.length,0);
   }finally{releaseUpload.resolve();}
+  // Storage or Evidence has committed, but the reply was lost while offline.
+  await branch.getByRole('alert').filter({hasText:doc}).waitFor();
+  assert.ok(interrupted);
+  assert.ok(await button(panel,'Back').isEnabled());
+  assert.equal(rows.length,0);
+  assert.equal(uploads.size,1);
+  assert.equal(collections.length,step?1:0);
+  offline=false;
+  check=step?'denied':'different';
+  await button(branch,'Retry upload').click();
+  await branch.getByRole('alert').filter({hasText:step?'access':'differs'}).waitFor();
+  assert.equal(posts,1);
+  assert.equal(collections.length,step?1:0);
+  assert.equal(await branch.getByRole('button',{name:'Open file'}).count(),0);
+  check='original';
+  await button(branch,'Retry upload').click();
   await branch.getByText(doc,{exact:true}).first().waitFor({timeout:18000});
   await branch.locator('summary').click();await click('Save tree');
   await button(panel,name).waitFor();
   const saved=rows.find(x=>x.title===name);
   assert.ok(saved);
+  assert.equal(posts,1);
+  assert.equal(uploads.size,1);
+  assert.equal(collections.length,1);
+  assert.equal(collections[0].plan.collection.entries.length,1);
+  console.log('PASS retry after lost confirmation reused one file and one entry',step?'filing':'storage');
   const evidenceKey='upload|'+[...uploads.keys()][0];
   const attached=step?saved.plan.steps[0].id:saved.plan.conditions[0].id;
   assert.deepEqual(saved.plan.evidenceLinks,{[attached]:[evidenceKey]});
@@ -363,6 +400,21 @@ try{
   assert.equal(calls.length,0);
   // Reopen the pinned parent from a fresh browser with only the shared records.
   await page.reload();await open();
+  const initial=structuredClone(saved),filed=structuredClone(collections);
+  await button(card(panel),'Unpin').click();
+  const picker=objective(panel).getByLabel('Use an existing tree');
+  await picker.waitFor();
+  assert.equal(await card(panel).count(),0);
+  const {objective:wasPinned,...withoutPin}=initial.plan;
+  assert.equal(wasPinned,true);
+  assert.deepEqual(saved.plan,withoutPin);
+  await picker.selectOption(saved.id);
+  await button(card(panel),'Edit tree').waitFor();
+  assert.equal(saved.revision,initial.revision+2);
+  assert.deepEqual(saved.plan,initial.plan);
+  assert.deepEqual(collections,filed);
+  assert.deepEqual(linksToEngineering(),expected);
+  console.log('PASS unpin and re-pin preserve original evidence and links',width);
   const pinned=structuredClone(saved),changed='Tier 2 reviews the handover';
   const next=await openApp({width:step?1360:390,height:844,mobile:!step});
   try{

@@ -261,6 +261,7 @@ describe('Luna audience demonstration', () => {
     expect(demo?.words).toContain('Select Work with Luna and ask');
     expect(demo?.words).toContain('Choose Edit tree');
     expect(demo?.words).toContain('Evidence by branch');
+    expect(demo?.words).toContain('Retry upload, then Save tree');
     expect(demo?.words).toContain('Start manually');
     expect(invokeColleague).not.toHaveBeenCalled();
   });

@@ -17,39 +17,100 @@ async function storage({client,owner}:Account){
     (await supabase.auth.getSession()).data.session?.user.id!==owner)throw Error('Reopen this customer to continue.');
   return supabase.storage.from(bucket);
 }
-export async function upload(account:Account,file:File,details?:import('./collection').FilingDetails & Pick<Finding,'receipt'>){
+// The file and its storage path live only in this mounted attachment control.
+// A retry must resolve the same write, even when only its acknowledgement was lost.
+class AttachmentCheckError extends Error {}
+type Transfer=Readonly<{file:File;id:string;sent:boolean}>;
+function start(file:File):Transfer{
+  return {file,id:crypto.randomUUID(),sent:false};
+}
+async function matches(original:File,stored:Blob){
+  if(stored.size!==original.size)return false;
+  const chunk=1024*1024;
+  for(let i=0;i<stored.size;i+=chunk){
+    const [a,b]=await Promise.all([original,stored].map(async f=>new Uint8Array(await f.slice(i,i+chunk).arrayBuffer())));
+    if(a.length!==b.length||a.some((v,j)=>v!==b[j]))return false;
+  }
+  return true;
+}
+type Details=import('./collection').FilingDetails & Pick<Finding,'receipt'>;
+export function upload(account:Account,file:File,details?:Details){
+  return fileEvidence(account,start(file),details);
+}
+async function fileEvidence(account:Account,transfer:Transfer,details?:Details,onSend?:()=>void){
+  const {file,id}=transfer;
   const mime=fileType(file.name);
   if(!mime||!file.size)throw Error('Choose a photo, video, PDF, Office document or text file with content.');
   if(file.size>50*1024*1024)throw Error('Choose a file under 50 MB or shorten the clip.');
-  const id=crypto.randomUUID();
-  const db=await storage(account);
-  const {error}=await db.upload(account.owner+'/'+id,new Blob([file],{type:mime}),{contentType:mime,upsert:false});
-  if(error)throw Error('Upload not confirmed. Check your connection and retry.');
+  const path=account.owner+'/'+id;
+  let stored=false;
+  if(transfer.sent){
+    const db=await storage(account);
+    const {data,error}=await db.download(path);
+    if(!data&&error?.status!==404&&error?.statusCode!=='404'&&error?.statusCode!=='NoSuchKey')
+      throw new AttachmentCheckError('Could not check the stored file. Check your connection and access before retrying.');
+    if(data){
+      if(!await matches(file,data))throw new AttachmentCheckError('The stored copy differs. Check Evidence before continuing.');
+      stored=true;
+    }
+  }
+  if(!stored){
+    const db=await storage(account);
+    onSend?.();
+    const {error}=await db.upload(path,new Blob([file],{type:mime}),{contentType:mime,upsert:false});
+    if(error)throw Error('Upload not confirmed. Check your connection and retry.');
+  }
   const item:Finding={key:'upload|'+id,at:Date.now(),name:file.name,kind:'Upload',excerpt:'',...details,file:{id,name:file.name,size:file.size}};
   for(let attempt=0;attempt<2;attempt++){
     const row=findCollection(await loadCollections(account.owner,account.client),evidence);
     const entries=row?.plan.collection?.entries||[];
-    if(entries.some(f=>f.key===item.key))return item;
+    const existing=entries.find(f=>f.key===item.key);
+    if(existing){
+      if(existing.file?.id!==id||existing.file.name!==file.name||existing.file.size!==file.size)
+        throw new AttachmentCheckError('The saved file details changed. Check Evidence before continuing.');
+      return existing;
+    }
+    await storage(account);
     try{await writeCollection(account.owner,account.client,evidence,[...entries,item],row);return item;}
     catch{if(attempt)throw Error('File uploaded but filing was not confirmed. Reopen Evidence to check.');}
   }
   throw Error('Filing unavailable.');
 }
-export function Upload({owner,client,done,label='Upload file',pending}:Account & {
+export function Upload({owner,client,done,label='Upload file',pending,retryable}:Account & {
+  retryable?:boolean;
   done:(file:Finding)=>void|Promise<void>;label?:string;pending?:(b:boolean)=>void;
 }){
   const [busy,setBusy]=useState(false);
   const [error,fail]=useState('');
   const input=useRef<HTMLInputElement>(null);
+  const [retry,setRetry]=useState<Transfer>();
+  const mounted=useRef(false);
+  useLayoutEffect(()=>{
+    mounted.current=true;
+    return ()=>{mounted.current=false;};
+  },[]);
+  const send=async(transfer:Transfer)=>{
+    if(busy)return;
+    setBusy(true);pending?.(true);fail('');setRetry(undefined);
+    const account={owner,client};
+    let sent=transfer.sent;
+    try{
+      const item=await fileEvidence(account,transfer,undefined,()=>{sent=true;});
+      await storage(account);
+      if(mounted.current)await done(item);
+    }catch(error){
+      if(retryable&&sent){
+        setRetry({...transfer,sent});
+        fail(error instanceof AttachmentCheckError?error.message:'Could not confirm the attachment for “'+transfer.file.name+'”. Retry here to check the saved copy.');
+      }else fail(error instanceof Error?error.message:'Upload not confirmed.');
+    }finally{setBusy(false);pending?.(false);}
+  };
   return <div className="mw-upload">
-    <button type="button" disabled={busy} onClick={()=>input.current?.click()}>{busy?'Uploading…':label}</button>
-    <input hidden ref={input} type="file" aria-label={label} accept={Object.keys(types).map(k=>'.'+k).join(',')} onChange={async e=>{
+    {retry&&!busy&&<button type="button" className="mw-main" onClick={()=>void send(retry)}>Retry upload</button>}
+    <button type="button" disabled={busy} onClick={()=>input.current?.click()}>{busy?'Uploading…':retry?'Choose another file':label}</button>
+    <input hidden ref={input} type="file" aria-label={label} accept={Object.keys(types).map(k=>'.'+k).join(',')} onChange={e=>{
       const file=e.target.files?.[0];e.target.value='';
-      if(!file||busy)return;
-      setBusy(true);pending?.(true);fail('');
-      try{await done(await upload({owner,client},file));}
-      catch(error){fail(error instanceof Error?error.message:'Upload not confirmed.');}
-      finally{setBusy(false);pending?.(false);}
+      if(file)void send(start(file));
     }}/>
     {error&&<p role="alert">{error}</p>}
   </div>;
@@ -120,20 +181,26 @@ export function TreeEvidence({owner,client,plan,patch,node,openSource,attaching}
     }catch{fail('The source changed or is unavailable. Check the original in Evidence.');}
     finally{wait(false);}
   };
+  const loadId=useRef(0);
   const update=(keys:string[])=>patch({evidenceLinks:{...plan.evidenceLinks,[node]:keys}});
   const load=async()=>{
+    const request=++loadId.current;
     try{
       const {customerFiles}=await import('./CustomerFiles');
       const [rows,items]=await Promise.all([loadCollections(owner,client),customerFiles(client)]);
+      if(request!==loadId.current)return;
       const available=new Set(items.filter(i=>i.href).map(keyOf));
       set((findCollection(rows,evidence)?.plan.collection?.entries||[]).filter(f=>f.file||available.has(f.key)||!!filedMaterial(f)));fail('');
-    }catch{fail('Could not load saved evidence. Reopen to retry.');}
+    }catch{if(request===loadId.current)fail('Could not load saved evidence. Reopen to retry.');}
   };
   return <details className="mw-tree-evidence" onToggle={e=>{if(e.currentTarget.open)void load();}}>
     <summary>Evidence ({ids.length})</summary>
     <small>Private. Save the {node==='work'?'workstream':'tree'} to keep links. Files stay in Evidence.</small>
-    <Upload owner={owner} client={client} pending={active=>{wait(active);attaching?.(active);}} done={item=>{
-      set(old=>[...old,item]);update([...ids,item.key]);
+    <Upload key={JSON.stringify([owner,client,node])} retryable owner={owner} client={client} pending={active=>{wait(active);attaching?.(active);}} done={item=>{
+      fail('');
+      set(old=>[...old.filter(f=>f.key!==item.key),item]);
+      if(!ids.includes(item.key))update([...ids,item.key]);
+      void load();
     }}/>
     {error&&<p role="alert">{error}</p>}
     {ids.map(id=>{

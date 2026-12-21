@@ -79,12 +79,25 @@ try{
   assert.deepEqual(study.facts.readings.map(r=>r.value),values);
   assert.match((await page.locator('body').innerText()),/12 readings, mean 500 g .*2 outside/);
   assert.ok(!study.workspaceId);
+  // A customer with only an area must never get a frame of other lines during loading.
+  await page.evaluate(()=>{
+    window.exposedLines=[];
+    window.watchLines=new MutationObserver(changes=>{
+      for(const change of changes)for(const node of change.addedNodes){
+        if(!(node instanceof Element))continue;
+        const line='[data-place-choice="line"]';
+        if(node.matches(line)||node.querySelector(line))window.exposedLines.push('line');
+      }
+    });
+    window.watchLines.observe(document.body,{childList:true,subtree:true});
+  });
   await act(page.locator('.part-belongs-c'));
   await page.locator('[data-place-choice="area"]').filter({hasText:'Dispatch bench'}).waitFor();
   assert.equal(await page.locator('[data-place-choice="line"]').count(),0);
   assert.equal(await page.getByLabel('Attach it to which project').count(),0);
   await act(page.locator('[data-place-choice="area"]').filter({hasText:'Dispatch bench'}));
   await page.locator('.part-belongs').filter({hasText:'Dispatch bench'}).first().waitFor({timeout:12000});
+  assert.deepEqual(await page.evaluate(()=>{window.watchLines.disconnect();return window.exposedLines;}),[]);
   console.log('PASS unfiled study assigned to area without line');assert.equal(study.machine,'Filler 2');
   await t.go('#/ai');await open();await click('Projects & tools');
 

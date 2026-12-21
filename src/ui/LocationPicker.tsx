@@ -29,12 +29,12 @@ function LocationChoices({onClose,onPick,allowAreas,allowUnfiled,extra}:{onClose
     try{await onPick(await get());onClose();}catch(e){setError(e instanceof Error?e.message:'The location could not be saved.');setBusy(false);}
   };
   return <Sheet open onClose={onClose} title={extra?'Place or link this use':allowAreas?'Choose location':'Choose line'}>
-    {extra}
+    {cs.ready&&extra}
     <label className="field"><span className="field-label">{allowAreas?'Find an area or line':'Find a line'}</span><input className="text-input" type="search" value={query} onChange={e=>setQuery(e.target.value)} aria-label={allowAreas?'Find an area or line':'Find a line'}/></label>
     {error && <p role="alert" className="sub is-r">{error}</p>}
     {busy && <p role="status" className="sub">Applying location…</p>}
     {allowUnfiled&&<p><button type="button" className="btn btn-ghost" disabled={busy} onClick={()=>void choose(async()=>undefined)}>Keep in Unfiled work</button></p>}
-    {rec.loading?<p role="status">Reading locations…</p>:<>
+    {rec.loading||!cs.ready?<p role="status">Reading locations…</p>:<>
       {allowAreas&&<>
       <h3>Areas</h3>
       <ul className="line-use-rows">{areas.filter(a=>matches([a.client,areaTitle(a)].filter(Boolean).join(' · '))).map(a=><li key={areaKey(a)}><button type="button" className="line-use-open location-choice" disabled={busy} data-place-choice="area" data-area-choice={areaKey(a)} onClick={()=>void choose(async()=>(await ensureAreaPlace({ ...a, client: a.client ?? '' })).id)}><span className="line-use-kind">Area</span><b>{areaTitle(a)}</b>{a.client&&<span className="line-use-meta">{a.client}</span>}<span className="line-use-go" aria-hidden>›</span></button></li>)}</ul>
