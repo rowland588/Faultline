@@ -537,6 +537,10 @@ try{
   }finally{await visit.browser.close();}
   const revised=structuredClone(originalTree.plan);
   revised.evidenceLinks[attached]=[...revised.evidenceLinks[attached].filter(k=>k!==evidenceKey),second];
+  assert.equal(saved.revision,originalTree.revision+1);
+  const stamp=saved.plan.history[0].at;
+  assert.equal(new Date(stamp).toISOString(),stamp);
+  revised.history.unshift({at:stamp,text:'Plan updated'});
   assert.deepEqual(saved.plan,revised);
   assert.deepEqual(collections,untouched);
   assert.equal(uploads.get(evidenceKey.split('|')[1]),content);
