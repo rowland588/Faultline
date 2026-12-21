@@ -108,8 +108,12 @@ await page.getByRole('group', { name: 'State', exact: true }).getByRole('button'
 await page.getByRole('textbox', { name: 'HOW IT ENDED' }).fill(outcome);
 await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
 await page.getByRole('dialog').waitFor({ state: 'hidden' });
+// The action sheet removes its browser history entry asynchronously after it closes.
+// Let that Back finish before driving the next hash navigation.
+await page.waitForFunction(() => history.state?.flPanel == null);
 for (const [label, path] of [['Start a loss count', '/losses'], ['Open Analysis', '/analysis']]) {
   await t.go(`#${program}`, 500);
+  await page.locator('[data-recovery-step="4"]').waitFor();
   await page.getByRole('button', { name: new RegExp(label) }).click();
   ok(page.url().includes(path) && page.url().includes('project='), `${label} opens inside the project`);
 }

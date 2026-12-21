@@ -80,7 +80,7 @@ try{
   const approved=await view.locator('article').innerText();
   assert.doesNotMatch(approved,/Private shift notes|Draft context/);
   const laptop=await session(1360);
-  await btn(laptop.panel,'Open visual tree').click();
+  await btn(laptop.panel,'Edit tree').click();
   await btn(laptop.panel,'Add condition below 1').click();
   await laptop.panel.getByLabel('Condition 2',{exact:true}).fill(added);
   await btn(laptop.panel,'Save tree').click();

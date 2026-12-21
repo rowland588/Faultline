@@ -4,7 +4,11 @@
 
 On a phone, pan the A3 diagram. The agreement form stays within the page. If another session has changed the plan, use Copy agreement before ending the review. Check the condition in the latest plan and approve the new selection before recording the action again. Nothing is copied or saved automatically after a conflict. An open agreement form stays out of print. A filed document edition stays in private Evidence.
 
-## Lever Trees → Open visual tree
+## Lever Trees → Edit tree
+
+Choose **Edit tree** for direct editing. Tap text to change it, then **Save tree**. Phone editing stacks branches vertically. The desktop tree and printed A3 run across the page. The title opens the map. From there choose **Edit this tree**. Back returns to the map, saved list or form you came from. A form keeps the same draft. When leaving unsaved edits choose **Keep editing** or **Discard changes**.
+
+Use **Tree options** for zoom, folding, dependencies, blockers, Luna and A3 preview. Print or present from the preview. **Continue editing** returns to the same draft. For the longer form use **Tree options → Tree details** on the saved list.
 
 Use +↓ on a condition to insert directly below it. Use +↓ on a step or press Enter in its text to add the next step at that level. Use +→ to branch to the right. The new field takes focus. Undo reverses an insertion. + Condition still adds at the end. Save tree keeps links and evidence with the original items as their numbers change. Review the selected conditions before sharing a client copy.
 
@@ -30,13 +34,13 @@ A study can also belong to an area without a production line. Register the area 
 
 ## Attach a document and a tool result by hand
 
-In **Lever Trees**, choose **+ New Lever Tree → Open visual tree**. Add the purpose, condition and step. Under the condition choose **Evidence → Upload file** and **Save tree**. The file stays in Evidence even if you later unlink it.
+In **Lever Trees**, choose **+ New Lever Tree → Edit tree**. Add the purpose, condition and step. Under the condition choose **Evidence → Upload file** and **Save tree**. The file stays in Evidence even if you later unlink it.
 
 For measurements open **Projects & tools → Open toolkit → Capability**. When a customer has production lines, choose the right line for the new study. The default keeps the work unfiled. In an existing study use **Change** beside its location to place it. Under **Projects & tools**, find the result, **Save to Evidence** and **Save finding**. In **Evidence** choose **Attach to Lever Tree**, the tree and the condition, then **Attach evidence**. In the saved private visual tree expand **Evidence** and use **Open file** for the upload or **Open source** for the study. Save edits before leaving. Check Evidence for changed sources.
 
 ## Saved visual trees · 21 December 2026
 
-**Lever Trees → Open visual tree** shows whether the tree is new, has unsaved changes, is saved in Lever Trees, or appears in My objectives. **Tree options → Delete Lever Tree** names the saved tree and explains what stays in place. Choose **Keep Lever Tree** to cancel. After confirmation, restore the same record under **Lever Trees → Deleted Lever Trees**. Unsaved changes must be saved or cancelled first. **Unpin** in My work only hides the objective. No print or presentation changes.
+**Lever Trees → Edit tree** shows whether the tree is new, has unsaved changes, is saved in Lever Trees, or appears in My objectives. **Tree options → Delete Lever Tree** names the saved tree and explains what stays in place. Choose **Keep Lever Tree** to cancel. After confirmation, restore the same record under **Lever Trees → Deleted Lever Trees**. Unsaved changes must be saved or cancelled first. **Unpin** in My work only hides the objective. No print or presentation changes.
 
 ## My work and chat · 21 December 2026
 
@@ -240,7 +244,7 @@ My work prioritises dated commitments due now, then waiting work, future dates a
 
 ## From Evidence to a decision · 18 December 2026
 
-Open a saved finding from the chat receipt or follow its named link from Evidence. Back to Evidence returns to the original filters and focus. In Lever Trees, choose the title or a phone branch to open the map. Resume returns to the last selected point for this customer in this browser tab. Print A3 remains beside Open visual tree. More holds briefing, composition and legacy review actions. Tree options holds the individual edit, preview and removal controls.
+Open a saved finding from the chat receipt or follow its named link from Evidence. Back to Evidence returns to the original filters and focus. In Lever Trees, choose the title or a phone branch to open the map. Resume returns to the last selected point for this customer in this browser tab. Print A3 remains beside Edit tree. More holds briefing, composition and legacy review actions. Tree options holds the individual edit, preview and removal controls.
 
 From an expanded point, Check impact records a dated baseline, unit, total exposure, operating basis, direction and source. Reopen for a comparable trial and record the change. Ask Luna works with that branch. Including measurement details and finding extracts in a model request requires a private choice. Original attachments stay out. Review and edit the reply before saving a one-page brief to Documents.
 
@@ -284,7 +288,7 @@ In the private customer workspace choose Evidence → Findings. A current findin
 
 ## Client workspace → Lever Trees → Work · 17 December 2026
 
-A workspace with trees opens on them. Open visual tree and choose **+ Work** or the existing work count on any saved condition or step. Create a workstream with an action, add another owner’s action or edit a date. Open linked Lever Tree in My work returns to the branch. My actions, Calendar and Gantt use the original records. More holds print and client review options on the workstream list. Select actions individually for Work by branch in a client preview, print or approved meeting. The standalone tree print remains the strategy sheet.
+A workspace with trees opens on them. Edit tree and choose **+ Work** or the existing work count on any saved condition or step. Create a workstream with an action, add another owner’s action or edit a date. Open linked Lever Tree in My work returns to the branch. My actions, Calendar and Gantt use the original records. More holds print and client review options on the workstream list. Select actions individually for Work by branch in a client preview, print or approved meeting. The standalone tree print remains the strategy sheet.
 
 ## Main chat → Talk · 17 December 2026
 
@@ -393,7 +397,7 @@ Delete Lever Tree on a saved tree requires confirmation. Restore it under Delete
 
 ## Lever Tree dependencies · 16 December 2026
 
-Open Client workspace → Lever Trees → Open visual tree → Dependencies. Choose a condition or any numbered step, then select a workstream or an individual action from My work. Link work and Save tree. A count on the branch opens the attached list. On a phone the list opens below the diagram. On a larger screen it sits beside it. Expand Dependencies on the saved page to see owners, dates and progress or to open the original work. Unlink and save to remove a reference. A printed A3 stays clear of private work. Use Preview for client, choose individual dependencies and print or present the selection for a separate list.
+Open Client workspace → Lever Trees → Edit tree → Tree options → Dependencies. Choose a condition or any numbered step, then select a workstream or an individual action from My work. Link work and Save tree. A count on the branch opens the attached list. On a phone the list opens below the diagram. On a larger screen it sits beside it. Expand Dependencies on the saved page to see owners, dates and progress or to open the original work. Unlink and save to remove a reference. A printed A3 stays clear of private work. Use Preview for client, choose individual dependencies and print or present the selection for a separate list.
 
 ## Lever Tree lettering · 16 December 2026
 

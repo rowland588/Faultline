@@ -1,5 +1,7 @@
 # Faultline — how work gets delivered here
 
+**21 December · Edit tree.** In the room demo ask to see the client workspace. In Lever Trees try Edit tree, change a condition and press Back. Keep editing retains the text. Test returning to the originating form, list and map without a chat request.
+
 **21 December · Move a proposed link.** In My work and the room demo try “Actually use branch 1.2 instead” after “Join those two”. Keep the other endpoint and current objective intact. Check both directions with luna-my-objective. Run reportHtml.test.ts for job counts alongside downtime.
 
 **21 December · Correct a proposed connection.** After “Join those two”, try “Actually, the other way round” in My work or the room demo. Keep the selected branches with their trees. “Cancel that connection” clears the proposal. Only Connect trees saves it. Run luna-my-objective and luna-stream-reading.

@@ -344,7 +344,9 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
     void activeClientNow().then(s=>{if(current)setCustomers(s.clients);}).catch(()=>{if(current)setError('Could not load customers. Try again.');});
     return ()=>{current=false;};
   },[client,owner]);
+  const visualOrigin=useRef<'form'|MapTarget|undefined>(undefined);
   const edit=(s?:Stream,asTree=false,talk=false)=>{
+    visualOrigin.current=undefined;
     setAssistant(undefined);resetDraft({input:''});focusBranch('');returnToEvidence('');setDiscuss(talk);setKeep(!!s?.plan.discussion);setHistory(s?.plan.discussion||[]);remember(undefined);
     setVisual(false);setError('');setTree(asTree);setCurrent(s);setTitle(s?.title||'');setPlan(s?.plan||{...emptyPlan(),kind:asTree?'tree':'work'});setEntry('');setPage('edit');
   };
@@ -626,7 +628,13 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
           const saved=await saveWork(owner,client,text.slice(0,120),{...emptyPlan(),supports,actions:[{...newTask(),what:text}]});
           if(n===generation.current)setRows(r=>[saved,...r]);
         }finally{setBusy(false);}
-      }} client={client} title={title} setTitle={setTitle} plan={plan} patch={patch} busy={busy} save={()=>void save()} back={()=>{setVisual(false);setTree(true);}} error={error}/>:<>
+      }} client={client} title={title} setTitle={setTitle} plan={plan} patch={patch} busy={busy} save={()=>void save()} fromForm={visualOrigin.current==='form'} back={()=>{
+        setVisual(false);
+        const origin=visualOrigin.current;
+        if(origin==='form')return;
+        back();
+        if(origin)visit(origin);
+      }} error={error}/>:<>
       <header ref={el=>{if(el)el.inert=!!assistant&&compact&&ready&&page==='list';}}><div><small>{page==='preview'?'CLIENT PREVIEW':'CLIENT WORKSPACE · PRIVATE'}</small><h2>{client||'Clients'}</h2></div>
       {client&&owner&&page==='list'&&<button ref={launchLuna} type="button" disabled={!ready||busy} className={focusedWork?"wa-launch mw-general":"wa-launch"} title={focusedWork?"General workspace chat":undefined} aria-label="Luna" aria-expanded={!!assistant} onClick={()=>assistant?closeAssistant():(offer(undefined),setAssistant('Ask'))}>{focusedWork&&compact?null:compact?(session.history.length||session.draft.input?'Continue with Luna':'Work with Luna'):'Luna'}</button>}
       {client&&page==='list'&&<button type="button" aria-label="Switch client" className="mw-switch" disabled={busy} onClick={chooseClients}>{compact?'Switch':'Switch client'}</button>}
@@ -654,7 +662,11 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
             setTab('plans');edit(undefined,true);setTitle(s.title.slice(0,96)+' · Next stage');setPlan(draft);setVisual(true);
           }}
           created={fresh=>setRows(old=>[fresh,...old.filter(s=>s.id!==fresh.id)])}
-          edit={s=>{setTab('plans');edit(s,true);setVisual(true);}}/>}
+          edit={s=>{
+            edit(s,true);
+            visualOrigin.current={id:s.id,focus:last&&last.id===s.id&&resume?resume.id:'purpose',evidence:destination.evidence};
+            setVisual(true);
+          }}/>}
         {ready&&assistant&&<WorkspaceLuna reviewLink={edge=>visit({id:edge.parent,focus:edge.branch,join:edge})} showTree={showTree} draftStatus={draftStatus} checkpoint={checkpoint} storageIssue={storageIssue} studio={studio} persist={async draft=>{
           if(busy)throw Error('Save in progress.');
           const n=generation.current;
@@ -692,7 +704,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
           {plans.slice(0,3).map(row=><article key={row.id}>
             <div><button type="button" disabled={!row.plan.outcome?.trim()} onClick={()=>openBranch(row,'purpose')}>{row.title}</button>
             <small>{row.plan.outcome||'Tree in progress'}</small></div>
-            <button type="button" aria-label="Open visual tree" title={'Open visual tree · '+row.title} onClick={()=>{edit(row,true);setVisual(true);}}><Icon name="route" size={20}/></button>
+            <button type="button" aria-label="Edit tree" title={'Edit tree · '+row.title} onClick={()=>{edit(row,true);setVisual(true);}}><Icon name="route" size={20}/></button>
           </article>)}
           {plans.length>3&&<button type="button" onClick={()=>setTab('plans')}>See all {plans.length} trees</button>}
         </section>}
@@ -738,10 +750,10 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
                 {s.plan.target&&<button type="button" onClick={()=>visit({id:s.id,maturity:true})}>{levelText(s.plan)}</button>}
                 {!!openBlocks(s.plan).length&&<button className="tp-alert" type="button" onClick={()=>visit({id:s.id,blocked:true})}>Show blockers · {openBlocks(s.plan).length}</button>}</div>
               <div className="mw-tools">
-                <button className="mw-main" onClick={()=>{edit(s,true);setVisual(true);}}>Open visual tree</button>
+                <button className="mw-main" onClick={()=>{edit(s,true);setVisual(true);}}>Edit tree</button>
                 {s.plan.outcome&&!!s.plan.conditions?.length&&<PrintWork label="Print A3" paper={()=>treePaper(client,pageFor(s.title,s.plan))}/>}
                 <details className="mw-options"><summary>Tree options</summary><div className="mw-tools">
-                  <button onClick={()=>edit(s,true)}>Edit Lever Tree</button>
+                  <button onClick={()=>edit(s,true)}>Tree details</button>
                   <button type="button" onClick={()=>visit({id:s.id,maturity:true})}>Maturity goal</button>
                   <button type="button" onClick={()=>visit({id:s.id,blocked:true})}>Manage blockers</button>
                   <button disabled={!s.plan.outcome} onClick={()=>{
@@ -870,7 +882,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
           {!plan.removedTree&&<button type="button" aria-pressed={tree} onClick={()=>setTree(true)}>Lever Tree</button>}
         </div>}
         {tree&&plan.kind!=='tree'&&!plan.conditions?.length&&!plan.outcome&&<p>This builds a new tree for this workstream. To use an existing one, save your work and choose Link to Lever Tree on the workstream.</p>}
-        {tree?<><button type="button" className="mw-main" onClick={()=>setVisual(true)}>Open visual tree</button>{reviewTree}{readyTree?<Sheet client={client} page={pageFor(title,plan)}/>:<p>Add the purpose and a condition to see your tree here.</p>}<LeverPlan owner={owner} client={client} plan={plan} patch={patch}/>{current&&plans.some(s=>s.id===current.id)&&deleteTree(current)}</>:<>
+        {tree?<><button type="button" className="mw-main" onClick={()=>{visualOrigin.current="form";setVisual(true);}}>Edit tree</button>{reviewTree}{readyTree?<Sheet client={client} page={pageFor(title,plan)}/>:<p>Add the purpose and a condition to see your tree here.</p>}<LeverPlan owner={owner} client={client} plan={plan} patch={patch}/>{current&&plans.some(s=>s.id===current.id)&&deleteTree(current)}</>:<>
         <button type="button" className="mw-main" onClick={()=>setDiscuss(!discuss)}>{discuss?'Hide Luna':'Ask Luna'}</button>
         <PrintWork label="Print workstream" paper={()=>workPaper(client,'My work',[{title,plan}])}/>
         {discuss&&<div className="mw-discuss"><TreeTalk draft={workDraft} book={{client,patch,keep,setKeep}} selected="" plan={plan} title={title} history={history} setHistory={setHistory}

@@ -152,7 +152,7 @@ try{
   assert.deepEqual(two.plan.materials[0].pages[0].columns,['Line','Gap','Response','Action']);
   console.log('PASS concurrent form edit kept both editions');
   assert.deepEqual(evidence.plan.collection.entries,[snapshot]);
-  await page.reload();await open();await click('Lever Trees');await click('Open visual tree');
+  await page.reload();await open();await click('Lever Trees');await click('Edit tree');
   const proof=panel.locator('.vt-step .mw-tree-evidence');
   await proof.locator(':scope > summary').click();
   await proof.getByText('Open filed edition',{exact:true}).click({timeout:12000});

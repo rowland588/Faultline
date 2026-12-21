@@ -26,10 +26,7 @@
 .mw .dep-panel .dep-group{margin:8px 0;padding:9px 12px}
 .mw .dep-panel .dep-item small:empty,.mw .dep-panel p:empty{display:none}
 @media(max-width:750px){
- .mw .vt:has(.dep-panel)>header>button:not(:last-child){display:none}
- .mw .vt:has(.dep-panel)>header>div{flex:1 1 120px;min-width:0}
- .mw .vt:has(.dep-panel)>header{flex-wrap:nowrap}
- .mw .vt:has(.dep-panel) .vt-tools button:not(.dep-toggle):not(.vt-undo){display:none}
+ .mw .vt:has(.dep-panel) .vt-tools>button:not(.vt-undo){display:none}
  .mw .vt:has(.dep-panel) .vt-tools span{display:none}
  .mw .dep-panel .dep-header h3{font-size:18px}
  .mw .dep-panel label{margin:5px 0}

@@ -377,7 +377,7 @@ try{
     const originals=structuredClone(other);
     await button(panel,'Lever Trees').click();
     const plan=panel.locator('.mw-plan-page').filter({has:page.getByRole('button',{name:target.title,exact:true})});
-    await button(plan,'Open visual tree').click();
+    await button(plan,'Edit tree').click();
     const visual=panel.locator('[data-visual-tree]');
     await visual.waitFor();
     await visual.locator('summary').filter({hasText:'Tree options'}).click({timeout:15000});
@@ -394,6 +394,7 @@ try{
     await visual.getByText(/unsaved changes/i).first().waitFor({timeout:12000});
     assert.equal(await button(visual,'Delete Lever Tree').count(),0);
     await titleBox.fill(target.title);
+    await visual.locator('.vt-options>summary').click();
     await button(visual,'Delete Lever Tree').click();
     await button(visual,'Confirm deletion').click();
     const trash=panel.locator('.dep-trash summary');
