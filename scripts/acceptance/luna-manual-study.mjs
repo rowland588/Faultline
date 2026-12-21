@@ -75,7 +75,8 @@ try{
   await purpose.fill('Pass every open decision to the next shift');await purpose.press('Enter');
   const focus=page.locator('textarea:focus');
   await focus.fill('Each issue has an owner');await focus.press('Enter');
-  await focus.fill('Check the decision card');
+  await focus.fill('Check the decision card');await focus.press('Enter');await focus.fill('Verify handover');
+  await click('+ Condition');await focus.fill('Tier 3 decides');await focus.press('Enter');await focus.fill('Review standards');
   const branch=panel.locator(step?'.vt-step':'.vt-condition').first().locator('.mw-tree-evidence');
   await branch.locator('summary').click();
   await branch.locator('input[type=file]').setInputFiles({name:doc,mimeType:'text/plain',buffer:Buffer.from(content)});
@@ -94,7 +95,10 @@ try{
       outcome:'Restore equipment safely',conditions:[{id:'verify',text:'Operations confirms the result'}],
       steps:[{id:'check',condition:'verify',what:'Agree a check with the shift lead'}]}};
   const original=structuredClone(engineering);
-  rows.push(engineering);
+  const basics=structuredClone(engineering);
+  basics.id=randomUUID();basics.title='Getting the Basics Right';basics.plan.outcome='Agree site standards';
+  const originalBasics=structuredClone(basics);
+  rows.push(engineering,basics);
   await page.reload();await open();await click('Lever Trees');
   await button(panel.locator('.mw-tree-heading h3'),name).click();
   const map=page.getByRole('dialog',{name:'Strategy map'});
@@ -105,15 +109,47 @@ try{
   await map.getByLabel('Open on').selectOption('purpose');
   await button(map,'Connect trees').click();
   await map.getByText('Connection saved.',{exact:true}).waitFor();
+  await button(map,'Zoom out').click();
+  const tier3=saved.plan.conditions[1].id;
+  const lastPin=map.locator('[data-pin="'+tier3+'"]');
+  await lastPin.locator('.sm-name').first().click();
+  await button(lastPin,'Link a supporting tree').click();
+  await map.getByLabel('Supporting tree').selectOption(basics.id);
+  await map.getByLabel('Open on').selectOption('purpose');
+  await button(map,'Connect trees').click();
+  await map.getByRole('heading',{name:basics.title,exact:true}).waitFor();
   const linksToEngineering=()=>collections.find(r=>r.plan.collection?.type==='strategy').plan.collection.strategy.links;
-  const expected=[{parent:saved.id,branch:saved.plan.conditions[0].id,child:engineering.id,focus:'purpose'}];
+  const expected=[{parent:saved.id,branch:saved.plan.conditions[0].id,child:engineering.id,focus:'purpose'},
+    {parent:saved.id,branch:tier3,child:basics.id,focus:'purpose'}];
   assert.deepEqual(linksToEngineering(),expected);
   await button(map,'Close map').click();
-  console.log('PASS Engineering linked to the correct condition',expected);
+  console.log('PASS both supporting trees linked',expected);
+  const [first,final]=saved.plan.conditions.map(c=>c.id);
+  const ids=saved.plan.steps.map(s=>s.id);
+  const tree=panel.locator('.mw-plan-page').filter({has:button(page,name)});
+  await button(tree,'Open visual tree').click();
+  await click('Add condition below 1');
+  assert.equal(await focus.getAttribute('aria-label'),'Condition 2');
+  await focus.fill('Tier 2 reviews');
+  await click('Add below 1.1');
+  assert.equal(await focus.getAttribute('aria-label'),'Step 1.2');
+  await focus.fill('Ask for support');await click('Save tree');
+  await button(tree,name).waitFor();
+  const [a,b,c]=saved.plan.conditions;
+  assert.deepEqual([a.id,c.id],[first,final]);
+  assert.equal(b.text,'Tier 2 reviews');
+  assert.equal(new Set([a.id,b.id,c.id]).size,3);
+  const siblings=saved.plan.steps.filter(s=>s.condition===first);
+  assert.deepEqual(siblings.map(s=>s.what),['Check the decision card','Ask for support','Verify handover']);
+  assert.deepEqual(saved.plan.steps.filter(s=>s.id!==siblings[1].id).map(s=>s.id),ids);
+  assert.deepEqual(saved.plan.evidenceLinks,{[attached]:[evidenceKey]});
+  assert.deepEqual(linksToEngineering(),expected);
+  console.log('PASS inserted condition and sibling retain links and evidence',width);
   // Follow a supporting tree and return to the same condition, including after a reload.
   await page.reload();await open();await click('Lever Trees');
-  const tree=panel.locator('.mw-plan-page').filter({has:button(page,name)});
   await button(tree,name).click();
+  await button(lastPin.locator('xpath=ancestor::section[1]'),'Explore '+basics.title).click();
+  await button(map,'Zoom out').click();
   const condition=pin.locator('.sm-name').first();
   await condition.click();
   for(const back of ['Zoom out',name+' · Each issue has an owner']){
@@ -183,7 +219,7 @@ try{
   await act(button(group,'Attach evidence'));await group.getByRole('status').filter({hasText:/Linked to/}).waitFor();
   const links=saved.plan.evidenceLinks[attached];
   assert.equal(links.length,2);assert.ok(links.includes(evidenceKey));assert.ok(links.some(k=>k.includes(id)));
-  assert.equal(rows.length,2);assert.equal(collections.length,2);
+  assert.equal(rows.length,3);assert.equal(collections.length,2);
   assert.equal(collections[0].plan.collection.entries.length,2);
   await page.reload();await open();await verify();await branch.getByText(studyName,{exact:true}).waitFor();
   console.log('PASS 12 readings saved with original file and capability result linked to same branch',links,await branch.innerText());
@@ -240,17 +276,19 @@ try{
   await tree.locator('.mw-options summary').click();
   await button(tree,'Preview for client').click();
   await panel.getByRole('checkbox',{name:/Internal staffing/}).uncheck();
+  await panel.getByRole('checkbox',{name:/Tier 2 reviews/}).uncheck();
   for(const name of [/Now · Three shift/,/Show dependency .*Confirm cover/]){
     const option=panel.getByRole('checkbox',{name});
     assert.equal(await option.isChecked(),false);
     await option.check();
   }
   await click('Preview selection');
-  const excluded=/Internal staffing|confidential roster|Unshared note|Engineering response|Private rota|Decision card.txt/;
+  const excluded=/Tier 2 reviews|Internal staffing|confidential roster|Unshared note|Engineering response|Private rota|Decision card.txt/;
   const checkCopy=text=>{
     assert.match(text,/Three shift handovers this week/);
     assert.match(text,/Confirm cover for the shift/);
     assert.match(text,/Check the decision card/);
+    assert.match(text,/Review standards/);
     assert.doesNotMatch(text,excluded);
   };
   checkCopy(await panel.textContent());
@@ -262,6 +300,8 @@ try{
   checkCopy(await popup.locator('body').innerText());
   await popup.close();
   assert.deepEqual(rows,before);
+  assert.deepEqual(basics,originalBasics);
+  assert.deepEqual(linksToEngineering(),expected);
   console.log('PASS preview, A3 PDF and presentation show only approved content',width);
   assert.equal(calls.length,0);
 }catch(e){console.log(page.url(),(await page.locator('body').innerText()).slice(-830));throw e}finally{await t.browser.close();}

@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Lever Trees → Open visual tree
+
+Use +↓ on a condition to insert directly below it. Use +↓ on a step or press Enter in its text to add the next step at that level. Use +→ to branch to the right. The new field takes focus. Undo reverses an insertion. + Condition still adds at the end. Save tree keeps links and evidence with the original items as their numbers change. Review the selected conditions before sharing a client copy.
+
 ## My work → Lever Trees → client review
 
 Open a tree by name and expand a condition. Explore a supporting tree. Zoom out or follow Supports to return. In My work or Lever Trees, Resume remembers the originating condition in this tab. This leaves My objectives unchanged. Under Tree options choose Preview for client. Where available, tick Now to include the current context and select any dependencies separately. Check Where we are now in the preview before printing or approving the client window. Notes and history stay private.
