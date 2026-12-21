@@ -190,7 +190,10 @@ for (const width of [1360, 390]) {
   ok(menu === MENU, `B2 3 the menu stays fixed with 30 more lines and 50 more projects: ${menu}`);
   const found = [];
   for (const [name, keys] of [['Scale line 29', '29'], ['Scale project 47', '47'], ['Line 7 pace', 'pac'], ['Line 2 commissioning', 'com']]) {
-    await page.locator('.nv-top .nv-goto').click(); await page.waitForTimeout(400);
+    await page.locator('.nv-top .nv-goto').click();
+    await page.waitForFunction(() => document.activeElement?.matches('.nv-sw-q'));
+    await page.locator('.nv-sw').getByText('Scale line 29', {exact:true}).waitFor();
+    await page.locator('.nv-sw').getByText('Scale project 29', {exact:true}).waitFor();
     await page.keyboard.type(keys); await page.keyboard.press('Enter'); await page.waitForTimeout(1500);
     const at = (await page.locator('.nv-top .nv-ctx .nv-job-l').innerText()).trim();
     found.push(`${keys.length} keys "${keys}" → ${at}`);
