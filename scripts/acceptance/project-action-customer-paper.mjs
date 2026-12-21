@@ -58,6 +58,8 @@ try {
   await editor.getByLabel('HOW IT ENDED').fill(observed);
   await editor.getByRole('button', {name: /^Save/}).click();
   await editor.waitFor({state: 'hidden'});
+  // Direct navigation bypasses the app router's afterPanelBack queue.
+  await page.waitForFunction(()=>!history.state?.flPanel);
   await page.goto(BASE + '/#/project/' + job.projectId + '/method-report');
   const facts = page.locator('.mrep-facts').filter({hasText: action});
   await facts.waitFor();

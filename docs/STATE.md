@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## Load counts · 21 December 2026
+
+In an Excel dashboard keep the number of load identifiers alongside energy readings in Full analysis, promoting it when targeted or a separate KPI. Check the new kiln example in reportHtml.test.ts and the saved editions in #221.
+
+## Returning to identical filenames · 21 December 2026
+
+On cc0a04dd the phone picker showed Decision card.txt twice with no way to inspect either file before linking. Small files appeared as 0.00 MB. Files with the same displayed name now have numbered choices, filing times and sizes. Check the original before confirming. Unique names retain one-step linking. The branch link changes only on Save tree and both uploads stay private. No change to client selection or paper content. Run luna-manual-study.mjs and project-action-customer-paper.mjs. The latter now waits for the sheet history entry to clear before direct report navigation. See #221 for release evidence.
+
 ## Interrupted branch attachments · 21 December 2026
 
 On d5efcf1e, reselecting the same text file after a lost storage confirmation created two blobs. After a lost Evidence response it created two blobs and two filings. The explicit retry keeps one upload ID while the branch stays open. Exercise luna-manual-study.mjs for both faults, read access refused, changed bytes, exact download after re-pinning and a second browser. See #221 for release evidence. Keep new AI work paused. The same gate exposed a location picker showing lines before customer scope resolved. Run luna-area-study.mjs to check even transient choices and luna-projects.mjs for the saved chat’s destination after moving it. No PDF change.

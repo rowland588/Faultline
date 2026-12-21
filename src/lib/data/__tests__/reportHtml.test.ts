@@ -100,10 +100,29 @@ describe('Luna standalone HTML', () => {
     ]}}]);
     expect(coverage('Job number').has('S/1')).toBe(true);
     expect(coverage('Job type').has('S/1')).toBe(false);
-    for(const column of ['Lot','Batch code','Batch No','Lot number']){
+    for(const column of ['Lot','Batch code','Batch No','Lot number','Load','Kiln load number','Load code']){
       expect(coverage(column).has('S/1')).toBe(true);
     }
-    for(const column of ['Lot type','Batch size','Lot status'])expect(coverage(column).has('S/1')).toBe(false);
+    for(const column of ['Lot type','Batch size','Lot status','Load type','Load factor','Load size'])expect(coverage(column).has('S/1')).toBe(false);
+  });
+
+  it('shows a kiln load count beside energy only when targeted or asked for separately', async () => {
+    const {store,p}=await readTiny({
+      Heat:[['Load','Power kWh'],['A',7.25],['A',6.75],['B',-4],['B',null],['C',0],['C',2.5]],
+    },'Kilns.xlsx');
+    const loads:Measure={op:'distinct',column:'Load'};
+    const headlines=async(measures:Measure[],targets?:import('../dashboardTargets').DashboardTargets)=>{
+      const query={sheet:'Heat',measures};
+      const r:DataResult={...result,query,result:await runQuery(store,p,query)};
+      const html=await reportHtml({report,dashboard:true,targets,printed:'Today',charts:new Map(),results:new Map([[r.id,r]])}).text();
+      const cards=[...html.matchAll(/<details class="metric-drill"([^>]*)><summary>.*?<strong>(.*?)<\/strong>/g)];
+      expect(cards).toHaveLength(measures.length);
+      return cards.filter(m=>!m[1].includes('data-secondary')).map(m=>m[2]).sort();
+    };
+    const mixed:Measure[]=[{op:'sum',column:'Power kWh'},{op:'count',column:'Power kWh'},loads];
+    expect(await headlines(mixed)).toEqual(['12.5']);
+    expect(await headlines(mixed,{'R1/2':{direction:'at-least',value:5}})).toEqual(['12.5','3']);
+    expect(await headlines([loads])).toEqual(['3']);
   });
 
   it('keeps distinct lots with mixed rinse volumes in detail and promotes count-only holds', async () => {

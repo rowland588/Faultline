@@ -21,6 +21,8 @@ const open=async()=>{
 };
 const name='Operational control tier meetings',doc='Decision card.txt',content='Before handover, confirm who owns issue 72.';
 const uploads=new Map();
+const replacement=content.replace('72','73');
+let recovering=false,missingId,missingReads=0,committed=false;
 let offline=false,interrupted=false,posts=0,check='original';
 const releaseUpload=Promise.withResolvers();
 async function setup(t){
@@ -61,6 +63,10 @@ async function setup(t){
     const row=scope.find(s=>matches(s,'id')&&matches(s,'revision'));
     if(req.method()!=='PATCH'||!row)return r.abort();
     Object.assign(row,req.postDataJSON());
+    if(recovering&&!committed&&row.plan.collection?.type==='evidence'){
+      committed=offline=true;
+      return r.abort('internetdisconnected');
+    }
     return r.fulfill({json:row});
   });
   await page.route('**/storage/v1/object/**',async r=>{
@@ -70,11 +76,16 @@ async function setup(t){
     assert.ok(path.includes('/consultant-evidence/'+owner+'/'));
     const id=path.split('/').pop();
     if(req.method()==='POST'){
-      assert.ok(req.postDataBuffer().includes(Buffer.from(content)));
+      const bytes=recovering?replacement:content;
+      assert.ok(req.postDataBuffer().includes(Buffer.from(bytes)));
       await releaseUpload.promise;
       posts++;
       assert.ok(!uploads.has(id));
-      uploads.set(id,content);
+      if(recovering&&!missingId){
+        missingId=id;offline=true;
+        return r.abort('internetdisconnected');
+      }
+      uploads.set(id,bytes);
       if(!step&&!interrupted){
         interrupted=offline=true;
         return r.abort('internetdisconnected');
@@ -82,6 +93,10 @@ async function setup(t){
       return r.fulfill({json:{Key:path,Id:randomUUID()}});
     }
     assert.equal(req.method(),'GET');
+    if(missingId&&id===missingId&&!uploads.has(id)){
+      missingReads++;
+      return r.fulfill({status:400,json:{statusCode:'404',message:'Object not found',error:'not_found'}});
+    }
     if(check==='denied')return r.fulfill({status:403,json:{message:'Access changed'}});
     if(check==='different')return r.fulfill({body:'X'.repeat(content.length),contentType:'text/plain'});
     assert.ok(uploads.has(id));return r.fulfill({body:uploads.get(id),contentType:'text/plain'});
@@ -459,7 +474,82 @@ try{
   assert.equal(uploads.size,1);assert.equal(calls.length,0);
   await page.reload();await open();await button(card(panel),'Edit tree').click();
   assert.equal(await panel.getByLabel('Condition 2',{exact:true}).inputValue(),changed);
-  await click('Back');await button(card(panel),'Edit tree').waitFor();
   console.log('PASS pinned objective, both supporting trees, original file and manual edit across browser sessions',width);
+  // Same name and length. Interrupt before storage and again after Evidence commits.
+  const originalTree=structuredClone(saved);
+  const attachedFile=scope=>scope.locator('[data-vt-node="'+attached+'"] .mw-tree-evidence').first();
+  const source=attachedFile(panel);
+  await source.locator('summary').click();
+  await button(source,'Open file').waitFor();
+  recovering=true;
+  await source.locator('input[type=file]').setInputFiles({name:doc,mimeType:'text/plain',buffer:Buffer.from(replacement)});
+  const alert=source.getByRole('alert').filter({hasText:doc});
+  await alert.waitFor();
+  assert.ok(missingId);assert.equal(posts,2);assert.equal(uploads.size,1);
+  offline=false;
+  const read=page.waitForRequest(r=>r.method()==='GET'&&new URL(r.url()).pathname.endsWith('/'+missingId));
+  await button(source,'Retry upload').click();await read;await alert.waitFor();
+  assert.ok(committed);assert.equal(missingReads,1);assert.equal(posts,3);
+  assert.equal(uploads.size,2);assert.equal(uploads.get(missingId),replacement);
+  const second='upload|'+missingId;
+  const entries=collections.find(r=>r.plan.collection.type==='evidence').plan.collection.entries;
+  assert.deepEqual(entries.filter(f=>f.name===doc).map(f=>f.key),[evidenceKey,second]);
+  assert.deepEqual(saved,originalTree);
+  const untouched=structuredClone(collections);
+  await click('Back');
+  await button(card(panel),'Edit tree').waitFor();
+  offline=false;
+  const visit=await openApp({width:step?1360:390,height:844,mobile:!step});
+  try{
+    await setup(visit);
+    const p=visit.page,desk=p.locator('dialog.mw');
+    await workspaceDoor(p,client);await button(desk,'My work').click();
+    await button(card(desk),'Edit tree').click();
+    const files=attachedFile(desk);
+    await files.locator('summary').click();
+    await button(files,'Open file').waitFor();
+    const picker=files.getByLabel('Link existing evidence');
+    await button(files,'Unlink').click();
+    const options=picker.locator('option').filter({hasText:doc});
+    const labels=await options.allTextContents();
+    assert.equal(labels.length,2);assert.equal(new Set(labels).size,2);
+    const review=files.getByRole('group',{name:'Check before linking'});
+    const inspect=async(key,text)=>{
+      await picker.selectOption(key);
+      await button(review,'Open file').click();
+      await review.locator('pre').getByText(text,{exact:true}).waitFor();
+      const original=review.getByRole('link',{name:'Download original'});
+      assert.equal(await original.evaluate(async a=>(await fetch(a.href)).text()),text);
+    };
+    await inspect(evidenceKey,content);
+    await button(review,'Cancel').click();
+    await review.waitFor({state:'hidden'});
+    await picker.selectOption(second);
+    check='denied';await button(review,'Open file').click();
+    await review.getByRole('alert').waitFor();
+    assert.equal(await button(review,'Link this file').count(),0);
+    check='original';await inspect(second,replacement);
+    assert.deepEqual(saved,originalTree);
+    await button(review,'Link this file').click();
+    await review.waitFor({state:'hidden'});
+    await files.locator('summary').click();
+    await button(desk,'Save tree').click();await button(card(desk),'Edit tree').waitFor();
+  }finally{await visit.browser.close();}
+  const revised=structuredClone(originalTree.plan);
+  revised.evidenceLinks[attached]=[...revised.evidenceLinks[attached].filter(k=>k!==evidenceKey),second];
+  assert.equal(saved.revision,originalTree.revision+1);
+  const stamp=saved.plan.history[0].at;
+  assert.equal(new Date(stamp).toISOString(),stamp);
+  revised.history.unshift({at:stamp,text:'Plan updated'});
+  assert.deepEqual(saved.plan,revised);
+  assert.deepEqual(collections,untouched);
+  assert.equal(uploads.get(evidenceKey.split('|')[1]),content);
+  assert.equal(posts,3);assert.equal(calls.length,0);
+  await page.reload();await open();await button(card(panel),'Edit tree').click();
+  await source.locator('summary').click();
+  await button(source,'Open file').click();
+  const reopened=source.getByRole('link',{name:'Download original'});
+  assert.equal(await reopened.evaluate(async a=>(await fetch(a.href)).text()),replacement);
+  console.log('PASS same-name replacement after interrupted filing, both originals intact',width,second);
 }catch(e){console.log(page.url(),(await page.locator('body').innerText()).slice(-830));throw e}finally{await t.browser.close();}
 }

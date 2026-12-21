@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Recover a document after leaving the tree
+
+Edit the original tree, open **Evidence** on the branch and choose **Link existing evidence**. If names repeat, compare the filing dates and sizes. Choose **Open file** to check the contents or download the original, then **Link this file**. To replace a link, use **Unlink** on the old entry. Finish with **Save tree**. Both originals stay in Evidence.
+
 ## Retry an attachment
 
 If a connection drops, keep the branch open and choose **Retry upload**. Luna checks the original file before linking it. A change in content or loss of access prevents linking. Wait for the filename, then choose **Save tree**. **Choose another file** starts a separate upload. Closing the editor loses the in-memory retry. After reopening, check **Evidence** and **Link existing evidence** before uploading again.
