@@ -33,8 +33,9 @@ function Words({writer,label,value,placeholder,change,another}:NodeProps){
 
 const arms=<><i className="lt-arm lt-arm-up"/><i className="lt-arm lt-arm-dn"/></>;
 const clamp=(n:number)=>Math.max(.15,Math.min(2,n));
-export function VisualTree({saveBranch,initialNode,sources,self,owner,history,setHistory,keep,setKeep,privateWork,reviewTree,client,title,setTitle,plan,patch,busy,save,back,error}:{
+export function VisualTree({saveBranch,initialNode,sources,self,owner,history,setHistory,keep,setKeep,privateWork,reviewTree,saved,removal,client,title,setTitle,plan,patch,busy,save,back,error}:{
   saveBranch?:BranchSave;initialNode?:string;sources:Stream[];self?:string;
+  saved:boolean;removal?:React.ReactNode;
   reviewTree:React.ReactNode;history:string[];setHistory:React.Dispatch<React.SetStateAction<string[]>>;keep:boolean;setKeep:(v:boolean)=>void;
   owner:string;privateWork:(id:string,text:string)=>Promise<void>;
   client:string;title:string;setTitle:(s:string)=>void;plan:Plan;patch:(p:Partial<Plan>)=>void;
@@ -128,12 +129,16 @@ export function VisualTree({saveBranch,initialNode,sources,self,owner,history,se
   const revert=()=>{patch({obstacles:undefined,grades:undefined,dependencies:undefined,...undo[undo.length-1]});setUndo(undo.slice(0,-1));setFold([]);};
   return <div className="vt"  ref={el=>{if(el)el.inert=busy;}} data-visual-tree>
     <header>
-      <div><small>{client} · LEVER TREE</small><input aria-label="Tree name" placeholder="Name your plan" value={title} maxLength={120} onChange={e=>setTitle(e.target.value)}/></div>
+      <div><small>{client} · {saved?(plan.objective?'Saved in My objectives':'Saved in Lever Trees'):self?'Unsaved changes':'New Lever Tree · Not saved'}</small><input aria-label="Tree name" placeholder="Name your plan" value={title} maxLength={120} onChange={e=>setTitle(e.target.value)}/></div>
       <button className="mw-main" onClick={()=>{setPaper(false);showDependencies(false);setChat(!chat);}}>{chat?'Hide Luna':'Ask Luna'}</button>
       <button onClick={back} disabled={busy}>Back to editor</button>
       <button onClick={()=>{setChat(false);showDependencies(false);setPaper(v=>!v);}}>{paper?'Visual tree':'A3 preview'}</button>
       {chat&&<button className="vt-check-work" onClick={()=>{setChat(false);showDependencies(true);}}>Check linked work</button>}
       {reviewTree}
+      {self&&<details className="mw-options vt-options">
+        <summary>Tree options</summary>
+        {removal||<p>{saved?'Open the saved tree in Lever Trees to manage it.':'Save or cancel your edits before deleting this tree.'}</p>}
+      </details>}
       <button className="mw-main" disabled={busy} onClick={save}>{busy?'Saving…':'Save tree'}</button>
     </header>
     {!paper && <div className="vt-tools">

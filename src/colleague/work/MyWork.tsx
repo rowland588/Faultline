@@ -421,7 +421,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
         setBin(remove?[saved,...bin]:bin.filter(s=>s.id!==row.id));
       }
       setPicked(new Set());setReviewId('');setNotice(undefined);
-      if(asTree)setTab('plans');
+      if(asTree){setVisual(false);setTab('plans');}
       setFilter(!remove&&saved.plan.status==='Complete'?'Complete':'Open');
       setView('Workstreams');setCurrent(undefined);setPage('list');
     }catch(e){if(n===generation.current)setError(message(e));}
@@ -500,10 +500,10 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
   const displayedPlans=beside?[beside,...plans.filter(row=>row!==beside)]:plans;
   const removedTrees=[...bin.filter(s=>s.plan.kind==='tree'),...personal.filter(s=>s.plan.removedTree)];
   const removedWork=bin.filter(s=>s.plan.kind!=='tree');
-  const deleteTree=(s:Stream)=><DeleteButton key={s.id+'-'+s.revision} label="Lever Tree"
+  const deleteTree=(s:Stream,visualEditor=false)=><DeleteButton key={s.id+'-'+s.revision} label="Lever Tree"
     detail={'Move “'+s.title+'” to Deleted Lever Trees? '+(s.plan.kind==='tree'?
       'Its '+s.plan.actions.length+' meeting actions move with it. ':'The workstream and its actions stay in My work. ')+
-      'You can restore the tree and its links. Evidence files stay in place. Unsaved edits will be lost.'}
+      'You can restore the tree and its links. Evidence files stay in place.'+(visualEditor?'':' Unsaved edits will be lost.')}
     remove={()=>void move(s,true,true)}/>;
   const openSource=(id:string)=>{
     const row=personal.find(r=>r.id===id);
@@ -581,7 +581,9 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
 
   return <>
     {createPortal(<dialog className="mw mw-space" aria-label="Client workspace" onClose={onReturn} ref={dialog} onKeyDown={e=>e.stopPropagation()} onCancel={e=>{e.preventDefault();if(page!=='edit')back();}}>
-      {visual && page==='edit'?<VisualTree saveBranch={current&&current.plan===plan&&title===current.title?saveBranch:undefined} initialNode={initialNode} sources={personal} self={current?.id} reviewTree={reviewTree} owner={owner} history={history} setHistory={setHistory} keep={keep} setKeep={setKeep} privateWork={async(id,text)=>{
+      {visual && page==='edit'?<VisualTree saveBranch={current&&current.plan===plan&&title===current.title?saveBranch:undefined} initialNode={initialNode} sources={personal} self={current?.id} reviewTree={reviewTree}
+        saved={!!cleanTree} removal={current&&cleanTree&&plans.some(s=>s.id===current.id)?deleteTree(current,true):undefined}
+        owner={owner} history={history} setHistory={setHistory} keep={keep} setKeep={setKeep} privateWork={async(id,text)=>{
         if(!current?.plan.steps?.some(s=>s.id===id))throw Error('Save the tree before linking this step.');
         const supports=current.id+'/'+id;
         if(rows.some(r=>r.plan.supports===supports&&r.plan.actions.some(a=>a.what===text&&!a.done)))throw Error('Already in My work.');
@@ -693,7 +695,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
           {last&&resume&&<button type="button" className="mw-resume" onClick={()=>openBranch(last,resume.id)}>Resume · {last.title} / {resume.text}</button>}
           {!plans.length && <p>Build a plan from a business purpose, the conditions for success and tangible steps. Your private actions stay in My work.</p>}
           {!!removedTrees.length&&<details className="dep-trash"><summary>Deleted Lever Trees ({removedTrees.length})</summary>
-            {removedTrees.map(row=><p key={row.id}>{row.title}
+            {removedTrees.map(row=><p key={row.id} role="group" aria-label={row.title}>{row.title}
               <button type="button" disabled={busy} onClick={()=>void move(row,false,true)}>Restore Lever Tree</button></p>)}
           </details>}
           {displayedPlans.map(s=><section className="mw-plan-page" key={s.id} tabIndex={-1}>

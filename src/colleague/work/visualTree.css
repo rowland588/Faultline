@@ -56,3 +56,10 @@ dialog.mw .vt .vt-box textarea{background-color:transparent!important;width:100%
 .vt .vt-step:has(.mw-grade){flex-wrap:wrap}
 .vt .vt-step:has(.mw-grade) textarea{flex:1 1 200px}
 .vt .vt-box .mp-modal{cursor:default;text-align:left}
+
+.mw .vt header .vt-options{margin:0;min-width:0;max-width:100%}
+.mw .vt header .vt-options[open]{max-height:40dvh;overflow:auto;overflow-wrap:anywhere}
+.mw .vt header .vt-options summary{padding:var(--space-2);min-height:44px;display:flex;align-items:center}
+.mw .vt header .vt-options summary::after{content:'▾';margin-inline-start:var(--space-2)}
+.mw .vt header .vt-options[open] summary::after{transform:rotate(180deg)}
+.mw .vt header .vt-options p{flex-basis:100%;margin:var(--space-2) 0}
