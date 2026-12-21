@@ -75,7 +75,7 @@ import { LineReports } from './ControlRoomReports';
 import { scopeOf, type Scope } from '../lib/scope';
 import { toolByKey } from '../catalogue/registry';
 import { listAllSnags, allPaceLines } from '../db';
-import { useFactoryLines } from '../lib/useFactoryLines';
+import { useFactoryLines, useFactoryLinesRead } from '../lib/useFactoryLines';
 import {
   hereOf, hereIn, factoryGroups, lineGroups, projectGroups, menuGroups, menuBar, scopeTabs, factoryTabs, areaTabs, FACTORY_PAGES, OFF_THE_MENU_NAME, STUDY_SCREENS, lineHref,
   type RailGroup, type RailLine, type RailLineOf, type RailMachine, type SquareState, type Count,
@@ -139,7 +139,7 @@ function useRecordProject(kind: 'standard' | 'study' | 'sixm' | undefined, id?: 
 export function Frame({ route, children }: { route: Route; children: ReactNode }) {
   const { projects, archived, loading } = useProjects();
   const chain = useWsChain(route.wsId);
-  const lines = useFactoryLines();
+  const { lines, read: linesRead } = useFactoryLinesRead();
   const product = route.name === 'lineStandards' ? route.id : route.name === 'standard' ? route.lineId : undefined;
   const record = product ? 'standard' : route.name === 'sixmTool' && route.id ? 'sixm' : RECORDS.has(route.name) && route.id ? 'study' : undefined;
   const recordOf = useRecordProject(record, product ?? route.id, product && route.query.get('at') === 'work' ? route.query.get('study') ?? undefined : undefined);
@@ -196,7 +196,7 @@ export function Frame({ route, children }: { route: Route; children: ReactNode }
   }, [pageHash]);
   return (
     <RecordReturnContext.Provider value={recordReturn}><div className={'nv' + (lunaNav ? ' is-env' : '') + (lunaHere ? ` has-luna is-luna-${panel}` : '') + (!env && scope.kind === 'line' ? ' has-place' : '')}>
-      <ScopeFrame env={lunaNav} clientScope={naturalScope} workspace={toolWorkspace ? 'Tools' : route.name === 'allActions' ? 'Actions' : undefined} scope={scope} project={project} projects={projects} lines={lines} here={env ? 'luna' : here} toolName={toolName} toolTo={toolTo} toolId={tool?.id} wsId={route.wsId} reading={!!reading} area={areaCrumbs(route)} />
+      <ScopeFrame destinationsReady={linesRead && !loading} env={lunaNav} clientScope={naturalScope} workspace={toolWorkspace ? 'Tools' : route.name === 'allActions' ? 'Actions' : undefined} scope={scope} project={project} projects={projects} lines={lines} here={env ? 'luna' : here} toolName={toolName} toolTo={toolTo} toolId={tool?.id} wsId={route.wsId} reading={!!reading} area={areaCrumbs(route)} />
       <main className={scrollablePage ? 'nv-main nv-work-page' : 'nv-main'}>{env && <CloudPanel />}{lunaHere && <CaseBar scope={scope} />}{lunaHere && <LunaChanged route={route} />}{children}</main>
       {lunaHere && (
         <aside className={'luna-panel is-' + panel} aria-label="Luna" data-luna-panel={panel}>
@@ -231,8 +231,8 @@ function areaCrumbs(route: Route): { name: string; to: string; report: boolean; 
 }
 
 /** THE CONTEXT BAR AND THE SCOPE'S RAIL — one of three, by the scope (docs/STRUCTURE.md §5.2). */
-function ScopeFrame({ scope, project, projects, lines, here, toolName, toolTo, toolId, wsId, reading, area, env, workspace, clientScope }: {
-  env?: boolean; workspace?: 'Tools' | 'Actions'; clientScope?: Scope;
+function ScopeFrame({ destinationsReady, scope, project, projects, lines, here, toolName, toolTo, toolId, wsId, reading, area, env, workspace, clientScope }: {
+  destinationsReady: boolean; env?: boolean; workspace?: 'Tools' | 'Actions'; clientScope?: Scope;
   scope: Scope; project?: Project; projects: Project[]; lines: Workspace[]; here: string; toolName?: string; toolTo?: string; toolId?: string; wsId?: string; reading: boolean;
   /** An area of the factory (lib/areas): its name in the bar in place of the tab's, and its report's after it. */
   area?: { name: string; to: string; report: boolean; view: 'overview' | 'tools' | 'reports' };
@@ -257,7 +257,7 @@ function ScopeFrame({ scope, project, projects, lines, here, toolName, toolTo, t
   }, [reading, scopeName, placePage, scope.kind]);
   return (
     <>
-      <ContextBar env={env} workspace={workspace} clientScope={clientScope} scope={scope} page={shown === workspace ? undefined : shown} tool={area?.report ? 'Area report' : toolName && toolName !== shown ? toolName : undefined} toolTo={area?.report ? undefined : toolTo} toolId={toolId} projects={all} lines={lines} projectId={scope.kind === 'project' ? project?.id : undefined}
+      <ContextBar destinationsReady={destinationsReady} env={env} workspace={workspace} clientScope={clientScope} scope={scope} page={shown === workspace ? undefined : shown} tool={area?.report ? 'Area report' : toolName && toolName !== shown ? toolName : undefined} toolTo={area?.report ? undefined : toolTo} toolId={toolId} projects={all} lines={lines} projectId={scope.kind === 'project' ? project?.id : undefined}
         onLines={scope.kind === 'project' && !toolName ? onLines : undefined} />
       {!env && (reading ? <NavChrome groups={[]} bar={[]} />
         : scope.kind === 'project' && project ? <ProjectNav key={project.id} project={project} here={here} wsId={wsId} onPage={said} />

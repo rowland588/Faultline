@@ -10,7 +10,7 @@ import type { Query } from '../lib/workbook/query';
 import { DEFAULT_QUERY_GROUPS, LIMIT_MAX } from '../lib/workbook/groups';
 import { productionQuantity } from '../lib/data/operationsReview';
 import { acceptsLine, acceptsPeriod, applyHidden, exploreSlice, explorationOn, kpiLabel, rangeHasNoData, sliceCaption, sliceChoices, tidyViewState, trackingSlice, scopedDashboardQuery, type DashboardChoices, type DashboardSlice, type DashboardView, type DashboardViewState } from './dashboardView';
-import { getStandingArtifact, storeApprovedReview, metricsFromResults, patchHtmlArtifact, type HtmlArtifact } from './htmlArtifacts';
+import { getStandingArtifact, storeApprovedReview, metricsFromResults, patchHtmlArtifact, type HtmlArtifact, type StandingArtifact } from './htmlArtifacts';
 
 import { applyDashboardEdits, type DashboardEdit } from './dashboardDesignEdit';
 import { applyEdition, checkReplacementDays, editionDates, type ManualSource, type UpdateKind } from './dashboardEditions';
@@ -492,6 +492,17 @@ export async function freezeDashboard(_cid: string, id: string) {
   if (!next) throw new Error('The dashboard is no longer available.');
 }
 
+// Opening the dashboard can finish recalculating while a weekly file is
+// being profiled. Only a recalculation of the same design may be retried.
+export function sameUploadDestination(a: StandingArtifact, b: StandingArtifact) {
+  if (!a.recipe || !b.recipe || !b.refreshedAt || b.refreshedAt === a.refreshedAt) return false;
+  const design = (s: StandingArtifact) => JSON.stringify([
+    s.id, s.studyId, s.conversationId, s.client, s.folderId, s.title, s.tracking, s.viewState,
+    { ...s.recipe, choices: undefined },
+  ]);
+  return design(a) === design(b);
+}
+
 /** Stage the selected batch before publishing any part of the new view. */
 export async function updateDashboardFiles(ctx: CapCtx, cid: string, aid: string, updates: {binding:string; file:File; mode:UpdateKind}[]) {
   const saved = await getStandingArtifact(aid);
@@ -543,7 +554,19 @@ export async function updateDashboardFiles(ctx: CapCtx, cid: string, aid: string
     manual[binding] = family;
   }
   if (!staged.length) return {artifact:saved,changed:false};
-  return {artifact:await publishDashboardEdition(saved,recipe,askCtx,false,batch),changed:true};
+  const publish = async (base: StandingArtifact) => ({
+    artifact: await publishDashboardEdition(base, recipe, askCtx, false, batch), changed: true,
+  });
+  try { return await publish(saved); }
+  catch (error) {
+    if (!(error instanceof DashboardChanged)) throw error;
+    const current = await getStandingArtifact(aid);
+    if (!current || !sameUploadDestination(saved, current)) throw error;
+    await requireDashboardWorkspace(recipe.client);
+    if (!(await artifactsInHand(askCtx)).some(a => a.id === aid)) throw error;
+    // Recalculate from the current sources and check the edition again at commit.
+    return publish(current);
+  }
 }
 
 export async function setDashboardTarget(ctx:CapCtx,cid:string,aid:string,key:string,target:DashboardTarget | undefined) {

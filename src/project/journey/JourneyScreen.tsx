@@ -35,7 +35,7 @@ import { uid, now } from '../../lib/ids';
 import { deleteTestItem, patchTestItem, putPaceTodo, putTestItem, type PaceTodoRow } from '../../db';
 import type { TestItem } from '../../lib/testing';
 import { useAccess } from '../../cloud/access';
-import { nav, navReplace, useRoute } from '../../state/useRoute';
+import { nav, navReplace, parseRoute, useRoute } from '../../state/useRoute';
 import { LeanClosing, LeanTiles } from '../../ui/Lean';
 import { PageHeader } from '../../ui/parts';
 import { openRecord } from '../../ui/RecordDrawer';
@@ -90,6 +90,9 @@ function JourneyPage({ projectId, name, read }: { projectId: string; name: strin
     }
     if (askedFrom === range.from && askedTo === range.to) return;
     written.current = range;
+    // A slow Journey read must not replace a newer navigation.
+    const here = parseRoute(window.location.hash);
+    if (here.name !== 'journey' || here.id !== projectId || here.query.toString() !== route.query.toString()) return;
     const q = new URLSearchParams(route.query);
     q.set('from', range.from); q.set('to', range.to);
     navReplace(`/project/${projectId}/journey?${q.toString()}`);

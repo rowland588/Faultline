@@ -32,7 +32,7 @@ import { openChats } from '../colleague/environment';
 /** Where Luna's page draws her slim Settings menu — in the environment's bar (desk and phone). */
 export const LUNA_BAR_SLOT = 'nv-luna-slot';
 
-export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines, projectId, onLines, env = false, workspace, clientScope }: {
+export function ContextBar({ destinationsReady, scope, page, tool, toolTo, toolId, projects, lines, projectId, onLines, env = false, workspace, clientScope }: {
   workspace?: 'Tools' | 'Actions'; clientScope?: Scope;
   /** THE ENVIRONMENT's bar (docs/LUNAR-ENVIRONMENT.md): ☰ (left drawer — chats, Projects, Library), Settings, you — Factory tools in the drawer foot; no Everything, no crumbs, no Go to. */
   env?: boolean;
@@ -45,6 +45,7 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
   toolTo?: string;
   /** The tool's catalogue number — its guide opens from the bar (ui/GuideButton). */
   toolId?: string;
+  destinationsReady: boolean;
   projects: Project[];
   lines: Workspace[];
   /** The project the Problem button takes a problem for. */
@@ -57,6 +58,7 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
   const siteContext = !workspace && !recordReturn && (scope.kind === 'home' || scope.kind === 'factory');
   /* the one business in the app is named, never "Site"; with several the switch beside the mark names it (UI review, 10 December) */
   const cs = useClientScope();
+  const ready = destinationsReady && cs.ready;
   const name = workspace ?? (scope.kind === 'home' || scope.kind === 'factory' ? (!cs.several && cs.clients.length === 1 ? cs.clients[0] : 'Site')
     : scope.kind === 'line' ? lines.find(l => l.id === scope.wsId)?.name ?? 'A line'
       : projects.find(p => p.id === scope.projectId)?.name ?? 'A project');
@@ -103,7 +105,8 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
       <span className="nv-luna-slot" id={LUNA_BAR_SLOT} />
       <JumpTo showButton={false} />
       <AccountMenu />
-      {open && <Switcher scope={scope} projects={projects.filter(p => cs.project(p.id))} lines={lines.filter(l => cs.line(l.id))} cs={cs} onClose={() => setOpen(false)} />}
+      {open && !ready && <Sheet open onClose={() => setOpen(false)} title="Go to"><p role="status">Loading lines and projects…</p></Sheet>}
+      {open && ready && <Switcher scope={scope} projects={projects.filter(p => cs.project(p.id))} lines={lines.filter(l => cs.line(l.id))} cs={cs} onClose={() => setOpen(false)} />}
     </header>
   );
   return (
@@ -131,8 +134,8 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
           ? <button type="button" className="nv-crumb nv-page is-last" onClick={() => nav(toolTo)} aria-label={`${tool} — every one here`}>{tool}</button>
           : <span className="nv-crumb nv-page is-last">{tool}</span>}</>}
       </nav>
-      <button type="button" className="nv-job nv-goto" aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} aria-label="Go to another line or project">
-        <span className="nv-goto-l">Go to</span>
+      <button type="button" className="nv-job nv-goto" disabled={!ready} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)} aria-label="Go to another line or project">
+        <span className="nv-goto-l">{ready ? 'Go to' : 'Loading…'}</span>
         <Icon name="chevronDown" size={14} />
       </button>
       <span className="nv-gap" aria-hidden />
@@ -143,7 +146,8 @@ export function ContextBar({ scope, page, tool, toolTo, toolId, projects, lines,
       <QuickSnagButton projectId={projectId} />
       <ForYouButton />
       <AccountMenu />
-      {open && <Switcher scope={scope} projects={projects.filter(p => cs.project(p.id))} lines={lines.filter(l => cs.line(l.id))} cs={cs} onClose={() => setOpen(false)} />}
+      {open && !ready && <Sheet open onClose={() => setOpen(false)} title="Go to"><p role="status">Loading lines and projects…</p></Sheet>}
+      {open && ready && <Switcher scope={scope} projects={projects.filter(p => cs.project(p.id))} lines={lines.filter(l => cs.line(l.id))} cs={cs} onClose={() => setOpen(false)} />}
     </header>
   );
 }

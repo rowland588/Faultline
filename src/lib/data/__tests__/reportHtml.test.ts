@@ -100,6 +100,27 @@ describe('Luna standalone HTML', () => {
     ]}}]);
     expect(coverage('Job number').has('S/1')).toBe(true);
     expect(coverage('Job type').has('S/1')).toBe(false);
+    for(const column of ['Lot','Batch code','Batch No','Lot number']){
+      expect(coverage(column).has('S/1')).toBe(true);
+    }
+    for(const column of ['Lot type','Batch size','Lot status'])expect(coverage(column).has('S/1')).toBe(false);
+  });
+
+  it('keeps distinct lots with mixed rinse volumes in detail and promotes count-only holds', async () => {
+    const {store,p}=await readTiny({
+      Rinse:[['Lot','Delta litres'],['A',21],['A',7],['C',-5],['C',0],['B',null]],
+      Holds:[['Lot','Stage'],['A','New'],['A','Closed'],['B','New']],
+    },'Finish.xlsx');
+    const lots:Measure={op:'distinct',column:'Lot'};
+    const load=async (id:string,sheet:string,measures:Measure[]):Promise<DataResult>=>{
+      const query={sheet,measures};
+      return {id,title:sheet,at:1,source:{...result.source,sheet},query,result:await runQuery(store,p,query)};
+    };
+    const rinse=await load('R','Rinse',[{op:'sum',column:'Delta litres'},lots]);
+    const holds=await load('H','Holds',[lots]);
+    expect(rinse.result.totals).toEqual([23,3]);
+    expect(holds.result.totals).toEqual([2]);
+    expect([...dashboardCoverageKeys([rinse,holds])]).toEqual(['R/1']);
   });
 
   it('retains the two-column headings for distinct batch codes and preserves a mixed form', async () => {

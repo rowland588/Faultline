@@ -96,6 +96,16 @@ describe('Luna audience demonstration', () => {
     expect(answer?.words).toContain('£360.00');
     expect(answer?.words).toContain('What selling price per accepted unit is confirmed?');
   });
+  it('keeps batch coverage distinct from the separate site measure',async()=>{
+    const q='Show the kiln dashboard';
+    expect(demoVoiceChoice(q)).toBeTruthy();
+    const result=await demoAnswer(startDemo(),q);
+    expect(result?.analysis?.rows.map(row=>row.value)).toEqual([
+      '96,000 kWh recorded · 3,200 missing readings','3 distinct batches · separate register',
+      '12,800 numeric readings across 9,600 batch codes, including codes with missing readings',
+      '96,043 kWh before correction · 96,020 kWh after correction'
+    ]);
+  });
   it('reviews a returned waste sheet using checked entries',async()=>{
     const words='Show the returned waste sheet';
     expect(demoVoiceChoice(words)).toBe(true);

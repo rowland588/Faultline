@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import type { HtmlArtifact } from '../htmlArtifacts';
-import { refreshDashboard } from '../dashboardTracking';
+import { refreshDashboard, sameUploadDestination } from '../dashboardTracking';
 
 const { allSources, resolveId, askSource, getStanding, patchArtifact, check } = vi.hoisted(() => ({
   allSources: vi.fn(), resolveId: vi.fn(), askSource: vi.fn(), getStanding: vi.fn(), patchArtifact: vi.fn(), check: vi.fn(),
@@ -42,4 +42,16 @@ it('reuses the successful remote check time, stamps a forced unchanged read, and
   expect(saved).toMatchObject({checkedAt:4000,recalculatedAt:1000});
   expect(check).toHaveBeenCalledTimes(4);
   expect(askSource).toHaveBeenCalledTimes(1);
+});
+
+it('only resumes a staged workbook upload after a refresh of the same dashboard', () => {
+  const recipe = {client:'Packing', queries:[], charts:[], report:{id:'r', form:'report' as const, title:'Packing', sections:[], at:1, updated:1, version:1}};
+  const a = {id:'a',title:'Packing',html:'old',at:1,updatedAt:1,reportId:'r',reportVersion:1,recipe,studyId:'s',conversationId:'c',folderId:'f'};
+  const b = {...a,updatedAt:2,refreshedAt:2,html:'current'};
+  expect(sameUploadDestination(a,b)).toBe(true);
+  expect(sameUploadDestination(b,{...b,updatedAt:3})).toBe(false);
+  for (const change of [{folderId:'moved'},{conversationId:'other'},{title:'Other'},{recipe:{...recipe,client:'Other'}},
+    {recipe:{...recipe,manual:{}}},{recipe:{...recipe,targets:{}}},{recipe:undefined}]) {
+    expect(sameUploadDestination(a,{...b,...change})).toBe(false);
+  }
 });
