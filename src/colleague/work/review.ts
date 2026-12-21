@@ -73,7 +73,7 @@ export function present(client:string,items:ReturnType<typeof approved>,save:(ti
     body{max-width:none;padding:0;margin:0;background:#faf8f4}
     article{padding:0;margin:0;background:#faf8f4;border:0}
     article>svg{display:block;width:100%;height:calc(100dvh - 64px)}
-    article>details,article>p,article>h2,article>small{max-width:940px;margin:auto;padding:8px 20px}
+    article>section,article>details,article>p,article>h2,article>small{max-width:940px;margin:auto;padding:8px 20px}
     article>details:not([open]){padding:0 155px 0 16px}
     body>button{position:fixed;bottom:6px;right:10px;font-size:14px}
     @media(max-width:700px){article{overflow-x:auto}article>svg{min-width:1040px;height:auto}}
@@ -103,9 +103,8 @@ export function present(client:string,items:ReturnType<typeof approved>,save:(ti
       for(const entry of item.branchWork)add('p',entry,panel);
     }
     if(item.dependencies?.length){
-      const panel=add('details','',card);
-      panel.setAttribute('open','');
-      add('summary','Dependencies',panel);
+      const panel=add('section','',card);
+      add('h3','Dependencies',panel);
       for(const dep of item.dependencies)add('p',dep,panel);
     }
     for(const action of item.actions) add('p',action,card);

@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Manual branch return and client preview · 21 December 2026
+
+On c2efde49, zooming out from Engineering left Resume on the child. Selecting Now put the context in the PDF and client window while omitting it from the private preview. Check `luna-manual-study.mjs` at 390 and 1360. Follow a support link, return using both controls, reload and resume the parent condition. Open a saved study, change the attachment in the fixture and verify Back declines the stale route. Compare the optional context and dependency through preview, extracted PDF and the presentation in screen and print modes. Keep private notes, files and the unselected branch out. Use synthetic storage only. See #221 for results.
+
 ## Manual tree return · 21 December 2026
 
 On 606283f1 opening the saved Capability study from Evidence and pressing Back landed at Home. The visual tree now remembers a single same-tab trip. Check the same owner, customer, saved node, link and available source before opening its Evidence. New visits and full reloads carry no return instruction. Re-run luna-manual-study for step and condition, document bytes, Engineering link and 12 weights with two outside. In luna-manual-form a conflicting private edit shows the newer form before the explicit separate save. An earlier filed edition stays unchanged. No storage changes or automatic merges. #376 stays on hold. See #221 for published results.

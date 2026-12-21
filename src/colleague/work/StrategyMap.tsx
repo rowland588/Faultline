@@ -13,7 +13,7 @@ import styles from './strategyMap.css?inline';
 export type Destination={join?:RouteLink;maturity?:boolean;blocked?:boolean;id?:string;focus?:string;all?:boolean;present?:boolean;evidence?:boolean};
 type Path={expanded?:boolean;id:string;via?:RouteLink;focus?:string}[];
 type LinkRequest={above:boolean;node:string;other?:string;focus?:string};
-type Editor={progress:React.ReactNode;detail:(n:MapPoint)=>React.ReactNode;remember:(node:string)=>void;link:(r:LinkRequest)=>void;unlink:(e:RouteLink)=>void;master:()=>void;edit:()=>void};
+type Editor={progress:React.ReactNode;detail:(n:MapPoint)=>React.ReactNode;remember:(node:string,tree:string)=>void;link:(r:LinkRequest)=>void;unlink:(e:RouteLink)=>void;master:()=>void;edit:()=>void};
 const start=(id:string):Path=>[{id}];
 
 function Overview({map,open,back}:{map:Strategy;open:(p:Path)=>void;back:()=>void}){
@@ -133,11 +133,21 @@ function Canvas({map,path,navigate,edit,all}:{all?:boolean;map:Strategy;path:Pat
   if(!current)return <p>Choose an available tree.</p>;
   const parents=map.links.filter(e=>e.child===current.id);
   const point=(id:string)=>current.points.find(n=>n.id===id);
-  const chain=(edge:RouteLink)=>navigate([...path,{id:edge.child,via:edge,focus:edge.focus}]);
+  const chain=(edge:RouteLink)=>navigate([
+    ...path.slice(0,-1),{...here,expanded:selected===edge.branch},
+    {id:edge.child,via:edge,focus:edge.focus}
+  ]);
   const up=(ix:number)=>{
     const back=path.slice(0,ix+1);
-    back[ix]={...back[ix],focus:path[ix+1]?.via?.branch};
+    const focus=path[ix+1]?.via?.branch;
+    back[ix]={...back[ix],focus};
+    if(focus)edit?.remember(focus,back[ix].id);
     navigate(back);
+  };
+  const parent=(edge:RouteLink)=>{
+    if(path.length>1&&here.via&&routeKey(here.via)===routeKey(edge))return up(path.length-2);
+    edit?.remember(edge.branch,edge.parent);
+    navigate([{id:edge.parent,focus:edge.branch}]);
   };
   const branchLinks=(id:string)=>map.links.filter(e=>e.parent===current.id&&e.branch===id);
   const portals=(id:string)=>branchLinks(id).map(e=>{
@@ -156,7 +166,7 @@ function Canvas({map,path,navigate,edit,all}:{all?:boolean;map:Strategy;path:Pat
     const expanded=selected===n.id;
     return <div data-pin={n.id} key={n.id} className={'sm-node'+(expanded||(!selected&&here.focus===n.id)?' sm-focus':'')}>
       <button className="sm-name" type="button" disabled={!hasDetail} aria-expanded={hasDetail?expanded:undefined}
-        onClick={()=>{if(!expanded)edit?.remember(n.id);pick(expanded?'':n.id);}}>
+        onClick={()=>{if(!expanded)edit?.remember(n.id,current.id);pick(expanded?'':n.id);}}>
         <span>{n.label}</span><strong>{n.text}</strong>
         {(n.blocked||!!n.lines?.length)&&<small className="tp-alert">Blocked</small>}
         {n.status&&<small>{n.status}</small>}
@@ -196,7 +206,7 @@ function Canvas({map,path,navigate,edit,all}:{all?:boolean;map:Strategy;path:Pat
       </div>
       {edit?edit.progress:current.level&&<p className="tp-level">{current.level}</p>}
       {parents.length>0&&<div className="sm-tools">Supports {parents.map(e=><button type="button" key={routeKey(e)}
-        onClick={()=>navigate([{id:e.parent,focus:e.branch}])}>{tree(e.parent)?.title} · {tree(e.parent)?.points.find(n=>n.id===e.branch)?.text}</button>)}</div>}
+        onClick={()=>parent(e)}>{tree(e.parent)?.title} · {tree(e.parent)?.points.find(n=>n.id===e.branch)?.text}</button>)}</div>}
       <div key={here.id} className="sm-board">
         {goal?<div className="sm-goal">{node(goal)}</div>:<p>Set a goal in the editor to connect this tree.</p>}
         <div className="sm-columns"><b>What needs to be true</b><b>What needs to be done{map.links.some(e=>e.parent===here.id)?' · supporting trees':''}</b></div>
@@ -488,7 +498,7 @@ export function MapWindow({owner,client,rows,files,created,edit,close,destinatio
                   return !original||!!f&&original.name===f.name&&original.excerpt===f.excerpt;});
             }}/></>;
         },
-        remember:node=>remember(current.id,node),
+        remember:(node,id)=>remember(id,node),
         link:r=>{if(!busy){setStartAll(false);fail('');say('');link(r);}},
         master:()=>void update('master'),
         unlink:e=>{if(!busy&&confirm('Remove only this link? Both trees and their evidence will stay.'))void update('unlink',undefined,e);},

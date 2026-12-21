@@ -1,4 +1,5 @@
 // Manual customer visit. Only the signed-in storage boundary is simulated.
+import {printCopy} from '../lib/workspacePrint.mjs';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 import {BASE,openApp} from '../lib/tocBrowser.mjs';
@@ -109,6 +110,25 @@ try{
   assert.deepEqual(linksToEngineering(),expected);
   await button(map,'Close map').click();
   console.log('PASS Engineering linked to the correct condition',expected);
+  // Follow a supporting tree and return to the same condition, including after a reload.
+  await page.reload();await open();await click('Lever Trees');
+  const tree=panel.locator('.mw-plan-page').filter({has:button(page,name)});
+  await button(tree,name).click();
+  const condition=pin.locator('.sm-name').first();
+  await condition.click();
+  for(const back of ['Zoom out',name+' · Each issue has an owner']){
+    await button(map,'Explore Engineering response').click();
+    await map.locator('[data-pin=verify] .sm-name').click();
+    await button(map,back).click();
+    await pin.locator('.sm-name[aria-expanded=true]').first().waitFor();
+    await button(map,'Close map').click();
+    await page.reload();await open();
+    await click('Resume · '+name+' / Each issue has an owner');
+    await pin.locator('.sm-name[aria-expanded=true]').first().waitFor();
+  }
+  await button(map,'Close map').click();
+  assert.deepEqual(linksToEngineering(),expected);assert.deepEqual(engineering,original);
+  console.log('PASS Zoom out and Supports resume the originating condition',width);
   const verify=async()=>{
     await click('Lever Trees');
     const plan=panel.locator('.mw-plan-page').filter({has:button(page,name)});
@@ -189,7 +209,56 @@ try{
   assert.deepEqual(linksToEngineering(),expected);assert.deepEqual(engineering,original);
   assert.deepEqual(saved.plan.actions,[]);
   console.log('PASS Back returns to exact tree and evidence step',width);
+  await act(button(branch,'Open source'));
+  await page.waitForURL('**/capability/'+id+'*',{timeout:18000});
+  // Another session changes this attachment while the study is open.
+  saved.plan.evidenceLinks[attached]=[evidenceKey];saved.revision++;
+  await page.locator('.nv-back:visible').first().click();
+  await panel.getByText('This branch or its source is no longer available here. Check Lever Trees.',{exact:true}).waitFor();
+  assert.equal(await branch.count(),0);
+  assert.equal(await panel.getByLabel('Tree name',{exact:true}).count(),0);
+  assert.deepEqual(linksToEngineering(),expected);assert.deepEqual(engineering,original);
+  console.log('PASS changed attachment blocks stale return',width);
 
+
+  // Simulate a later revision with private notes, another branch and a dependency.
+  const work={...engineering,id:randomUUID(),title:'Confirm cover for the shift',
+    plan:{kind:'work',status:'Active',next:'',review:'',note:'Private rota',history:[],actions:[]}};
+  rows.push(work);
+  saved.plan.situation='Three shift handovers this week';
+  saved.plan.note='Unshared note';
+  saved.plan.conditions.push({id:'restricted',text:'Internal staffing options'});
+  saved.plan.steps.push({id:'two',condition:'restricted',what:'Review confidential roster'});
+  saved.plan.dependencies=[{node:saved.plan.conditions[0].id,stream:work.id}];
+  saved.revision++;
+  const before=structuredClone(rows);
+  await page.reload();await open();await click('Lever Trees');
+  await tree.locator('.mw-options summary').click();
+  await button(tree,'Preview for client').click();
+  await panel.getByRole('checkbox',{name:/Internal staffing/}).uncheck();
+  for(const name of [/Now · Three shift/,/Show dependency .*Confirm cover/]){
+    const option=panel.getByRole('checkbox',{name});
+    assert.equal(await option.isChecked(),false);
+    await option.check();
+  }
+  await click('Preview selection');
+  const excluded=/Internal staffing|confidential roster|Unshared note|Engineering response|Private rota|Decision card.txt/;
+  const checkCopy=text=>{
+    assert.match(text,/Three shift handovers this week/);
+    assert.match(text,/Confirm cover for the shift/);
+    assert.match(text,/Check the decision card/);
+    assert.doesNotMatch(text,excluded);
+  };
+  checkCopy(await panel.textContent());
+  await printCopy(page,click,'Print selection',/Three shift handovers this week.*Confirm cover for the shift/,excluded);
+  const [popup]=await Promise.all([page.waitForEvent('popup'),click('Approve and present')]);
+  await popup.getByText(/Three shift handovers this week/).first().waitFor();
+  checkCopy(await popup.locator('body').textContent());
+  await popup.emulateMedia({media:'print'});
+  checkCopy(await popup.locator('body').innerText());
+  await popup.close();
+  assert.deepEqual(rows,before);
+  console.log('PASS preview, A3 PDF and presentation show only approved content',width);
   assert.equal(calls.length,0);
 }catch(e){console.log(page.url(),(await page.locator('body').innerText()).slice(-830));throw e}finally{await t.browser.close();}
 }

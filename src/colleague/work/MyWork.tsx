@@ -235,7 +235,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
       if(!row||(row.plan.kind==='tree')!==(target.kind!=='work')){setError('This item has changed. Reopen your briefing.');return;}
       if(target.kind==='preview'){
         setPicked(new Set([row.id,row.id+'-tree',...(row.plan.conditions||[]).map(c=>row.id+'-branch-'+c.id)]));
-        setPage(!row.plan.conditions?.length||row.plan.evidenceLinks||row.plan.grades||row.plan.dependencies?.length?'select':'preview');
+        setPage(!row.plan.conditions?.length||row.plan.situation||row.plan.evidenceLinks||row.plan.grades||row.plan.dependencies?.length?'select':'preview');
       }else if(target.kind==='plans'){
         setRows([row,...list.filter(s=>s.id!==row.id)]);
         requestAnimationFrame(()=>{if(n===generation.current){const details=dialog.current?.querySelector<HTMLDetailsElement>('.mw-plan-page .mw-agreements');if(details){details.open=true;details.scrollIntoView({block:'center'});}}});
@@ -745,7 +745,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
                   <button type="button" onClick={()=>visit({id:s.id,blocked:true})}>Manage blockers</button>
                   <button disabled={!s.plan.outcome} onClick={()=>{
                     setPicked(new Set([s.id,s.id+'-tree',...(s.plan.conditions||[]).map(c=>s.id+'-branch-'+c.id)]));
-                    setPage(!s.plan.conditions?.length||s.plan.evidenceLinks||s.plan.grades||s.plan.dependencies?.length||supportingWork(s.plan,personal,s.id).length?'select':'preview');
+                    setPage(!s.plan.conditions?.length||s.plan.situation||s.plan.evidenceLinks||s.plan.grades||s.plan.dependencies?.length||supportingWork(s.plan,personal,s.id).length?'select':'preview');
                   }}>Preview for client</button>
                   <button type="button" disabled={busy} onClick={()=>void chooseObjective(s,!s.plan.objective).catch(()=>{})}>{s.plan.objective?'Unpin from My objectives':'Add to My objectives'}</button>
                   {deleteTree(s)}
@@ -925,7 +925,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
         {!!plan.history.length && <><h3>Activity</h3>{plan.history.map((h,i)=><p key={i}><small>{new Date(h.at).toLocaleString('en-GB')}</small>{h.text}</p>)}</>}
         </fieldset>
       </form>:page==='select'?<>
-        {reviewId?<p>Choose the evidence, grades, actions and dependencies to show on this tree. The preview stays private until you approve it.</p>:<p>Select the plans to show. Each selected condition includes its tangible steps. Review the preview before presenting. Select grades, evidence and your own actions separately. Notes and history stay private.</p>}
+        {reviewId?<p>Choose the evidence, grades, actions and dependencies to show on this tree. The preview stays private until you approve it.</p>:<p>Select the plans to show. Each selected condition includes its tangible steps. Review the preview before presenting. Select current context, grades, evidence and your own actions separately. Notes and history stay private.</p>}
         {(reviewId?rows.filter(r=>r.id===reviewId):tab==='plans'||strategyHome?plans:personal.concat(plans.filter(p=>!personal.includes(p)))).map(s=><section key={s.id}>{reviewId?<h3>{s.title}</h3>:choice(s.id,s.title+' · '+s.plan.status)}
           {picked.has(s.id) && <>{!!s.plan.outcome && (reviewId?<p>{s.plan.outcome}</p>:choice(s.id+'-tree','Lever Tree · '+s.plan.outcome))}
           {s.plan.outcome && picked.has(s.id+'-tree') && <div>
@@ -950,7 +950,9 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
         <button className="mw-main" disabled={!items.length||emptyTree||titleOnly} onClick={()=>setPage('preview')}>Preview selection</button>
       </>:<>
         <PrintWork label="Print selection" paper={()=>selectionPaper(client,items)}/>
-        {items.map(item=><section key={item.title}><small>{item.status}</small><h3>{item.title}</h3>{item.outcome && <Sheet client={client} page={item}/>}{item.supports&&<p>Supports · {item.supports}</p>}{item.next && <p>Next step · {item.next}</p>}{!!item.branchWork?.length&&<div className="dep-approved"><h4>Work by branch</h4>{item.branchWork.map((a,i)=><p key={i}>{a}</p>)}</div>}{!!item.dependencies?.length&&<div className="dep-approved"><h4>Dependencies</h4>{item.dependencies.map((a,i)=><p key={i}>{a}</p>)}</div>}{item.actions.map((a,i)=><p key={i}>{a}</p>)}</section>)}
+        {items.map(item=><section key={item.title}><small>{item.status}</small><h3>{item.title}</h3>{item.outcome && <Sheet client={client} page={item}/>}
+          {item.situation&&<p>Where we are now · {item.situation}</p>}
+          {item.supports&&<p>Supports · {item.supports}</p>}{item.next && <p>Next step · {item.next}</p>}{!!item.branchWork?.length&&<div className="dep-approved"><h4>Work by branch</h4>{item.branchWork.map((a,i)=><p key={i}>{a}</p>)}</div>}{!!item.dependencies?.length&&<div className="dep-approved"><h4>Dependencies</h4>{item.dependencies.map((a,i)=><p key={i}>{a}</p>)}</div>}{item.actions.map((a,i)=><p key={i}>{a}</p>)}</section>)}
         <button className="mw-main" onClick={()=>{
           if(review.current && !review.current.closed)review.current.close();
           const meetingRows=new Map(rows.filter(s=>picked.has(s.id)).map(s=>[s.title,s]));

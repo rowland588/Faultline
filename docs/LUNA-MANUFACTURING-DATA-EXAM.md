@@ -1,5 +1,9 @@
 # Can Luna reconcile a factory's operating data?
 
+## Moulding.xlsx and Returns.xlsx · 21 December 2026
+
+606283f1, synthetic UI with scripted colleague turns, one complete delivery. West matched 16,000 of 19,200 records, including 3,200 blanks, 12,800 numeric readings and 9,600 lots. Expect 3,200 × (31.5 + 3.5 − 10 + 0) = 80,000 kg and three distinct returns site-wide. Appending 45 − 2 produced 80,043. A pounds correction left the saved HTML and file history unchanged. Correcting in kg with 22 − 2 gave 80,020 on the same dashboard. Recorded checks are correlated. No live model run.
+
 ## Firing.xlsx and Reinspections.xlsx · 21 December 2026
 
 On 8bfb50ba one independent synthetic workflow failed Overview. Earlier test starts stopped at a stale text locator and a wrong fixture expectation that omitted the named P batches with blank readings. Keep those incomplete. The ordinary question used two open Excel files with scripted colleague calls. R919b1d and Rdd4fb7 reached the same saved dashboard cfc133dd-3949-4cbb-a650-f7fcdd2b2322 after reload.
