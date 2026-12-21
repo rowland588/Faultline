@@ -1,5 +1,9 @@
 # Can Luna reconcile a factory's operating data?
 
+## Supporting counts and a separate quality headline · 21 December 2026
+
+Packing.xlsx in reportHtml.test.ts. Giveaway has 12 + 6 + 0 g and one blank. Expect 18 g with 3 of 4 readings, then 27 g across all 4 when the correction supplies 9 g. The three distinct giveaway tickets support the weight measure. Quality has three inspections on two distinct tickets. Its two-ticket KPI must remain a headline even with four quantity measures on Giveaway. One synthetic workbook scenario with correlated assertions through the reader, query and HTML dashboard renderer. This check does not establish saved dashboard recovery or provider accuracy.
+
 ## Output correction beside a separate waste review · 20 December 2026
 
 Synthetic Press.xlsx in recordedDays.test.ts. Issued output is 43 + 18 + 27 + 0 = 88 units. Both corrections total 94. Reject missing Tuesday Late output even though Waste has that shift. Accept an explicit zero. The separate review still reads 2.5 + 3 + 1 + 0.5 = 7 kg from its original edition, while the new export contains 17 kg. One workbook-level scenario with correlated checks. See #221 for results. No live provider, dashboard persistence or tenant claim.

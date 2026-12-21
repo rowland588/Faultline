@@ -1,4 +1,4 @@
-import {treeJoin} from './treeJoin';
+import {correctConnection,pendingConnection,reviewedConnection,treeJoin} from './treeJoin';
 import type {RouteLink} from './strategyMap';
 import {filingRequest} from './collection';
 import {fileMaterial} from './fileMaterial';
@@ -51,7 +51,6 @@ export function WorkspaceLuna({reviewLink,showTree,draftStatus,checkpoint,storag
   const [choice,setChoice]=useState(session.choice);
   const choose=(next?:Choice)=>{session.choice=next;setChoice(next);};
   const [item,focus]=useState(session.item);
-  const [link,proposeLink]=useState<RouteLink>();
   const [saving,lock]=useState(false);
   const [excerpts,selectFindings]=useState<Finding[]>([]);
   const [include,selectEdition]=useState<string>();
@@ -66,6 +65,8 @@ export function WorkspaceLuna({reviewLink,showTree,draftStatus,checkpoint,storag
   const source=item?.base&&treeView&&currentVersion(item,savedItems,owner,client)?item:undefined;
   const accepts=source?.base?.plan.materials?.some(m=>m.origin?.node&&m.pages.some(p=>p.columns?.length));
   const [node,setNode]=useState(session.node||'purpose');
+  const connectionContext={objective:session.objective,node,history:discussionOnly(history)};
+  const connection=item?.dirty?undefined:reviewedConnection(rows,owner,client,connectionContext,session.draft.connection);
   const boardChoices=useMemo(()=>{
     if(choice?.kind!=='whiteboard'||!choice.edit||choice.ids.length!==1||!owner||!customerKey(client))return;
     const trees=eligibleTrees(savedItems.filter(r=>r.owner_id===owner&&r.customer===customerKey(client)&&!r.plan.deletedOn));
@@ -121,7 +122,7 @@ export function WorkspaceLuna({reviewLink,showTree,draftStatus,checkpoint,storag
     return boardReviewRequest(last)||boardRethink(last);
   };
   const run=async(words:string,signal:AbortSignal,preview:(message:string)=>void)=>{
-    setMenu(false);wait(true);proposeLink(undefined);
+    setMenu(false);wait(true);session.draft.connection=undefined;
     try{
       const composeHere=()=>compose({verifySources:()=>workspaceUnchanged(owner,client,savedItems,signal),reference:session,board:session.draft,node,point,preview,objective:item?.fromObjective?session.objective:objective?.base?.id,edition:include,selected:objective?excerpts:[],owner,client,rows:savedItems,history:discussionOnly(history),choice,choose,current:item,replace,persist:async draft=>{
         lock(true);
@@ -129,11 +130,15 @@ export function WorkspaceLuna({reviewLink,showTree,draftStatus,checkpoint,storag
       }},words,signal);
       // A board title is a selection, even if it reads like a request.
       if(choice?.kind==='whiteboard'||boardTurn(words))return await composeHere()??'Choose a listed whiteboard or cancel.';
-      const proposal=treeJoin(rows,owner,client,words,undefined,{objective:session.objective,node,history:discussionOnly(history),treePair:session.draft.treePair});
+      const proposal=correctConnection(words,connection)||
+        treeJoin(rows,owner,client,words,undefined,{...connectionContext,treePair:session.draft.treePair});
       if(proposal?.merge)return await composeHere();
       if(proposal){
         if(item?.dirty)return 'Save or discard the current draft before connecting trees.';
-        proposeLink(proposal.edge);
+        if(proposal.edge){
+          session.draft.connection=pendingConnection(rows,owner,client,connectionContext,proposal.edge);
+          if(!session.draft.connection)return 'Refresh the two saved trees before connecting them.';
+        }
         return proposal.message;
       }
       if(filingRequest(words)?.type==='evidence'&&!/\b(?:walk|dashboard|artifact|finding)\b/i.test(words)){
@@ -341,7 +346,15 @@ export function WorkspaceLuna({reviewLink,showTree,draftStatus,checkpoint,storag
         {edition&&revisionChoice(edition)}
       </div>}
       {checkedScope!==fileScope?<p role="status">Checking saved sources…</p>:<TreeTalk opening={session.opening} design={reviewDesign} scope={area} compose={run} saving={saving||files===undefined} card={(send,disabled)=>
-        <>{link&&<button type="button" className="mw-main" disabled={disabled} onClick={()=>{reviewLink(link);proposeLink(undefined);}}>Review connection</button>}
+        <>{connection&&<>
+          <button type="button" className="mw-main" disabled={disabled} onClick={()=>{
+            session.draft.connection=undefined;remember();reviewLink(connection.edge);
+          }}>Review connection</button>
+          <button type="button" disabled={disabled} onClick={()=>{
+            session.draft.connection=undefined;
+            setHistory(h=>[...h,'You · Cancel that connection','Luna · Connection cancelled. The map is unchanged.']);
+          }}>Cancel connection</button>
+        </>}
         {thinking&&desk&&!saving&&<p role="status">{desk.materialDraft?'Working with the draft':'Working on '+(branch&&branch.id!=='purpose'?'branch '+branch.key:desk.title)}…</p>}
         {item&&!currentVersion(item,savedItems,owner,client)&&<section className="wa-result">
           <b>Saved work has changed</b>

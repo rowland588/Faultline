@@ -1,10 +1,55 @@
-import {previousPair,type PairContext} from './treePair';
+import {pairScope,previousPair,type PairContext} from './treePair';
 import {customerKey} from '../../lib/customers';
 import {privateBoundary} from './commercial';
 import {outline} from './branches';
 import {writePrompt} from './treeDraft';
 import {activeTrees,points,validateLink,type MapConfig,type RouteLink} from './strategyMap';
 import type {Stream} from './tracker';
+
+// Only the pending endpoints and editions travel with a private draft.
+// Never infer an approval or a pair of trees from an assistant response.
+export type PendingConnection={
+  edge:RouteLink;scope:string;end:number;parentRevision:number;childRevision:number;
+};
+export function pendingConnection(rows:Stream[],owner:string,client:string,ctx:PairContext,edge:RouteLink){
+  const trees=activeTrees(rows,owner,client);
+  const parent=trees.find(t=>t.id===edge.parent),child=trees.find(t=>t.id===edge.child);
+  if(!parent||!child||![parent,child].every(t=>Number.isSafeInteger(t.revision)&&t.revision>0))return;
+  return {edge,scope:pairScope(owner,client,ctx),end:ctx.history.length+2,
+    parentRevision:parent.revision,childRevision:child.revision};
+}
+
+export function reviewedConnection(rows:Stream[],owner:string,client:string,ctx:PairContext,pending?:PendingConnection){
+  if(!pending?.edge||pending.end!==ctx.history.length||pending.scope!==pairScope(owner,client,ctx)||
+    !ctx.history.at(-2)?.startsWith('You · '))return;
+  const trees=activeTrees(rows,owner,client);
+  const end=(id:string,revision:number,pointId:string)=>{
+    const matches=trees.filter(t=>t.id===id);
+    const tree=matches[0];
+    if(matches.length!==1||!Number.isSafeInteger(revision)||revision<1||tree.revision!==revision)return;
+    const options=points(tree).filter(p=>p.id===pointId);
+    if(options.length===1)return {tree,point:options[0]};
+  };
+  const {parent,branch,child,focus}=pending.edge;
+  const a=end(parent,pending.parentRevision,branch),b=end(child,pending.childRevision,focus);
+  if(!a||!b)return;
+  const proposal=propose(a,b,false);
+  if(proposal.edge&&ctx.history.at(-1)==='Luna · '+proposal.message)return {parent:a,child:b,edge:proposal.edge};
+}
+
+export function correctConnection(words:string,current:ReturnType<typeof reviewedConnection>):TreeJoin|undefined{
+  const cmd=clean(words).replace(/^(?:luna|actually|please|no|sorry|can you|could you)(?:[, ]+(?:actually|please|no|sorry|can you|could you))*[, ]+/,'')
+    .replace(/[.?!]+$/,'').replace(/[, ]+please$/,'');
+  const cancel=/^(?:cancel|drop|discard|forget) (?:(?:that|the|this|proposed) )*(?:link|connection)$/.test(cmd);
+  const reverse=/^(?:(?:the )?other way (?:a?round)|(?:reverse|flip|swap) (?:them|it|those two|(?:(?:the|that|this) )?(?:link|connection|trees|direction)))$/.test(cmd);
+  if(!current){
+    if(cancel||reverse&&/(?:link|connection|trees)/.test(cmd))return {message:'There’s no current connection proposal. Name both trees to start one.'};
+    return;
+  }
+  if(cancel||/^(?:cancel|cancel that|never mind|nevermind)$/.test(cmd))
+    return {message:'Connection cancelled. The map is unchanged.'};
+  if(reverse)return propose(current.child,current.parent,false);
+}
 
 type MergeBrief={sources:{id:string;revision:number}[];request:string};
 export type TreeJoin={message:string;edge?:RouteLink;merge?:MergeBrief};
