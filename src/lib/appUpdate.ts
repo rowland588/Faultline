@@ -30,11 +30,11 @@ async function check(): Promise<UpdateResult> {
   if (latest.id === __BUILD_ID__) return 'current';
   const reg = await navigator.serviceWorker?.getRegistration(import.meta.env.BASE_URL);
   if (reg) {
-    try {
-      await reg.update();
-      const worker = reg.installing || reg.waiting;
-      if (worker) await activate(worker);
-    } catch { throw new Error('The new version could not be downloaded. Your current version is still available. Try again.'); }
+    try { await reg.update(); }
+    catch { throw new Error('The new version could not be downloaded. Your current version is still available. Try again.'); }
+    // Installation and activation can fail after a successful download.
+    const worker = reg.installing || reg.waiting;
+    if (worker) await activate(worker);
   }
   location.reload();
   return 'reloading';

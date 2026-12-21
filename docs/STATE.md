@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Installed update recovery · 21 December 2026
+
+The first installed check on #373 timed out with a waiting worker. A repeat passed. Separately, a deliberately waiting worker had no receiver for the activation request. When forced to take over an old window, it could also wait for navigation that depended on activation finishing. Confirm Account and legacy takeover independently. A timeout during activation now keeps the current window open and explains the delay. The original CI timeout cause is still uncertain. See #221 for install and rollback evidence.
+
 ## My work and customer review · 21 December 2026
 
 Revising a proposed connection to a numbered branch used to fall through to chat. Resolve the requested point against the current pair, with the original owner, customer, objective, branch and source revisions. An invalid choice keeps a clarification in the private draft with no link available for approval. Check both directions in luna-my-objective and try the example in the room demo. The browser helper now checks whether the sidebar is open independently of the workspace button loading. Controlled delay on the previous public bundle reproduced the helper closing an open sidebar.
