@@ -1,20 +1,33 @@
 import {useEffect,useState} from 'react';
 import {customerKey} from '../../lib/customers';
 import {edition} from './publication';
+import {ManualForm,FileEdition} from './ManualForm';
 import {Materials} from './Materials';
 import {indexFor,references} from './workspaceLinks';
+import type {Material} from './workAdvice';
 import type {Stream,Plan} from './tracker';
 
 type Scope={rows:Stream[];owner:string;client:string};
-export function WorkspaceOutputs({rows,owner,client}:Scope){
+export function WorkspaceOutputs({rows,owner,client,saved}:Scope & {saved?:(s:Stream)=>void}){
+  const [receipt,show]=useState<Material>();
+
   const matches=rows.filter(r=>r.owner_id===owner&&r.customer===customerKey(client)&&!r.plan.deletedOn&&
     (!r.plan.collection||r.plan.collection.type==='studio')&&r.plan.materials?.length);
-  if(!matches.length)return null;
+  if(!matches.length&&!saved)return null;
+  const commit=saved?(row:Stream)=>{saved(row);show(row.plan.materials?.[0]);}:undefined;
   return <section aria-label="Workspace creations" className="wa-library">
-    <h3>Created with Luna</h3>
-    <small>Private editions · review before presenting</small>
+    {commit&&<ManualForm owner={owner} client={client} saved={commit}/>}
+    {receipt&&<p role="status">Saved in Documents · {receipt.title} · {edition(receipt)}</p>}
+    {!!matches.length&&<><h3>Saved editions</h3>
+    <small>Private · review before presenting</small></>}
     {matches.flatMap(row=>(row.plan.materials||[]).map(item=><details key={row.id+'/'+item.id}>
-      <summary>{item.title}{row.plan.collection?'':' · '+row.title} <small>{edition(item)}</small></summary>
+      <summary>{item.title}{row.plan.collection?'':' · '+row.title} <small>{edition(item)}</small>
+        {item.manualForm&&<small>{item.pages[0]?.columns?.join(' · ')}</small>}</summary>
+      {commit&&<div className="mw-tools">
+        {row.plan.collection?.type==='studio'&&item.manualForm&&item.pages.length===1&&item.pages[0].columns&&
+          <ManualForm client={client} owner={owner} source={{row,item}} saved={commit}/>}
+        <FileEdition client={client} owner={owner} row={row} item={item}/>
+      </div>}
       <Materials items={[item]}/>
     </details>))}
   </section>;

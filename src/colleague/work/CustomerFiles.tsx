@@ -166,10 +166,10 @@ export function CustomerFiles({client,owner,go,ask,tab,onWalk,onFile}:{tab:Tab;o
     {tab==='documents' && <>
       <section>
         <h3>Make a document</h3>
-        <p>Tell Luna what the form should help you record. A new blank form uses your brief. It saves here in {client}.</p>
+        <p>Use a file or ask Luna to help you draft something for {client}.</p>
         <div className="mw-tools">
-          <button className="mw-main" onClick={()=>ask('Design a blank form for ')}>New blank form</button>
-          <button onClick={()=>ask('Create a document for ')}>New document</button>
+          <button onClick={()=>ask('Design a blank form for ')}>Ask Luna for a form</button>
+          <button onClick={()=>ask('Create a document for ')}>Ask Luna for a document</button>
           <button onClick={onFile}>Use a file</button>
         </div>
         <p>To work from a walk or conversation, open it below and tell Luna what to make.</p>
@@ -182,7 +182,7 @@ export function CustomerFiles({client,owner,go,ask,tab,onWalk,onFile}:{tab:Tab;o
     </>}
     {tab==='walks' && <div className="mw-tools"><button className="mw-main" onClick={onWalk}>Start a walk</button></div>}
     {tab==='site' && <div className="mw-tools"><button className="mw-main" onClick={()=>go('/tools')}>Open toolkit</button>
-      <span>Save a study on a line for {client} to see it here. For an unfiled study, choose Change beside its location.</span></div>}
+      <span>To see a study here, open it and choose Change beside its location. Pick a line or a registered area for {client}.</span></div>}
     {tab==='chats' && <div className="mw-tools"><button className="mw-main" onClick={()=>ask('')}>New chat</button></div>}
     {tab==='files' && <>
       <div className="mw-tools">
