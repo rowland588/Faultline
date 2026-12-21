@@ -92,7 +92,7 @@ try {
   await page.getByText(/Oven conveyor paused/).first().waitFor();
   assert.equal(new URLSearchParams(page.url().split('?')[1]).get('c'),walk.id);
   await workspace('Documents');
-  await button('New blank form').click();
+  await button('Ask Luna for a form').click();
   const input=page.locator('.ai-box:visible').first();
   await input.waitFor();
   assert.equal((await input.inputValue()).trim(),'Design a blank form for');

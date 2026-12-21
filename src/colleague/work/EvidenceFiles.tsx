@@ -1,3 +1,5 @@
+import {filedMaterial} from './fileMaterial';
+import {VisualKey} from './VisualKey';
 import {StudyReview} from './StudyReviewPanel';
 import {MarkPhoto} from '../../ui/PhotoTool';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
@@ -124,7 +126,7 @@ export function TreeEvidence({owner,client,plan,patch,node,openSource}:Account &
       const {customerFiles}=await import('./CustomerFiles');
       const [rows,items]=await Promise.all([loadCollections(owner,client),customerFiles(client)]);
       const available=new Set(items.filter(i=>i.href).map(keyOf));
-      set((findCollection(rows,evidence)?.plan.collection?.entries||[]).filter(f=>f.file||available.has(f.key)));fail('');
+      set((findCollection(rows,evidence)?.plan.collection?.entries||[]).filter(f=>f.file||available.has(f.key)||!!filedMaterial(f)));fail('');
     }catch{fail('Could not load saved evidence. Reopen to retry.');}
   };
   return <details className="mw-tree-evidence" onToggle={e=>{if(e.currentTarget.open)void load();}}>
@@ -136,9 +138,16 @@ export function TreeEvidence({owner,client,plan,patch,node,openSource}:Account &
     {error&&<p role="alert">{error}</p>}
     {ids.map(id=>{
       const item=files.find(f=>f.key===id);
+      const snapshot=item&&filedMaterial(item);
       return <div key={id}><b>{item?.name||'Linked evidence'}</b>
         {item?.excerpt&&<p>{item.excerpt}</p>}
-        {item&&!item.file&&openSource!==undefined&&(openSource?
+        {snapshot&&<details><summary>Open filed edition</summary>
+          {snapshot.pages.map((page,i)=><article key={i}>
+            <h4>{page.heading}</h4><p>{page.body}</p><VisualKey page={page}/>
+            {page.question&&<b>{page.question}</b>}
+          </article>)}
+        </details>}
+        {item&&!snapshot&&!item.file&&openSource!==undefined&&(openSource?
           <button type="button" disabled={busy} onClick={()=>void open(item)}>Open source</button>:
           <small>Save the tree and finish any open conversation to open the source.</small>)}
         {item?.file&&<Original item={item} owner={owner} client={client}/>}

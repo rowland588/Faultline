@@ -1,5 +1,13 @@
 # Faultline — page contracts
 
+## Make and file a form manually
+
+In **Documents → New blank form**, name the sheet, add optional instructions and type two to eight distinct column headings, one per line. Close retains a draft in the same tab when browser storage is available. **Save form** puts a private edition in Documents. The heading list and edition reference distinguish same-name forms. **Ask Luna for a form** still opens a conversational brief.
+
+Open the saved edition to download the printable HTML document or **Save to Evidence**. Choose **Evidence → Attach to Lever Tree** and select the exact step. In the visual tree, expand **Evidence → Open filed edition**. **Revise form → Save new edition** leaves the old edition and its links in place. A filed edition stays private. Prepare a client copy separately.
+
+A study can also belong to an area without a production line. Register the area under Factory setup. In the study select **Change** beside its location, choose the area and find it under **Projects & tools**. The project picker follows the selected customer.
+
 ## Attach a document and a tool result by hand
 
 In **Lever Trees**, choose **+ New Lever Tree → Open visual tree**. Add the purpose, condition and step. Under the condition choose **Evidence → Upload file** and **Save tree**. The file stays in Evidence even if you later unlink it.

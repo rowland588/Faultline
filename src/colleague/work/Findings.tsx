@@ -236,6 +236,7 @@ export function Findings({owner,client,presentations,go,...targetTrees}:Props){
                   onChange={e=>select(e.target.checked?[...selected,f.key]:selected.filter(k=>k!==f.key))}/>Include in preview{f.file?' (whole file)':''}</label>}
               </>}
             </>:<p>Original unavailable in this customer. Excluded from presentation.</p>}
+            {snapshot&&<AttachFinding {...targetTrees} item={f}/>}
             {(!f.file||presentations)&&<details><summary>Remove from folder</summary>
               <button onClick={()=>save(list.filter(x=>x.key!==f.key),'Removed from folder. Original unchanged.')}>Confirm removal</button></details>}
           </section>;

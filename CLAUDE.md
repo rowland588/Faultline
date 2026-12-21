@@ -1985,6 +1985,8 @@ node scripts/acceptance/luna-workspace-entry.mjs
 node scripts/acceptance/luna-evidence-chat.mjs
 node scripts/acceptance/luna-evidence-review.mjs
 node scripts/acceptance/luna-manual-study.mjs
+node scripts/acceptance/luna-manual-form.mjs
+node scripts/acceptance/luna-area-study.mjs
 node scripts/acceptance/luna-thread-voice.mjs
 node scripts/acceptance/luna-device-handoff.mjs
 node scripts/acceptance/luna-trial-judgement.mjs

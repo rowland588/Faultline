@@ -19,6 +19,7 @@ import {placeStudyRecord,workLocation,UNFILED_HREF} from '../lib/workLocation';
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { RecordReturnContext } from './recordProjectReturn';
 import { allPaceLines, listProjectCases, onDataChange, patchStudy, putPaceTodo, putTest } from '../db';
+import { useClientScope } from '../lib/activeClient';
 import { onlyLineOf } from '../lib/lineRecords';
 import { useFactoryLines } from '../lib/useFactoryLines';
 import { useProject } from '../lib/useProjects';
@@ -89,14 +90,18 @@ export function WhereItSits({ s, can }: { s: ToolStudy; can: Can }) {
   const job = projects.find(p => p.id === s.projectId);
   /* The jobs on its line first; only the ones this person may change (a
      link into a job needs can.edit — the cloud refuses the rest). */
-  const jobs = useMemo(() => projects.filter(p => !p.deletedAt && !p.archivedAt && accessOn(p.id).edit)
+  const scope = useClientScope();
+  const jobs = useMemo(() => projects.filter(p => scope.ready && scope.project(p.id) &&
+    (!scope.client || scope.projectClients(p.id).every(c => c === scope.client)) &&
+    !p.deletedAt && !p.archivedAt && accessOn(p.id).edit)
     .sort((a, b) => Number(!!s.workspaceId && b.workspaceIds.includes(s.workspaceId)) - Number(!!s.workspaceId && a.workspaceIds.includes(s.workspaceId))),
-  [projects, accessOn, s.workspaceId]);
+  [projects, accessOn, s.workspaceId, scope]);
   const set = (p: Partial<ToolStudy>) => { void patchStudy(s.id, p); setPicking(false); };
   /* ON A JOB, ON ITS LINE (flow audit #15): a study on no line takes the
      job's line when the job is on one — "attached to Line 2 commissioning"
      beside "On no line" was two answers to where it is. */
   const attach = async (projectId: string) => {
+    if (!jobs.some(p => p.id === projectId)) return;
     const ws = s.workspaceId ? undefined : onlyLineOf(projectId, await allPaceLines());
     set({ projectId, ...(ws ? { workspaceId: ws } : {}) });
   };

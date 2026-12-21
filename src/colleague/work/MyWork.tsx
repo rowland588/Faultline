@@ -665,7 +665,8 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
         </section>}
         {phoneHome?<details className="wa-browse mw-home"><summary>Browse workspace</summary>{navigation}</details>:navigation}
         {ready&&(tab==='documents'||tab==='artifacts'||tab==='presentations')&&
-          <WorkspaceOutputs rows={[...studio,...rows]} owner={owner} client={client}/>}
+          <WorkspaceOutputs key={JSON.stringify([owner,client,tab])} rows={[...studio,...rows]} owner={owner} client={client}
+            saved={tab==='documents'?row=>setStudio(all=>[row,...all.filter(s=>s.id!==row.id)]):undefined}/>}
         {tab==='evidence'||tab==='presentations'?<><div className="mw-tools">
           <button aria-pressed={tab==='evidence'} onClick={()=>setTab('evidence')}>Findings</button>
           <button aria-pressed={tab==='presentations'} onClick={()=>setTab('presentations')}>Presentations</button>

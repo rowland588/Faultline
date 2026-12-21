@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Manual form visit · 21 December 2026
+
+New blank form used to leave the customer workspace for chat. Documents now supports private manual recording sheets in the existing studio storage, with distinct revision references, form headings and saved copies. File a specific edition in Evidence, attach to a step and open the frozen copy inside the private tree. Trainer answers are excluded. Existing client presentation selection and chat controls stay separate. No production data changes or new schema.
+
+Run luna-manual-form for failed save and tab reload, two same-name forms, downloaded headings, idempotent filing, a revised form, original step and customer isolation. luna-workspace-entry exercises the separate Ask Luna for a form route. luna-area-study exercises an unfiled study with a registered area, no customer production line and other projects outside the selected customer. Project choices in the placement sheet now use the same customer scope as the lists. For the room demo ask to see the client workspace. Check #221 for the deployment and manual area study. Keep #376 on hold.
+
 ## Manual visit · 21 December 2026
 
 Rowland prioritises basic manual work. From Projects & tools a standalone Capability study previously offered no line at creation. A quick session was absent from the named customer even when their name was in the header. Choose an active customer line explicitly or keep it in Unfiled work. The private visual editor checks access and saved version again on Open source. A changed original can be reviewed in Evidence. The isolated luna-manual-study journey checks document bytes, 12 recorded weights, 500 g mean, two outside 495–505 g, the saved links, dirty edits and loss of customer access. See #221 for release status. Automatic tree construction stays on hold.
