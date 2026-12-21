@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Interrupted branch attachments · 21 December 2026
+
+On d5efcf1e, reselecting the same text file after a lost storage confirmation created two blobs. After a lost Evidence response it created two blobs and two filings. The explicit retry keeps one upload ID while the branch stays open. Exercise luna-manual-study.mjs for both faults, read access refused, changed bytes, exact download after re-pinning and a second browser. See #221 for release evidence. Keep new AI work paused.
+
 ## Manual My work on the next visit · 21 December 2026
 
 At 390 px on f5de9a5d a new objective could only start manually after a failed draft request. A pinned tree required a detour via the map to edit. With a synthetic upload held open, saving stored a tree without evidence even though the file later arrived. Run luna-manual-study.mjs at both widths. Check the blocked save, scope and revision, the original downloaded bytes and both support links from a clean second session. Verify no assistant request. Keep #376 on hold and see #221 for deployment evidence.

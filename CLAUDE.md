@@ -1,5 +1,7 @@
 # Faultline — how work gets delivered here
 
+**21 December · Retry upload.** In the room demo ask “Show my objectives”. Check interruption after storage accepts a file and after Evidence accepts the entry. Retry in place. Verify the saved key, the original file contents and the objective after unpinning and re-pinning. No file deletion or overwrite.
+
 **21 December · Return to a pinned tree.** In the room demo ask “Show my objectives”. Verify manual creation, direct editing, Evidence by branch, and the original supporting links from a new session. Hold a file upload open before saving to check that a saved tree cannot outrun its attachment. Keep additional AI work paused.
 
 **21 December · Edit tree.** In the room demo ask to see the client workspace. In Lever Trees try Edit tree, change a condition and press Back. Keep editing retains the text. Test returning to the originating form, list and map without a chat request.

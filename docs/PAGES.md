@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Retry an attachment
+
+If a connection drops, keep the branch open and choose **Retry upload**. Luna checks the original file before linking it. A change in content or loss of access prevents linking. Wait for the filename, then choose **Save tree**. **Choose another file** starts a separate upload. Closing the editor loses the in-memory retry. After reopening, check **Evidence** and **Link existing evidence** before uploading again.
+
 ## My work → My objectives
 
 Enter your objective and choose **Start manually**. Edit the purpose and branches, then **Save tree**. For a saved tree use **Use an existing tree**. **Edit tree** opens its original record and **View tree** follows the supporting links. **Evidence by branch** opens attachments for the branch you choose. During an upload the editor waits for the link before allowing Save or Back. Save when the file appears. Unpin removes the shortcut from My objectives and keeps the tree and documents.
