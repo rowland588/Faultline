@@ -1,6 +1,6 @@
 # Faultline — how work gets delivered here
 
-**21 December · Same-name evidence.** In the room demo ask “Show my objectives”. In luna-manual-study.mjs lose a request before storage, lose the Evidence reply on retry, then close the editor. In a fresh browser distinguish two identically named files, cancel, test refused access, link only the intended one and reopen its exact bytes. Keep AI expansion on hold.
+**21 December · Same-name evidence.** In the room demo ask “Show my objectives”. In luna-manual-study.mjs lose a request before storage, lose the Evidence reply on retry, then close the editor. In a fresh browser distinguish two identically named files, cancel, test refused access, link only the intended one and reopen its exact bytes. Keep AI expansion on hold. Check the mixed kiln energy and load count example in reportHtml.test.ts.
 
 **21 December · Retry upload.** In the room demo ask “Show my objectives”. Check interruption after storage accepts a file and after Evidence accepts the entry. Retry in place. Verify the saved key, the original file contents and the objective after unpinning and re-pinning. No file deletion or overwrite.
 

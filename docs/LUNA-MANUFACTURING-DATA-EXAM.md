@@ -1,5 +1,9 @@
 # Can Luna reconcile a factory's operating data?
 
+## Kilns.xlsx · 21 December 2026
+
+The first published cc0a04dd attempt failed. Scripted tool calls over 40,000 heat records saved the expected 62,500 kWh for Blue, 25,000 readings, 15,000 loads and three site faults. The overview wrongly promoted the load count. Keep it in Full analysis unless targeted or the subject of a separate result. Check the corrected sheet with +12.5 and −6 for a new load and one additional site fault. Expect 62,506.5 kWh, 25,002 readings, 15,001 loads and four faults. Retain the first failure and see #221 for retests.
+
 ## Adjustments.xlsx · 21 December 2026
 
 One isolated desktop workflow on d5efcf1e with scripted tool calls. Of 65,536 adjustments, South had 49,152 rows. Each block contributed +15, +8, 0, −3, −24 and a blank. The expected and saved net was −32,768 kg with 40,960 quantities and 28,672 distinct lots. A separate unfiltered sheet contained five site-wide disputes in seven rows. Reopening from the chat receipt preserved both queries, coverage warning, depot filter and supporting counts in Full analysis. See #221 for the dated ledger. These checks are correlated.

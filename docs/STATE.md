@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Load counts · 21 December 2026
+
+In an Excel dashboard keep the number of load identifiers alongside energy readings in Full analysis, promoting it when targeted or a separate KPI. Check the new kiln example in reportHtml.test.ts and the saved editions in #221.
+
 ## Returning to identical filenames · 21 December 2026
 
 On cc0a04dd the phone picker showed Decision card.txt twice with no way to inspect either file before linking. Small files appeared as 0.00 MB. Files with the same displayed name now have numbered choices, filing times and sizes. Check the original before confirming. Unique names retain one-step linking. The branch link changes only on Save tree and both uploads stay private. No change to client selection or paper content. Run luna-manual-study.mjs and project-action-customer-paper.mjs. The latter now waits for the sheet history entry to clear before direct report navigation. See #221 for release evidence.
