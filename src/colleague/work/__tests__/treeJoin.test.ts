@@ -181,6 +181,7 @@ describe('Correcting a proposed tree connection in the same discussion',()=>{
     expect(reviewedConnection(rows,'me','other',done,ref)).toBeUndefined();
     expect(reviewedConnection(rows,'other','site',done,ref)).toBeUndefined();
     expect(correctConnection(reverse,undefined)?.edge).toBeUndefined();
+    expect(correctConnection('Reverse the connection',undefined)?.message).toContain('no current connection');
     for(const phrase of ['Don’t reverse it','Reverse the chart','Cancel the document','Swap them and publish']){
       expect(correctConnection(phrase,current)).toBeUndefined();
     }

@@ -43,7 +43,7 @@ export function correctConnection(words:string,current:ReturnType<typeof reviewe
   const cancel=/^(?:cancel|drop|discard|forget) (?:(?:that|the|this|proposed) )*(?:link|connection)$/.test(cmd);
   const reverse=/^(?:(?:the )?other way (?:a?round)|(?:reverse|flip|swap) (?:them|it|those two|(?:(?:the|that|this) )?(?:link|connection|trees|direction)))$/.test(cmd);
   if(!current){
-    if(cancel||reverse&&/(?:link|connection|trees)/.test(cmd))return {message:'There’s no current connection proposal. Name both trees to start one.'};
+    if(cancel||reverse&&/\b(?:link|connection|trees)\b/.test(cmd))return {message:'There’s no current connection proposal. Name both trees to start one.'};
     return;
   }
   if(cancel||/^(?:cancel|cancel that|never mind|nevermind)$/.test(cmd))
