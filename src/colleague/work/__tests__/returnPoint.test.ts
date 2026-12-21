@@ -154,6 +154,19 @@ it.each([false,true])('restores a combined draft only with both live source edit
   expect(restored.session).toEqual(session);
   expect(restored.session.item?.base).toBeUndefined();
 });
+it('hands the whole linked proposal to another device only while all three trees are available',async()=>{
+  const {relay}=server(),session=combinedTree(true);
+  const rows=[base,...sourceTrees];
+  session.item!.mergeSources=rows.map(({id,revision})=>({id,revision}));
+  session.item!.mergeMap={id:'strategy',revision:3};
+  const phone=await device(relay,undefined,rows);
+  await phone.journal.write(session);
+  await phone.journal.flush();
+  const laptop=await device(relay,undefined,rows.slice(0,2));
+  expect(laptop.first).toEqual([]);
+  expect((await laptop.journal.read(rows))[0].session).toEqual(session);
+  expect(await laptop.journal.read(rows.map(r=>r.id===rows[2].id?{...r,revision:r.revision+1}:r))).toEqual([]);
+});
 it('rechecks combined tree sources on a second device and refuses a substituted edit base',async()=>{
   const {relay,rows}=server(),session=combinedTree(false);
   const phone=await device(relay,undefined,sourceTrees);

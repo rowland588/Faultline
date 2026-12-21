@@ -11,6 +11,14 @@ vi.mock('../htmlArtifacts', () => ({ saveRoomArtifact: vi.fn() }));
 vi.mock('../colleagueAsk', () => ({ invokeColleague: vi.fn() }));
 
 describe('Luna audience demonstration', () => {
+  it('shows a fictional combined objective without calling a provider',async()=>{
+    const request='Combine the linked trees into one visual tree';
+    expect(demoVoiceChoice(request)).toBe(true);
+    const answer=await demoAnswer(startDemo(),request);
+    expect(answer?.analysis?.rows.map(r=>r.label)).toContain('Engineering → Equipment reliability');
+    expect(answer?.words).toContain('Save to My work');
+    expect(invokeColleague).not.toHaveBeenCalled();
+  });
   it('recalculates the trial decision in the room',async()=>{
     const words='Check trial impact';
     expect(demoVoiceChoice(words)).toBe(true);

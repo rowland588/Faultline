@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## My work · Combined objective · 21 December 2026
+
+In the main objective, ask Luna to integrate its two linked supporting Lever Trees into one visual tree. The preview follows the Strategy map and shows the copied hierarchy down to individual steps. **Save to My work** adds a separate editable Lever Tree under My objectives. Open it with **View tree**. The original trees, map, private actions and documents remain in place. A document draft is labelled Documents. Existing two-tree comparisons and connection proposals are separate. The room example uses “Combine the linked trees into one visual tree”.
+
 ## My work and chat · 21 December 2026
 
 If a proposed link expires, Refresh workspace keeps the message. Sending the retained branch change now checks what that number means on the current tree. Name both trees and the branch for a fresh proposal. Review the direction in the Strategy map before saving. The room example explains the same recovery after choosing 1.2.
