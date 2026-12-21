@@ -13,7 +13,7 @@ import { launchPlacement } from '../lib/methodPlacement';
  * One tool today, the capability study (docs/BUILD.md, 2d). Every later tool
  * is one more entry in TOOL_WORDS and one more `tool` on the record. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useClientScope } from '../lib/activeClient';
+import { activeClientNow, useClientScope } from '../lib/activeClient';
 import { asked, machineOntoLine } from '../lib/lines';
 import { listAllStudies, listObservations, listStandardsForLine, listWorkspaces, onDataChange, putStudy } from '../db';
 import { useFactoryLinesRead } from '../lib/useFactoryLines';
@@ -294,7 +294,7 @@ export function StudiesScreen({ tool }: { tool: StudyTool }) {
           </ul>
         </section>
       ))}
-      <NewStudy open={adding && mayAdd} tool={tool} onClose={() => setAdding(false)} onLine={onLine} project={inP.project && mayAdd ? { id: inP.project.id, name: inP.project.name, lineIds: inP.lineIds } : undefined} />
+      <NewStudy client={cs.ready ? cs.client : ''} open={adding && mayAdd} tool={tool} onClose={() => setAdding(false)} onLine={onLine} project={inP.project && mayAdd ? { id: inP.project.id, name: inP.project.name, lineIds: inP.lineIds } : undefined} />
     </div>
   );
 }
@@ -392,7 +392,7 @@ function StudyRow({ s, ctx }: { s: ToolStudy; ctx?: StudyContext }) {
 
 /** A NEW ONE — what it is of, and the machine if it is one. Nothing else is
  *  asked first: it is a quick session until it is put somewhere. */
-function NewStudy({ open, tool, onClose, onLine, project }: { open: boolean; tool: StudyTool; onClose: () => void; onLine?: string;
+function NewStudy({ client, open, tool, onClose, onLine, project }: { client: string; open: boolean; tool: StudyTool; onClose: () => void; onLine?: string;
   /** Made inside a project: it is the project's, on its line when it has one (docs/PROJECTS.md, P2). */
   project?: { id: string; name: string; lineIds: string[] } }) {
   const w = TOOL_WORDS[tool] ?? CAPABILITY;
@@ -407,6 +407,11 @@ function NewStudy({ open, tool, onClose, onLine, project }: { open: boolean; too
   /* "＋ A new line…" in the picker (lib/lineChoice): the line is made when Start is pressed, and lineId is then its id */
   const [newLine, setNewLine] = useState({ name: '', type: '' });
   const lineId = existingLine(lineSel);
+  const chooseLine = tool === 'capability' && !project && !onLine;
+  const [placementError, setPlacementError] = useState('');
+  useEffect(() => {
+    if (!open && chooseLine) { setLineId(''); setPlacementError(''); }
+  }, [open, chooseLine]);
   const lineChoice: LineChoice = { value: lineSel, newName: newLine.name, newType: newLine.type };
   const pickLine = useCallback((c: LineChoice) => { setLineId(c.value); setNewLine({ name: c.newName, type: c.newType }); }, []);
   /* inside a project, on the project's line when it has one — its lines offered first */
@@ -419,6 +424,8 @@ function NewStudy({ open, tool, onClose, onLine, project }: { open: boolean; too
   /* the lines of Your factory, in floor order (lib/useFactoryLines) */
   const { lines: factoryLines, read: linesRead } = useFactoryLinesRead(onLine);
   const lines = useMemo(() => (pLines?.length ? [...factoryLines.filter(l => pLines.includes(l.id)), ...factoryLines.filter(l => !pLines.includes(l.id))] : factoryLines), [factoryLines, pLines]);
+  const choices = chooseLine && client ? lines.filter(l => l.clientName?.trim() === client) : [];
+  const staleLine = chooseLine && !!lineId && !choices.some(l => l.id === lineId);
   const [standards, setStandards] = useState<Standard[]>([]);
   useEffect(() => { if (lineId) void listStandardsForLine(lineId).then(setStandards); else setStandards([]); }, [lineId]);
   /* a map is always a line's; a sampling study watches a line's people; a
@@ -450,7 +457,7 @@ function NewStudy({ open, tool, onClose, onLine, project }: { open: boolean; too
   const lineName = lines.find(l => l.id === lineId)?.name ?? project?.name ?? 'the line';
   const wholeLine = isRel && pick === WHOLE;
   useEffect(() => { if (!open) { setStep('one'); setPick(''); } }, [open]);
-  const ready = (!named || !!name.trim() || wholeLine) && !busy && (!isLine || lineChosen(lineChoice)) && (!isChange || !!machine.trim()) && (!wholeLine || lineMachines.length > 0);
+  const ready = !staleLine && (!named || !!name.trim() || wholeLine) && !busy && (!isLine || lineChosen(lineChoice)) && (!isChange || !!machine.trim()) && (!wholeLine || lineMachines.length > 0);
   const toSetup = () => { setSetup(lineMachines.map(m => ({ machine: m, on: true, counting: 'stop', target: '', timed: true, reasons: DEFAULT_STOP_REASONS.join(', ') }))); setStep('line'); };
   const num = (v: string) => (v.trim() ? Number(v) : undefined);
   const lineProblem = setupProblem(setup.map(r => ({ machine: r.machine, on: r.on, counting: r.counting, targetMin: num(r.target), timed: r.timed, reasons: r.reasons })));
@@ -499,7 +506,15 @@ function NewStudy({ open, tool, onClose, onLine, project }: { open: boolean; too
         /* on its line — a line tool's always, any other's when started from the line's own page */
         ...(lineId ? { workspaceId: lineId } : {}), ...(project ? { projectId: project.id } : {}), ...(tool === 'map' ? { agreed: { map: { scope: 'line' as const } } } : {}), ...(std ? { standardId: std.id } : {}),
         facts: (tool === 'analysis' || tool === 'chart') && asked('entry') ? { methodEntry: asked('entry') } : tool === 'losses' ? { losses: firstCount(lines.find(l => l.id === lineId)?.shifts ?? [], await rateForCount(lineId, std), t) } : {}, uses: [], startedAt: t, createdAt: t, updatedAt: t };
-      await putStudy(s, launchPlacement(s.projectId));
+      if (chooseLine && lineId) {
+        try {
+          if ((await activeClientNow()).client !== client) throw Error();
+          await putStudy(s, undefined, { lineOwners: new Map([[lineId, client]]) });
+        } catch {
+          setPlacementError('Could not save on this line. Check the customer and choose the line again.');
+          return;
+        }
+      } else await putStudy(s, launchPlacement(s.projectId));
       /* a machine typed here joins its line's list — every machine is on a line (lib/lines) */
       if (!isLine && lineId) await machineOntoLine(lineId, machine);
       setName(''); setMachine(''); onClose();
@@ -558,6 +573,17 @@ function NewStudy({ open, tool, onClose, onLine, project }: { open: boolean; too
             belongs={tool === 'losses' ? 'A count' : tool === 'map' ? 'A map' : 'A study'}
             hint={tool === 'losses' ? 'Its shifts, the stops timed on it and its cost model are what the count is read against.' : tool === 'map' ? 'A lane for each person or department whose work touches the line — Op 1, Op 2, the machine, the team leader, planning, stores, quality, maintenance.' : 'Its product’s line standard brings the people to watch; anyone else is added by name.'} />
         )}
+        {(choices.length > 0 || staleLine) && (
+          <label className="field"><span className="field-label">Line for {client || 'this study'} <i className="sub">optional</i></span>
+            <select className="text-input" aria-label="Save study on line" value={lineId}
+              onChange={e => { setLineId(e.target.value); setPlacementError(''); }}>
+              <option value="">Keep in Unfiled work</option>
+              {staleLine && <option value={lineId} disabled>Choose the line again</option>}
+              {choices.map(l => <option key={l.id} value={l.id}>{[l.siteName, l.areaName, l.name].filter(Boolean).join(' · ')}</option>)}
+            </select>
+          </label>
+        )}
+        {placementError && <p role="alert">{placementError}</p>}
         {named && (
           <label className="field"><span className="field-label">{isChange ? 'From which product?' : 'What is it of?'}</span>
             <input className="text-input" value={name} maxLength={120} placeholder={w.placeholder} list={isChange ? 'new-co-products' : undefined} onChange={e => setName(e.target.value)} autoFocus />

@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Manual visit · 21 December 2026
+
+Rowland prioritises basic manual work. From Projects & tools a standalone Capability study previously offered no line at creation. A quick session was absent from the named customer even when their name was in the header. Choose an active customer line explicitly or keep it in Unfiled work. The private visual editor checks access and saved version again on Open source. A changed original can be reviewed in Evidence. The isolated luna-manual-study journey checks document bytes, 12 recorded weights, 500 g mean, two outside 495–505 g, the saved links, dirty edits and loss of customer access. See #221 for release status. Automatic tree construction stays on hold.
+
 ## Visual editor basics · 21 December 2026
 
 Rowland asked for simple, predictable controls and a pause on speed work and automatic tree construction. Hold #376 separately. The visual editor now uses the same named confirmation and reversible storage as the list. New trees and unsaved edits do not expose removal. Restore rows are grouped under the tree name. Check the fictional standalone and embedded cases in luna-my-objective and the existing Edit a saved tree room example. Record release and browser results in #221. No production customer record operations.

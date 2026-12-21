@@ -300,6 +300,7 @@ describe('Luna audience demonstration', () => {
     expect(state?.words).toContain('Attach to Lever Tree');
     expect(state?.words).toContain('finding, owner and next check');
     expect(state?.words).toContain('open Evidence on the tree');
+    expect(state?.words).toContain('Open source for the readings');
   });
   it('shows the floor measurements and the selected line in a sample export separately', async () => {
     const show = await demoAnswer(startDemo(), 'Compare a workbook with our timed stops');

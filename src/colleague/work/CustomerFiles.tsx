@@ -182,7 +182,7 @@ export function CustomerFiles({client,owner,go,ask,tab,onWalk,onFile}:{tab:Tab;o
     </>}
     {tab==='walks' && <div className="mw-tools"><button className="mw-main" onClick={onWalk}>Start a walk</button></div>}
     {tab==='site' && <div className="mw-tools"><button className="mw-main" onClick={()=>go('/tools')}>Open toolkit</button>
-      <span>Choose a line or project for {client} when saving. Results appear here and in Evidence → Add evidence.</span></div>}
+      <span>Save a study on a line for {client} to see it here. For an unfiled study, choose Change beside its location.</span></div>}
     {tab==='chats' && <div className="mw-tools"><button className="mw-main" onClick={()=>ask('')}>New chat</button></div>}
     {tab==='files' && <>
       <div className="mw-tools">

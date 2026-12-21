@@ -33,9 +33,9 @@ function Words({writer,label,value,placeholder,change,another}:NodeProps){
 
 const arms=<><i className="lt-arm lt-arm-up"/><i className="lt-arm lt-arm-dn"/></>;
 const clamp=(n:number)=>Math.max(.15,Math.min(2,n));
-export function VisualTree({saveBranch,initialNode,sources,self,owner,history,setHistory,keep,setKeep,privateWork,reviewTree,saved,removal,client,title,setTitle,plan,patch,busy,save,back,error}:{
+export function VisualTree({saveBranch,initialNode,sources,self,owner,history,setHistory,keep,setKeep,privateWork,reviewTree,openSource,saved,removal,client,title,setTitle,plan,patch,busy,save,back,error}:{
   saveBranch?:BranchSave;initialNode?:string;sources:Stream[];self?:string;
-  saved:boolean;removal?:React.ReactNode;
+  openSource:(href:string)=>void;saved:boolean;removal?:React.ReactNode;
   reviewTree:React.ReactNode;history:string[];setHistory:React.Dispatch<React.SetStateAction<string[]>>;keep:boolean;setKeep:(v:boolean)=>void;
   owner:string;privateWork:(id:string,text:string)=>Promise<void>;
   client:string;title:string;setTitle:(s:string)=>void;plan:Plan;patch:(p:Partial<Plan>)=>void;
@@ -46,6 +46,8 @@ export function VisualTree({saveBranch,initialNode,sources,self,owner,history,se
   const draft=useRef<TalkDraft>({input:plan.predecessor&&!self?
     'Draft the next stage of this tree. These conditions were the baseline at Level '+plan.predecessor.level+'. Propose specific changes and observable checks to build on it. Keep what should be sustained.':''});
   const [chat,setChat]=useState(!!plan.predecessor&&!self);
+  const {input,connection,treePair,pendingBoard}=draft.current;
+  const leave=saved&&!busy&&!chat&&!input.trim()&&!connection&&!treePair&&!pendingBoard?openSource:null;
   const [dependencies,showDependencies]=useState(!!initialNode);
   const links=linkedWork(plan,sources,self);
   const support=supportingWork(plan,sources,self);
@@ -113,7 +115,7 @@ export function VisualTree({saveBranch,initialNode,sources,self,owner,history,se
       return <li key={a.id} className="lt-node">{arms}
         <div className="vt-box vt-step" data-vt-node={a.id}>
           <Words writer={selected===a.id?host:null} label={'Step '+number} value={a.what} placeholder="What needs doing?" change={what=>change({steps:steps.map(t=>t.id===a.id?{...t,what}:t)})} another={()=>addStep(condition,parent)}/>
-          <GradeControl plan={plan} node={a.id} label={"Step "+number} patch={change}/><TreeEvidence owner={owner} client={client} plan={plan} node={a.id} patch={change}/>
+          <GradeControl plan={plan} node={a.id} label={"Step "+number} patch={change}/><TreeEvidence owner={owner} client={client} plan={plan} node={a.id} patch={change} openSource={leave}/>
           {!!openBlocks(plan,a.id).length&&<b className="tp-alert">Blocked</b>}
           {badge(a.id,'step '+number)}
           <button title="Add at the same level" aria-label={'Add below '+number} onClick={()=>addStep(condition,parent)}>+↓</button>
@@ -178,7 +180,7 @@ export function VisualTree({saveBranch,initialNode,sources,self,owner,history,se
               <small>Purpose</small>
               <Words writer={!selected||selected==='purpose'?host:null} label="Purpose" value={plan.outcome||''} placeholder="What do we want to achieve?" change={outcome=>change({outcome})} another={addCondition}/>
               {!!openBlocks(plan,'purpose').length&&<b className="tp-alert">Blocked</b>}
-              <TreeEvidence owner={owner} client={client} plan={plan} node="purpose"  patch={change}/>
+              <TreeEvidence owner={owner} client={client} plan={plan} node="purpose" patch={change} openSource={leave}/>
               <button onClick={addCondition}>+ Add condition</button>
             </div>
             {conditions.length>0 && <ul className="lt-kids">{conditions.map((c,i)=>{
@@ -187,7 +189,7 @@ export function VisualTree({saveBranch,initialNode,sources,self,owner,history,se
                 <div className="vt-box vt-condition" data-vt-node={c.id}>
                   <small>{i+1} · What needs to be true</small>
                   <Words writer={selected===c.id?host:null} label={'Condition '+(i+1)} value={c.text} placeholder="Describe the condition" change={text=>change({conditions:conditions.map(x=>x.id===c.id?{...x,text}:x)})} another={()=>addStep(c.id)}/>
-                  <GradeControl plan={plan} node={c.id} label={"Condition "+(i+1)} patch={change}/><TreeEvidence owner={owner} client={client} plan={plan} node={c.id} patch={change}/>
+                  <GradeControl plan={plan} node={c.id} label={"Condition "+(i+1)} patch={change}/><TreeEvidence owner={owner} client={client} plan={plan} node={c.id} patch={change} openSource={leave}/>
                   {!!openBlocks(plan,c.id).length&&<b className="tp-alert">Blocked</b>}
                   {badge(c.id,'condition '+(i+1))}
                   <div><button onClick={()=>addStep(c.id)}>+ Add step</button><button aria-label={'Add condition below '+(i+1)} onClick={addCondition}>+↓</button>

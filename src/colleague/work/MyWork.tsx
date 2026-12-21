@@ -582,7 +582,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
   return <>
     {createPortal(<dialog className="mw mw-space" aria-label="Client workspace" onClose={onReturn} ref={dialog} onKeyDown={e=>e.stopPropagation()} onCancel={e=>{e.preventDefault();if(page!=='edit')back();}}>
       {visual && page==='edit'?<VisualTree saveBranch={current&&current.plan===plan&&title===current.title?saveBranch:undefined} initialNode={initialNode} sources={personal} self={current?.id} reviewTree={reviewTree}
-        saved={!!cleanTree} removal={current&&cleanTree&&plans.some(s=>s.id===current.id)?deleteTree(current,true):undefined}
+        openSource={openPrivateSource} saved={!!cleanTree} removal={current&&cleanTree&&plans.some(s=>s.id===current.id)?deleteTree(current,true):undefined}
         owner={owner} history={history} setHistory={setHistory} keep={keep} setKeep={setKeep} privateWork={async(id,text)=>{
         if(!current?.plan.steps?.some(s=>s.id===id))throw Error('Save the tree before linking this step.');
         const supports=current.id+'/'+id;
