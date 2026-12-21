@@ -94,7 +94,7 @@ export function Original({owner,client,item}:Account & {item:Finding}){
   </div>;
 }
 
-export function TreeEvidence({owner,client,plan,patch,node,openSource}:Account & {openSource?:((href:string)=>void)|null;plan:Plan;patch:(p:Partial<Plan>)=>void;node:string}){
+export function TreeEvidence({owner,client,plan,patch,node,openSource}:Account & {openSource?:((href:string,node:string,key:string)=>void)|null;plan:Plan;patch:(p:Partial<Plan>)=>void;node:string}){
   const [files,set]=useState<Finding[]>([]);
   const [error,fail]=useState('');
   const [busy,wait]=useState(false);
@@ -116,7 +116,7 @@ export function TreeEvidence({owner,client,plan,patch,node,openSource}:Account &
       if(!filed||match.length!==1||!match[0].href||match[0].at!==item.at||
         (await activeClientNow()).client!==client||(await supabase?.auth.getSession())?.data.session?.user.id!==owner)
         throw Error();
-      navigate.current?.(match[0].href);
+      navigate.current?.(match[0].href,node,item.key);
     }catch{fail('The source changed or is unavailable. Check the original in Evidence.');}
     finally{wait(false);}
   };

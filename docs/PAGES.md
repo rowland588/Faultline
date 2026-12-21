@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## My work · return from a study
+
+In a saved visual Lever Tree, expand Evidence and choose Open source. Back from the study returns to the same Evidence in this tab if the branch, link and access remain. In Documents, if a newer form edition is found during save, compare its headings and choose Save as separate edition to keep both. Closing keeps the draft in the same tab. Screen navigation only. Existing downloaded documents and PDFs retain their original editions.
+
 ## Dashboard overview · batch coverage
 
 For mixed results, see **Full analysis** for counts of lot or batch identifiers alongside the measured quantity. A separate count-only result still appears in Overview. Explicit targets retain priority. Missing reading warnings stay with the measurement.

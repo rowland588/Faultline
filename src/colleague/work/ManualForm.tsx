@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {supabase} from '../../cloud/client';
 import {activeClientNow} from '../../lib/activeClient';
 import {customerKey} from '../../lib/customers';
-import {emptyPlan,saveWork,type Stream} from './tracker';
+import {emptyPlan,loadCollections,saveWork,type Stream} from './tracker';
 import {edition} from './publication';
 import {fileMaterial} from './fileMaterial';
 import {pageVisual} from './pageVisual';
@@ -40,6 +40,8 @@ function blank(source?:Source):Draft{
 export function ManualForm({source,client,owner,saved}:Scope & {source?:Source;saved:(s:Stream)=>void}){
   const modal=useRef<HTMLDialogElement>(null);
   const [draft,update]=useState(()=>blank(source));
+  const [newer,review]=useState<Stream>();
+  const latest=newer?.plan.materials?.[0];
   const [busy,wait]=useState(false);
   const [error,fail]=useState('');
   const key='luna.privateForm.'+JSON.stringify([owner,customerKey(client),source?.item.id]);
@@ -49,7 +51,7 @@ export function ManualForm({source,client,owner,saved}:Scope & {source?:Source;s
       const copy=JSON.parse(sessionStorage.getItem(key)||'null');
       if(copy&&typeof copy.title==='string'&&typeof copy.instructions==='string'&&typeof copy.fields==='string')initial=copy;
     }catch{/* The form can still be edited without session storage. */}
-    update(initial);fail('');modal.current?.showModal();
+    review(undefined);update(initial);fail('');modal.current?.showModal();
   };
   const change=(patch:Partial<Draft>)=>{
     const next={...draft,...patch};
@@ -61,7 +63,7 @@ export function ManualForm({source,client,owner,saved}:Scope & {source?:Source;s
   const valid=pageVisual({heading:title,body:'',columns}).columns;
   const save=async()=>{
     if(busy||!title||!valid)return;
-    const previous=source?.row;
+    const previous=newer??source?.row;
     const id=crypto.randomUUID();
     const item:Material={id,title,manualForm:true,
       origin:{at:new Date().toISOString(),title,revision:(previous?.revision??0)+1,links:0},
@@ -76,10 +78,27 @@ export function ManualForm({source,client,owner,saved}:Scope & {source?:Source;s
       await check();
       // The tracker has unique titles per owner and customer. The public title
       // of the form can still match another form or tree.
-      const row=await saveWork(owner,client,previous?.title??title+' · '+id.slice(0,8),
-        {...plan,materials:[item,...(plan.materials||[])]},previous);
+      let row:Stream;
+      try{
+        row=await saveWork(owner,client,previous?.title??title+' · '+id.slice(0,8),
+          {...plan,materials:[item,...(plan.materials||[])]},previous);
+      }catch(error){
+        if(!previous||!source)throw error;
+        // A lost response and a concurrent edit both look like failed saves.
+        // Read back the same private form before suggesting another write.
+        const fresh=(await loadCollections(owner,client)).find(s=>s.id===previous.id);
+        await check();
+        if(!fresh||fresh.plan.deletedOn||fresh.plan.collection?.type!=='studio'||
+          fresh.revision<=previous.revision||!fresh.plan.materials?.some(m=>m.id===source.item.id))throw error;
+        if(!fresh.plan.materials.some(m=>m.id===id)){
+          if(!fresh.plan.materials[0]?.manualForm)throw error;
+          review(fresh);
+          return;
+        }
+        row=fresh;
+      }
       await check();
-      if(row.plan.materials?.[0]?.id!==id)throw Error();
+      if(!row.plan.materials?.some(m=>m.id===id))throw Error();
       try{sessionStorage.removeItem(key);}catch{/* Storage unavailable. */}
       modal.current?.close();saved(row);
     }catch{fail('Save not confirmed. Your draft is still here. Check Documents before retrying.');}
@@ -100,9 +119,16 @@ export function ManualForm({source,client,owner,saved}:Scope & {source?:Source;s
           <tbody><tr>{valid.map(c=><td key={c}/>)}</tr></tbody></table>
       </div>}
       {columns.length>0&&!valid&&<p role="status">Check the number, length and spelling of the headings. Each must be different.</p>}
+      {latest&&<div role="alert">
+        <strong>A newer edition is already saved.</strong>
+        <p>{latest.title} · {edition(latest)}</p>
+        <p>{latest.pages[0]?.columns?.join(' · ')}</p>
+        {latest.pages[0]?.body&&<p>{latest.pages[0].body}</p>}
+        <p>Your draft is still above. Saving keeps both editions.</p>
+      </div>}
       {error&&<p role="alert">{error}</p>}
       <div className="mw-tools">
-        <button type="button" className="mw-main" disabled={!valid||!title||busy} onClick={()=>void save()}>{busy?'Saving…':source?'Save new edition':'Save form'}</button>
+        <button type="button" className="mw-main" disabled={!valid||!title||busy} onClick={()=>void save()}>{busy?'Saving…':latest?'Save as separate edition':source?'Save new edition':'Save form'}</button>
         <button type="button" disabled={busy} onClick={()=>modal.current?.close()}>Close</button>
       </div>
       <small>Close keeps your draft in this tab. Save to keep it in Documents.</small>

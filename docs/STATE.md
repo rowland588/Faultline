@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Manual tree return · 21 December 2026
+
+On 606283f1 opening the saved Capability study from Evidence and pressing Back landed at Home. The visual tree now remembers a single same-tab trip. Check the same owner, customer, saved node, link and available source before opening its Evidence. New visits and full reloads carry no return instruction. Re-run luna-manual-study for step and condition, document bytes, Engineering link and 12 weights with two outside. In luna-manual-form a conflicting private edit shows the newer form before the explicit separate save. An earlier filed edition stays unchanged. No storage changes or automatic merges. #376 stays on hold. See #221 for published results.
+
 ## Lot and batch counts · 21 December 2026
 
 Two Excel cases, nickel rinse and furnace gas, promoted batch coverage alongside a quantity. Keep it in Full analysis while retaining independent count-only results. Exercise luna-glass-energy and the room example “Show the kiln dashboard”. See LUNA-MANUFACTURING-DATA-EXAM.md and #221 for the ledger. No provider, storage or connector configuration changed.

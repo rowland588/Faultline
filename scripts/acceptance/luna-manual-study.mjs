@@ -5,7 +5,8 @@ import {BASE,openApp} from '../lib/tocBrowser.mjs';
 import {workspaceDoor} from '../lib/workspaceDoor.mjs';
 import {privateDrafts} from '../lib/returnPointFixture.mjs';
 
-const width=Number(process.env.WIDTH)||390;
+for(const width of process.env.WIDTH?[Number(process.env.WIDTH)]:[390,1360]){
+const step=width===390;
 const client='Sample Bakery',owner='11111111-1111-1111-1111-111111111111';
 const rows=[],collections=[],calls=[];
 const t=await openApp({width,height:844,mobile:width===390});
@@ -52,7 +53,7 @@ try{
     return r.fulfill({json:row});
   });
   await t.go('#/ai');await open();
-  const name='Shift handover design',doc='Decision card.txt',content='Before handover, confirm who owns issue 72.';
+  const name='Operational control tier meetings',doc='Decision card.txt',content='Before handover, confirm who owns issue 72.';
   const uploads=new Map();
   await page.route('**/storage/v1/object/**',r=>{
     const req=r.request(),path=new URL(req.url()).pathname;
@@ -74,7 +75,7 @@ try{
   const focus=page.locator('textarea:focus');
   await focus.fill('Each issue has an owner');await focus.press('Enter');
   await focus.fill('Check the decision card');
-  const branch=panel.locator('.vt-condition').first().locator('.mw-tree-evidence');
+  const branch=panel.locator(step?'.vt-step':'.vt-condition').first().locator('.mw-tree-evidence');
   await branch.locator('summary').click();
   await branch.locator('input[type=file]').setInputFiles({name:doc,mimeType:'text/plain',buffer:Buffer.from(content)});
   await branch.getByText(doc,{exact:true}).first().waitFor({timeout:18000});
@@ -83,9 +84,31 @@ try{
   const saved=rows.find(x=>x.title===name);
   assert.ok(saved);
   const evidenceKey='upload|'+[...uploads.keys()][0];
-  assert.deepEqual(saved.plan.evidenceLinks,{[saved.plan.conditions[0].id]:[evidenceKey]});
+  const attached=step?saved.plan.steps[0].id:saved.plan.conditions[0].id;
+  assert.deepEqual(saved.plan.evidenceLinks,{[attached]:[evidenceKey]});
   assert.equal(saved.plan.steps[0].what,'Check the decision card');
   assert.equal(collections[0].plan.collection.entries[0].key,evidenceKey);
+  const engineering={id:randomUUID(),owner_id:owner,customer:'sample bakery',revision:1,title:'Engineering response',
+    plan:{kind:'tree',status:'Active',next:'',review:'',note:'',dashboard:'',history:[],actions:[],
+      outcome:'Restore equipment safely',conditions:[{id:'verify',text:'Operations confirms the result'}],
+      steps:[{id:'check',condition:'verify',what:'Agree a check with the shift lead'}]}};
+  const original=structuredClone(engineering);
+  rows.push(engineering);
+  await page.reload();await open();await click('Lever Trees');
+  await button(panel.locator('.mw-tree-heading h3'),name).click();
+  const map=page.getByRole('dialog',{name:'Strategy map'});
+  const pin=map.locator('[data-pin="'+saved.plan.conditions[0].id+'"]');
+  await pin.locator('.sm-name').first().click();
+  await button(pin,'Link a supporting tree').click();
+  await map.getByLabel('Supporting tree').selectOption(engineering.id);
+  await map.getByLabel('Open on').selectOption('purpose');
+  await button(map,'Connect trees').click();
+  await map.getByText('Connection saved.',{exact:true}).waitFor();
+  const linksToEngineering=()=>collections.find(r=>r.plan.collection?.type==='strategy').plan.collection.strategy.links;
+  const expected=[{parent:saved.id,branch:saved.plan.conditions[0].id,child:engineering.id,focus:'purpose'}];
+  assert.deepEqual(linksToEngineering(),expected);
+  await button(map,'Close map').click();
+  console.log('PASS Engineering linked to the correct condition',expected);
   const verify=async()=>{
     await click('Lever Trees');
     const plan=panel.locator('.mw-plan-page').filter({has:button(page,name)});
@@ -132,11 +155,11 @@ try{
   const group=panel.getByRole('group',{name:'Lever Tree links for '+studyName});
   await act(button(group,'Attach to Lever Tree'));
   await group.getByLabel('Lever Tree',{exact:true}).selectOption(saved.id);
-  await group.getByLabel('Goal, condition or step').selectOption(saved.plan.conditions[0].id);
+  await group.getByLabel('Goal, condition or step').selectOption(attached);
   await act(button(group,'Attach evidence'));await group.getByRole('status').filter({hasText:/Linked to/}).waitFor();
-  const links=saved.plan.evidenceLinks[saved.plan.conditions[0].id];
+  const links=saved.plan.evidenceLinks[attached];
   assert.equal(links.length,2);assert.ok(links.includes(evidenceKey));assert.ok(links.some(k=>k.includes(id)));
-  assert.equal(rows.length,1);assert.equal(collections.length,1);
+  assert.equal(rows.length,2);assert.equal(collections.length,2);
   assert.equal(collections[0].plan.collection.entries.length,2);
   await page.reload();await open();await verify();await branch.getByText(studyName,{exact:true}).waitFor();
   console.log('PASS 12 readings saved with original file and capability result linked to same branch',links,await branch.innerText());
@@ -156,6 +179,17 @@ try{
   await act(button(branch,'Open source'));
   await page.waitForURL('**/capability/'+id+'*',{timeout:18000});
   await page.getByText(/12 readings, mean 500 g/).first().waitFor({timeout:16000});
-  console.log('PASS exact study opened from saved condition, blocked while editing',page.url());
+  console.log('PASS opened exact study from branch, blocked while editing',page.url());
+  await page.locator('.nv-back:visible').first().click();
+  await branch.locator('summary').waitFor({timeout:25000});
+  await branch.getByText(studyName,{exact:true}).waitFor();
+  assert.equal(await branch.evaluate(el=>el.open),true);
+  assert.equal(await panel.getByLabel('Tree name',{exact:true}).inputValue(),name);
+  assert.equal(await branch.evaluate(el=>el.closest('[data-vt-node]').dataset.vtNode),attached);
+  assert.deepEqual(linksToEngineering(),expected);assert.deepEqual(engineering,original);
+  assert.deepEqual(saved.plan.actions,[]);
+  console.log('PASS Back returns to exact tree and evidence step',width);
+
   assert.equal(calls.length,0);
-}finally{await t.browser.close();}
+}catch(e){console.log(page.url(),(await page.locator('body').innerText()).slice(-830));throw e}finally{await t.browser.close();}
+}
