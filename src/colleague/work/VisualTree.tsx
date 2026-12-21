@@ -109,13 +109,13 @@ export function VisualTree({saveBranch,returnNode,initialNode,sources,self,owner
   const change=(p:Partial<Plan>)=>{
     setUndo(list=>[...list.slice(-39),plan]);patch(p);
   };
-  const addCondition=()=>{
+  const addCondition=(at=conditions.length)=>{
     const id=crypto.randomUUID();focus(id);
-    change({conditions:[...conditions,{id,text:''}]});
+    change({conditions:[...conditions.slice(0,at),{id,text:''},...conditions.slice(at)]});
   };
-  const addStep=(condition:string,parent?:string)=>{
+  const addStep=(condition:string,parent?:string,at=steps.length)=>{
     const id=crypto.randomUUID();focus(id);setFold(f=>f.filter(x=>x!==condition&&x!==parent));
-    change({steps:[...steps,{id,condition,parent,what:''}]});
+    change({steps:[...steps.slice(0,at),{id,condition,parent,what:''},...steps.slice(at)]});
   };
   const collapse=(id:string)=>setFold(v=>v.includes(id)?v.filter(x=>x!==id):[...v,id]);
   const nodes=(condition:string,prefix:string,parent?:string):React.ReactNode=>{
@@ -123,14 +123,15 @@ export function VisualTree({saveBranch,returnNode,initialNode,sources,self,owner
     if(!list.length||fold.includes(parent||condition))return null;
     return <ul className="lt-kids">{list.map((a,j)=>{
       const number=prefix+'.'+(j+1);
+      const below=()=>addStep(condition,parent,steps.indexOf(a)+1);
       const children=steps.some(t=>t.parent===a.id);
       return <li key={a.id} className="lt-node">{arms}
         <div className="vt-box vt-step" data-vt-node={a.id}>
-          <Words writer={selected===a.id?host:null} label={'Step '+number} value={a.what} placeholder="What needs doing?" change={what=>change({steps:steps.map(t=>t.id===a.id?{...t,what}:t)})} another={()=>addStep(condition,parent)}/>
+          <Words writer={selected===a.id?host:null} label={'Step '+number} value={a.what} placeholder="What needs doing?" change={what=>change({steps:steps.map(t=>t.id===a.id?{...t,what}:t)})} another={below}/>
           <GradeControl plan={plan} node={a.id} label={"Step "+number} patch={change}/><TreeEvidence owner={owner} client={client} plan={plan} node={a.id} patch={change} openSource={leave}/>
           {!!openBlocks(plan,a.id).length&&<b className="tp-alert">Blocked</b>}
           {badge(a.id,'step '+number)}
-          <button title="Add at the same level" aria-label={'Add below '+number} onClick={()=>addStep(condition,parent)}>+↓</button>
+          <button title="Add at the same level" aria-label={'Add below '+number} onClick={below}>+↓</button>
           <button title="Branch to the right" aria-label={'Branch from '+number} onClick={()=>addStep(condition,a.id)}>+→</button>
           {children?<button aria-label={'Toggle branch '+number} onClick={()=>collapse(a.id)}>{fold.includes(a.id)?'▸':'▾'}</button>:
             <button aria-label={'Remove step '+number} onClick={()=>change({steps:steps.filter(t=>t.id!==a.id)})}>×</button>}
@@ -168,7 +169,7 @@ export function VisualTree({saveBranch,returnNode,initialNode,sources,self,owner
       <button onClick={fit}>Fit tree</button>
       <button onClick={()=>setFold(fold.length?[]:conditions.map(c=>c.id))}>{fold.length?'Expand all':'Fold all'}</button>
       <button className="vt-undo" disabled={!undo.length || busy} onClick={revert}>Undo</button>
-      <button onClick={addCondition} disabled={busy}>+ Condition</button>
+      <button onClick={()=>addCondition()} disabled={busy}>+ Condition</button>
       <span>{conditions.length} conditions · {steps.length} business steps</span>
     </div>}
     <div className="vt-body">
@@ -193,7 +194,7 @@ export function VisualTree({saveBranch,returnNode,initialNode,sources,self,owner
               <Words writer={!selected||selected==='purpose'?host:null} label="Purpose" value={plan.outcome||''} placeholder="What do we want to achieve?" change={outcome=>change({outcome})} another={addCondition}/>
               {!!openBlocks(plan,'purpose').length&&<b className="tp-alert">Blocked</b>}
               <TreeEvidence owner={owner} client={client} plan={plan} node="purpose" patch={change} openSource={leave}/>
-              <button onClick={addCondition}>+ Add condition</button>
+              <button onClick={()=>addCondition()}>+ Add condition</button>
             </div>
             {conditions.length>0 && <ul className="lt-kids">{conditions.map((c,i)=>{
               const kids=steps.filter(s=>s.condition===c.id);
@@ -204,7 +205,7 @@ export function VisualTree({saveBranch,returnNode,initialNode,sources,self,owner
                   <GradeControl plan={plan} node={c.id} label={"Condition "+(i+1)} patch={change}/><TreeEvidence owner={owner} client={client} plan={plan} node={c.id} patch={change} openSource={leave}/>
                   {!!openBlocks(plan,c.id).length&&<b className="tp-alert">Blocked</b>}
                   {badge(c.id,'condition '+(i+1))}
-                  <div><button onClick={()=>addStep(c.id)}>+ Add step</button><button aria-label={'Add condition below '+(i+1)} onClick={addCondition}>+↓</button>
+                  <div><button onClick={()=>addStep(c.id)}>+ Add step</button><button aria-label={'Add condition below '+(i+1)} onClick={()=>addCondition(i+1)}>+↓</button>
                   {kids.length?<button onClick={()=>collapse(c.id)}>{fold.includes(c.id)?'Show '+kids.length:'Fold'}</button>:
                     !plan.actions.some(a=>a.condition===c.id) && <button onClick={()=>change({conditions:conditions.filter(v=>v.id!==c.id)})}>Remove</button>}</div>
                 </div>

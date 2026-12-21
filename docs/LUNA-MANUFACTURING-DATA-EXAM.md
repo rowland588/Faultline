@@ -1,5 +1,9 @@
 # Can Luna reconcile a factory's operating data?
 
+## Extrusion.xlsx and Queries.xlsx · 21 December 2026
+
+On c2efde49 one synthetic desktop delivery with scripted colleague turns completed. South matched 16,000 of 19,200 records including 3,200 blanks. There were 12,800 numeric readings and 9,600 batch codes. 3,200 × (29.25 + 5.75 − 10 + 0) = 80,000 kg. Queries remained site-wide at three. Add 38 − 2 for 80,036. Replaying the same week under a different filename preserved stored HTML and file history. Correcting to 18 − 2 gave 80,016, 12,802 readings and 9,601 batch codes. The original chat totals stayed unchanged. These checks are correlated and provide no live model estimate.
+
 ## Moulding.xlsx and Returns.xlsx · 21 December 2026
 
 606283f1, synthetic UI with scripted colleague turns, one complete delivery. West matched 16,000 of 19,200 records, including 3,200 blanks, 12,800 numeric readings and 9,600 lots. Expect 3,200 × (31.5 + 3.5 − 10 + 0) = 80,000 kg and three distinct returns site-wide. Appending 45 − 2 produced 80,043. A pounds correction left the saved HTML and file history unchanged. Correcting in kg with 22 − 2 gave 80,020 on the same dashboard. Recorded checks are correlated. No live model run.

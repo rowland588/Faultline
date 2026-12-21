@@ -106,6 +106,17 @@ try {
   await click('Branch from 1.1');await focused.fill('Weigh a sample');
   await click('Branch from 1.1.1');await focused.fill('Calibrate scales');
   await click('Add below 1.1.1.1');await focused.fill('Record calibration');
+  const nested=n=>panel.getByLabel('Step 1.1.1.'+n,{exact:true});
+  for(const keyboard of [false,true]){
+    if(keyboard)await nested(1).press('Enter');
+    else await click('Add below 1.1.1.1');
+    assert.equal(await focused.getAttribute('aria-label'),'Step 1.1.1.2');
+    assert.equal(await nested(2).inputValue(),'');
+    assert.equal(await nested(3).inputValue(),'Record calibration');
+    assert.equal(await panel.getByLabel('Step 1.2',{exact:true}).inputValue(),'Compare shifts');
+    await click('Undo');
+    assert.equal(await nested(2).inputValue(),'Record calibration');
+  }
   await click('Toggle branch 1.1');assert.equal(await panel.locator('.vt-step').count(),2);
   await click('Toggle branch 1.1');assert.equal(await panel.locator('.vt-step').count(),5);
   for(let i=2;i<=5;i++){

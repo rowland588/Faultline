@@ -312,6 +312,7 @@ describe('Luna audience demonstration', () => {
     expect(state?.words).toContain('open Evidence on the tree');
     expect(state?.words).toContain('Open source for the readings');
     expect(state?.words).toContain('Back to return to the same branch');
+    expect(state?.words).toContain('insert Tier 2 before Tier 3');
     expect(state?.words).toContain('Zoom out to resume the parent condition');
     expect(state?.words).toContain('In My work, choose Resume');
     expect(state?.words).toContain('Check Where we are now before you present');
