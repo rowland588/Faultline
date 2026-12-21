@@ -21,7 +21,7 @@ export function pendingConnection(rows:Stream[],owner:string,client:string,ctx:P
 
 export function reviewedConnection(rows:Stream[],owner:string,client:string,ctx:PairContext,pending?:PendingConnection){
   if(!pending?.edge||pending.end!==ctx.history.length||pending.scope!==pairScope(owner,client,ctx)||
-    !ctx.history.at(-2)?.startsWith('You · '))return;
+    !ctx.history[ctx.history.length-2]?.startsWith('You · '))return;
   const trees=activeTrees(rows,owner,client);
   const end=(id:string,revision:number,pointId:string)=>{
     const matches=trees.filter(t=>t.id===id);
@@ -34,7 +34,7 @@ export function reviewedConnection(rows:Stream[],owner:string,client:string,ctx:
   const a=end(parent,pending.parentRevision,branch),b=end(child,pending.childRevision,focus);
   if(!a||!b)return;
   const proposal=propose(a,b,false);
-  if(proposal.edge&&ctx.history.at(-1)==='Luna · '+proposal.message)return {parent:a,child:b,edge:proposal.edge};
+  if(proposal.edge&&ctx.history[ctx.history.length-1]==='Luna · '+proposal.message)return {parent:a,child:b,edge:proposal.edge};
 }
 
 export function correctConnection(words:string,current:ReturnType<typeof reviewedConnection>):TreeJoin|undefined{

@@ -176,6 +176,8 @@ describe('Luna audience demonstration', () => {
     expect(state?.analysis?.rows[1].value).toContain('contents unchecked');
   });
   it('offers the discussed trees for review and keeps a merge separate from a link', async () => {
+    vi.mocked(saveRoomArtifact).mockClear();
+    vi.mocked(invokeColleague).mockClear();
     const compare = 'Compare the Engineering and Packaging reliability Lever Trees';
     const join = 'Join those two';
     expect(demoVoiceChoice(compare)).toBe(true);

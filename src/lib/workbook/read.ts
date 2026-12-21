@@ -354,7 +354,14 @@ export class SheetBuilder {
       const pairs = rows.filter(r => { const f = this.filled(r); return f.length === 2 && this.isText(f[0]); });
       const widest = rows.filter(r => this.filled(r).length >= 3).length;
       const kinds = new Set(pairs.map(r => kindOf(this.filled(r)[1])));
-      if (pairs.length >= 5 && widest <= pairs.length * 0.2 && kinds.size >= 2 && new Set(pairs.map(r => this.cellText(this.filled(r)[0]).trim().toLowerCase())).size >= pairs.length * 0.8) asForm();
+      // In a two-column register the heading can be the only text above
+      // a column of numbers. Filling a missing value must not turn those
+      // records into a form. Keep forms with genuinely mixed answers.
+      const first = pairs[0];
+      const numericRegister = at === 0 && first === rows[0] && most === 2 &&
+        /\b(?:id|code|ref|reference|number|no\.?)$/i.test(this.cellText(this.filled(first)[0]).trim()) &&
+        pairs.slice(1).every(r => kindOf(this.filled(r)[1]) === 'n');
+      if (!numericRegister && pairs.length >= 5 && widest <= pairs.length * 0.2 && kinds.size >= 2 && new Set(pairs.map(r => this.cellText(this.filled(r)[0]).trim().toLowerCase())).size >= pairs.length * 0.8) asForm();
     }
     /* A FORM IN PAIRS OF COLUMNS — label, answer, label, answer across a row. A table of four columns can look the same row by row, so
        it is a form only when the answers DOWN a column are of mixed kinds (in a table a column holds one kind) and nearly every label

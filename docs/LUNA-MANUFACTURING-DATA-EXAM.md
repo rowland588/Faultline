@@ -2,7 +2,7 @@
 
 ## Supporting counts and a separate quality headline · 21 December 2026
 
-Packing.xlsx in reportHtml.test.ts. Giveaway has 12 + 6 + 0 g and one blank. Expect 18 g with 3 of 4 readings, then 27 g across all 4 when the correction supplies 9 g. The three distinct giveaway tickets support the weight measure. Quality has three inspections on two distinct tickets. Its two-ticket KPI must remain a headline even with four quantity measures on Giveaway. One synthetic workbook scenario with correlated assertions through the reader, query and HTML dashboard renderer. This check does not establish saved dashboard recovery or provider accuracy.
+Packing.xlsx in reportHtml.test.ts. Giveaway has 12 + 6 + 0 g and one blank. Expect 18 g with 3 of 4 readings, then 27 g across all 4 when the correction supplies 9 g. The three distinct giveaway tickets support the weight measure. Quality has three inspections on two distinct tickets. Its two-ticket KPI must remain a headline even with four quantity measures on Giveaway. The first trial failed after the correction. The reader counted the heading as an answer and misclassified the sheet as a form. Guard identifier headings above a numeric measure, and exercise a neighbouring batch code register and a mixed sign-off form. Retain that failure as a failed trial of the original reader. One synthetic workbook scenario with correlated assertions through the reader, query and HTML dashboard renderer. This check does not establish saved dashboard recovery or provider accuracy.
 
 ## Output correction beside a separate waste review · 20 December 2026
 

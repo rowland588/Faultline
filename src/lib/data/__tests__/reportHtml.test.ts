@@ -66,6 +66,16 @@ describe('Luna standalone HTML', () => {
     expect(card(await render(countOnly),0)).not.toContain('data-secondary');
   });
 
+  it('retains the two-column headings for distinct batch codes and preserves a mixed form', async () => {
+    const {p} = await readTiny({
+      Runs: [['Batch code','Minutes'],['P1',12],['P2',10],['P3',0],['P4',4]],
+      Signoff: [['Operator ID','Pat'],['Area','South'],['Checked',12],['Rejected',1],['Action','Recheck']],
+    });
+    expect(p.sheets[0].columns.map(c=>c.name)).toEqual(['Batch code','Minutes']);
+    expect(p.sheets[0].rows).toBe(4);
+    expect(p.sheets[1].form).toBe(true);
+  });
+
   it('keeps distinct quality tickets on the overview when corrected giveaway tickets are supporting counts', async () => {
     const board: ConvReport = {...report, title:'Packing review', sections:[
       {id:'A', kind:'table', heading:'Giveaway', resultId:'G'},
