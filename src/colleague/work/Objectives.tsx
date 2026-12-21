@@ -4,13 +4,14 @@ import {todayISO} from '../../lib/weeks';
 import {invokeColleague} from '../colleagueAsk';
 import {readDraft,writePrompt,type TreeDraft} from './treeDraft';
 import {levelText} from './treeProgress';
+import {outline} from './branches';
 import {Materials} from './Materials';
 import type {Stream} from './tracker';
 
 type Props={client:string;trees:Stream[];set:(row:Stream,chosen:boolean)=>Promise<void>;draft:(tree:TreeDraft)=>void;
-  paused:(id:string)=>boolean;discuss:(row:Stream,send?:boolean)=>void;focus:(row:Stream)=>string;input:(id:string)=>string;write:(row:Stream,value:string)=>void;conflict:boolean;open:(row:Stream,node:string)=>void;busy:boolean};
+  edit:(row:Stream,evidence?:string)=>void;paused:(id:string)=>boolean;discuss:(row:Stream,send?:boolean)=>void;focus:(row:Stream)=>string;input:(id:string)=>string;write:(row:Stream,value:string)=>void;conflict:boolean;open:(row:Stream,node:string)=>void;busy:boolean};
 
-export function Objectives({client,trees,set,draft,discuss,focus,input,write:writeMessage,conflict,paused,open,busy}:Props){
+export function Objectives({client,trees,set,draft,discuss,focus,input,write:writeMessage,conflict,paused,open,edit,busy}:Props){
   const selected=trees.filter(s=>s.plan.objective);
   const multiple=selected.length>1;
   const other=trees.filter(s=>!s.plan.objective);
@@ -56,15 +57,20 @@ export function Objectives({client,trees,set,draft,discuss,focus,input,write:wri
       </label>
       <div className="obj-actions">
         {pending?<button type="button" onClick={()=>{request.current?.abort();wait(false);}}>Stop drafting</button>:
-          <button type="button" className="mw-main" disabled={!question.trim()||busy} onClick={()=>void generate()}>Draft Lever Tree</button>}
+          <>
+            <button type="button" className="mw-main" disabled={!question.trim()||busy}
+              onClick={()=>draft({title:question.trim().slice(0,110),purpose:question.trim(),branches:[]})}>Start manually</button>
+            <button type="button" disabled={!question.trim()||busy} onClick={()=>void generate()}>Draft Lever Tree</button>
+          </>}
 
       </div>
       <small>{pending?'Drafting your starting tree…':'Start with one piece of work. You can change the draft before saving.'}</small>
     </div>}
-    {issue&&<p role="alert">{issue} <button type="button" disabled={busy||!question.trim()} onClick={()=>draft({title:question.trim().slice(0,110),purpose:question.trim(),branches:[]})}>Start manually</button></p>}
+    {issue&&<p role="alert">{issue}</p>}
     <div className="obj-grid">{selected.map(row=>{
       const latest=row.plan.materials?.find(m=>row.plan.kind==='tree'||m.origin?.node);
       const message=input(row.id);
+      const evidence=outline(row.plan).filter(n=>row.plan.evidenceLinks?.[n.id]?.length);
       return <article key={row.id} aria-label={row.title}>
         <h4>{row.title}</h4>
         {row.plan.outcome&&row.plan.outcome!==row.title&&<p>{row.plan.outcome}</p>}
@@ -78,10 +84,17 @@ export function Objectives({client,trees,set,draft,discuss,focus,input,write:wri
           {!!message.trim()&&<button className="mw-main" type="submit" disabled={busy||conflict}>Send to Luna</button>}
         </form>}
         <div className="obj-actions">
-          <button type="button" className="mw-main" disabled={busy} onClick={()=>discuss(row)}>Work with Luna</button>
-          <button type="button" onClick={()=>open(row,'purpose')}>View tree</button>
+          <button type="button" className="mw-main" disabled={busy} onClick={()=>edit(row)}>Edit tree</button>
+          <button type="button" disabled={busy} onClick={()=>open(row,'purpose')}>View tree</button>
+          <button type="button" disabled={busy} onClick={()=>discuss(row)}>Work with Luna</button>
           <button type="button" className="obj-unpin" disabled={busy} title={'Hide “'+row.title+'” here. Keep the tree and documents.'} onClick={()=>{report('');void set(row,false).catch(()=>report('Couldn’t unpin “'+row.title+'”. Check the saved tree and try again.'));}}>Unpin</button>
         </div>
+        {!!evidence.length&&<details className="obj-evidence">
+          <summary>Evidence by branch ({evidence.length})</summary>
+          {evidence.map(n=><button key={n.id} type="button" disabled={busy} onClick={()=>edit(row,n.id)}>
+            {n.id==='purpose'?'Purpose':n.key} · {n.text}
+          </button>)}
+        </details>}
         {latest&&<details><summary>Latest document · {latest.title}</summary><Materials items={[latest]}/></details>}
       </article>;
     })}</div>

@@ -1,5 +1,7 @@
 # Faultline — how work gets delivered here
 
+**21 December · Return to a pinned tree.** In the room demo ask “Show my objectives”. Verify manual creation, direct editing, Evidence by branch, and the original supporting links from a new session. Hold a file upload open before saving to check that a saved tree cannot outrun its attachment. Keep additional AI work paused.
+
 **21 December · Edit tree.** In the room demo ask to see the client workspace. In Lever Trees try Edit tree, change a condition and press Back. Keep editing retains the text. Test returning to the originating form, list and map without a chat request.
 
 **21 December · Move a proposed link.** In My work and the room demo try “Actually use branch 1.2 instead” after “Join those two”. Keep the other endpoint and current objective intact. Check both directions with luna-my-objective. Run reportHtml.test.ts for job counts alongside downtime.

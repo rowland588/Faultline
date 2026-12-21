@@ -62,8 +62,8 @@ const checkList=async expected=>{
     const item=card(row);
     await button(item,'Work with Luna').waitFor();
     const actions=await item.getByRole('button').allTextContents();
-    assert.deepEqual(actions.map(s=>s.trim()).filter(s=>['Work with Luna','View tree','Unpin'].includes(s)),
-      ['Work with Luna','View tree','Unpin'],'Keep primary controls in order on each objective');
+    assert.deepEqual(actions.map(s=>s.trim()).filter(s=>['Edit tree','View tree','Work with Luna','Unpin'].includes(s)),
+      ['Edit tree','View tree','Work with Luna','Unpin'],'Keep primary controls in order on each objective');
   }
   assert.equal(await cards.count(),expected.length);
   assert.equal(await panel.getByRole('group',{name:'My work view'}).count(),0);

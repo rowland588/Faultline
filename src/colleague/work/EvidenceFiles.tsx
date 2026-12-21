@@ -94,7 +94,7 @@ export function Original({owner,client,item}:Account & {item:Finding}){
   </div>;
 }
 
-export function TreeEvidence({owner,client,plan,patch,node,openSource}:Account & {openSource?:((href:string,node:string,key:string)=>void)|null;plan:Plan;patch:(p:Partial<Plan>)=>void;node:string}){
+export function TreeEvidence({owner,client,plan,patch,node,openSource,attaching}:Account & {attaching?:(active:boolean)=>void;openSource?:((href:string,node:string,key:string)=>void)|null;plan:Plan;patch:(p:Partial<Plan>)=>void;node:string}){
   const [files,set]=useState<Finding[]>([]);
   const [error,fail]=useState('');
   const [busy,wait]=useState(false);
@@ -132,7 +132,7 @@ export function TreeEvidence({owner,client,plan,patch,node,openSource}:Account &
   return <details className="mw-tree-evidence" onToggle={e=>{if(e.currentTarget.open)void load();}}>
     <summary>Evidence ({ids.length})</summary>
     <small>Private. Save the {node==='work'?'workstream':'tree'} to keep links. Files stay in Evidence.</small>
-    <Upload owner={owner} client={client} pending={wait} done={item=>{
+    <Upload owner={owner} client={client} pending={active=>{wait(active);attaching?.(active);}} done={item=>{
       set(old=>[...old,item]);update([...ids,item.key]);
     }}/>
     {error&&<p role="alert">{error}</p>}

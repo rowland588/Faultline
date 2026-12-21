@@ -51,7 +51,8 @@ export function VisualTree({fromForm,saveBranch,returnNode,initialNode,sources,s
     'Draft the next stage of this tree. These conditions were the baseline at Level '+plan.predecessor.level+'. Propose specific changes and observable checks to build on it. Keep what should be sustained.':''});
   const [chat,setChat]=useState(!!plan.predecessor&&!self);
   const {input,connection,treePair,pendingBoard}=draft.current;
-  const leave=saved&&!busy&&!chat&&!input.trim()&&!connection&&!treePair&&!pendingBoard?openSource:null;
+  const [attaching,setAttaching]=useState(false);
+  const leave=saved&&!attaching&&!busy&&!chat&&!input.trim()&&!connection&&!treePair&&!pendingBoard?openSource:null;
   const [dependencies,showDependencies]=useState(!!initialNode);
   const links=linkedWork(plan,sources,self);
   const support=supportingWork(plan,sources,self);
@@ -133,7 +134,7 @@ export function VisualTree({fromForm,saveBranch,returnNode,initialNode,sources,s
         <div className="vt-box vt-step" data-vt-node={a.id}>
           <small className="vt-number">Step {number}</small>
           <Words writer={selected===a.id?host:null} label={'Step '+number} value={a.what} placeholder="What needs doing?" change={what=>change({steps:steps.map(t=>t.id===a.id?{...t,what}:t)})} another={below}/>
-          <GradeControl plan={plan} node={a.id} label={"Step "+number} patch={change}/><TreeEvidence owner={owner} client={client} plan={plan} node={a.id} patch={change} openSource={leave}/>
+          <GradeControl plan={plan} node={a.id} label={"Step "+number} patch={change}/><TreeEvidence attaching={setAttaching} owner={owner} client={client} plan={plan} node={a.id} patch={change} openSource={leave}/>
           {!!openBlocks(plan,a.id).length&&<b className="tp-alert">Blocked</b>}
           {badge(a.id,'step '+number)}
           <button title="Add at the same level" aria-label={'Add below '+number} onClick={below}>+↓</button>
@@ -166,16 +167,17 @@ export function VisualTree({fromForm,saveBranch,returnNode,initialNode,sources,s
       }
     }}>
     <header onFocusCapture={closeTools}>
-      {paper?<button onClick={()=>setPaper(false)}>Continue editing</button>:<button onClick={goBack} disabled={busy}>Back</button>}
+      {paper?<button onClick={()=>setPaper(false)}>Continue editing</button>:<button onClick={goBack} disabled={busy||attaching}>Back</button>}
       <div><small><span>{client} · </span>{saved?(plan.objective?'Saved in My objectives':'Saved in Lever Trees'):self?'Unsaved changes':'New Lever Tree · Not saved'}</small><input aria-label="Tree name" placeholder="Name your plan" value={title} maxLength={120} onChange={e=>setTitle(e.target.value)}/></div>
-      <button className="mw-main" disabled={busy} onClick={save}>{busy?'Saving…':'Save tree'}</button>
+      <button className="mw-main" disabled={busy||attaching} onClick={save}>{busy?'Saving…':'Save tree'}</button>
     </header>
+    {attaching&&<small role="status">Attaching file… Wait for it to appear before saving.</small>}
     <dialog onCancel={e=>e.stopPropagation()} className="vt-confirm" ref={confirm} aria-label="Unsaved changes">
       <p>{fromForm?'Your tree edits stay in the form. Leave your unsent Luna draft behind?':'Leave without saving your changes? Any unsent Luna draft will also be lost.'}</p>
       <button className="mw-main" onClick={()=>confirm.current?.close()}>Keep editing</button>
       <button onClick={()=>{confirm.current?.close();back();}}>{fromForm?'Discard draft':'Discard changes'}</button>
     </dialog>
-    {paper?<div className="vt-tools">{reviewTree}</div>:<div className="vt-tools" onClick={e=>{if((e.target as Element).parentElement===e.currentTarget)closeTools();}}>
+    {paper?<div className="vt-tools">{reviewTree}</div>:<div className="vt-tools" ref={el=>{if(el)el.inert=attaching;}} onClick={e=>{if((e.target as Element).parentElement===e.currentTarget)closeTools();}}>
       <button onClick={()=>addCondition()} disabled={busy}>+ Condition</button>
       <button className="vt-undo" disabled={!undo.length || busy} onClick={revert}>Undo</button>
       <button onClick={fit}>Fit tree</button>
@@ -203,7 +205,7 @@ export function VisualTree({fromForm,saveBranch,returnNode,initialNode,sources,s
         </div>
       </details>
     </div>}
-    <div className="vt-body" onPointerDownCapture={outsideTools} onFocusCapture={outsideTools}>
+    <div className="vt-body" ref={el=>{if(el)el.inert=attaching;}} onPointerDownCapture={outsideTools} onFocusCapture={outsideTools}>
     {paper?<Sheet client={client} page={pageFor(title,plan)}/>:<div className="vt-area" ref={area}
       onFocusCapture={e=>{const id=e.target.closest<HTMLElement>('[data-vt-node]')?.dataset.vtNode;if(id)select(id);}}
       onTouchStart={e=>{if(e.touches.length===2)scale.current=zoom/Math.max(1,distance(e.touches));}}
@@ -224,7 +226,7 @@ export function VisualTree({fromForm,saveBranch,returnNode,initialNode,sources,s
               <small>Purpose</small>
               <Words writer={!selected||selected==='purpose'?host:null} label="Purpose" value={plan.outcome||''} placeholder="What do we want to achieve?" change={outcome=>change({outcome})} another={addCondition}/>
               {!!openBlocks(plan,'purpose').length&&<b className="tp-alert">Blocked</b>}
-              <TreeEvidence owner={owner} client={client} plan={plan} node="purpose" patch={change} openSource={leave}/>
+              <TreeEvidence attaching={setAttaching} owner={owner} client={client} plan={plan} node="purpose" patch={change} openSource={leave}/>
             </div>
             {conditions.length>0 && <ul className="lt-kids">{conditions.map((c,i)=>{
               const kids=steps.filter(s=>s.condition===c.id);
@@ -232,7 +234,7 @@ export function VisualTree({fromForm,saveBranch,returnNode,initialNode,sources,s
                 <div className="vt-box vt-condition" data-vt-node={c.id}>
                   <small>{i+1} · What needs to be true</small>
                   <Words writer={selected===c.id?host:null} label={'Condition '+(i+1)} value={c.text} placeholder="Describe the condition" change={text=>change({conditions:conditions.map(x=>x.id===c.id?{...x,text}:x)})} another={()=>addStep(c.id)}/>
-                  <GradeControl plan={plan} node={c.id} label={"Condition "+(i+1)} patch={change}/><TreeEvidence owner={owner} client={client} plan={plan} node={c.id} patch={change} openSource={leave}/>
+                  <GradeControl plan={plan} node={c.id} label={"Condition "+(i+1)} patch={change}/><TreeEvidence attaching={setAttaching} owner={owner} client={client} plan={plan} node={c.id} patch={change} openSource={leave}/>
                   {!!openBlocks(plan,c.id).length&&<b className="tp-alert">Blocked</b>}
                   {badge(c.id,'condition '+(i+1))}
                   <div><button onClick={()=>addStep(c.id)}>+ Add step</button><button aria-label={'Add condition below '+(i+1)} onClick={()=>addCondition(i+1)}>+↓</button>
