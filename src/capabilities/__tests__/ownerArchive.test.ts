@@ -21,6 +21,12 @@ it('uses the named archived Excel file from another chat, keeps the selection th
     const ctx = { now: Date.now(), conversationId: 'review', userId: 'owner' };
     const original = { ...ctx, conversationId: 'upload' };
     for (const id of ['upload', 'review', 'independent']) await db.putStudy(newConversation({ id, at: ctx.now, name: id }));
+    const { handSnapshot } = await import('../hand');
+    const empty = await handSnapshot();
+    const reads = vi.spyOn(IDBObjectStore.prototype, 'get');
+    expect(await data.sourcesForChat(ctx, empty)).toEqual([]);
+    expect(reads).not.toHaveBeenCalled();
+    reads.mockRestore();
     const line = await addLineToFactory('Packing');
     await db.updateWorkspace({ ...line, clientName: 'Branston' });
     const current = await addLineToFactory('Filling');

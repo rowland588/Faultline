@@ -20,9 +20,13 @@ export function pendingConnection(rows:Stream[],owner:string,client:string,ctx:P
     parentRevision:parent.revision,childRevision:child.revision};
 }
 
+function sameTurn(owner:string,client:string,ctx:PairContext,pending?:PendingConnection):pending is PendingConnection{
+  return !!pending?.edge&&pending.end===ctx.history.length&&pending.scope===pairScope(owner,client,ctx)&&
+    !!ctx.history[pending.end-2]?.startsWith('You · ')&&!!ctx.history[pending.end-1]?.startsWith('Luna · ');
+}
+
 export function reviewedConnection(rows:Stream[],owner:string,client:string,ctx:PairContext,pending?:PendingConnection){
-  if(!pending?.edge||pending.end!==ctx.history.length||pending.scope!==pairScope(owner,client,ctx)||
-    !ctx.history[ctx.history.length-2]?.startsWith('You · '))return;
+  if(!sameTurn(owner,client,ctx,pending))return;
   const trees=activeTrees(rows,owner,client);
   const end=(id:string,revision:number,pointId:string)=>{
     const matches=trees.filter(t=>t.id===id);
@@ -61,11 +65,35 @@ function destination(cmd:string){
   return {side,supporting:side==='child'||side==='supporting',label:/^\d/.test(match[2])?match[2]:'Goal'};
 }
 
-export function correctConnection(words:string,current:ReturnType<typeof reviewedConnection>,config?:MapConfig):TreeJoin|undefined{
+function correction(words:string,retry?:Retry){
   const cmd=clean(words).replace(/^(?:luna|actually|please|no|sorry|can you|could you)(?:[, ]+(?:actually|please|no|sorry|can you|could you))*[, ]+/,'')
     .replace(/[.?!]+$/,'').replace(/[, ]+please$/,'');
   const cancel=/^(?:cancel|drop|discard|forget) (?:(?:that|the|this|proposed) )*(?:link|connection)$/.test(cmd);
   const reverse=/^(?:(?:the )?other way (?:a?round)|(?:reverse|flip|swap) (?:them|it|those two|(?:(?:the|that|this) )?(?:link|connection|trees|direction)))$/.test(cmd);
+  const move=destination(cmd)??(retry?destination('use '+cmd):undefined);
+  return {cmd,cancel,reverse,move};
+}
+
+// After a refresh a number can refer to different work. Explain the current
+// wording from live rows only. Never reconstruct a link from the old IDs.
+export function changedConnection(words:string,rows:Stream[],owner:string,client:string,ctx:PairContext,pending?:PendingConnection){
+  if(!sameTurn(owner,client,ctx,pending))return;
+  const {reverse,move}=correction(words,pending.retry);
+  if(!reverse&&!move)return;
+  const trees=activeTrees(rows,owner,client);
+  const parent=trees.filter(t=>t.id===pending.edge.parent);
+  const child=trees.filter(t=>t.id===pending.edge.child);
+  const ask='Please name both trees and the branch you want to link. Nothing has changed on the map.';
+  if(parent.length!==1||child.length!==1||!move)return {message:ask};
+  const supporting=move.side?move.supporting:pending.retry==='supporting';
+  const tree=supporting?child[0]:parent[0];
+  const matches=points(tree).filter(p=>p.label===move.label);
+  if(matches.length!==1)return {message:ask};
+  return {message:'The previous proposal expired. On '+tree.title+', '+move.label+' now means “'+matches[0].text+'”. '+ask};
+}
+
+export function correctConnection(words:string,current:ReturnType<typeof reviewedConnection>,config?:MapConfig):TreeJoin|undefined{
+  const {cmd,cancel,reverse,move}=correction(words,current?.retry);
   if(!current){
     if(cancel||reverse&&/\b(?:link|connection|trees)\b/.test(cmd))return {message:'There’s no current connection proposal. Name both trees to start one.'};
     return;
@@ -73,7 +101,6 @@ export function correctConnection(words:string,current:ReturnType<typeof reviewe
   if(cancel||/^(?:cancel|cancel that|never mind|nevermind)$/.test(cmd))
     return {message:'Connection cancelled. The map is unchanged.'};
   if(reverse)return propose(current.child,current.parent,false,config);
-  const move=destination(cmd)??(current.retry?destination('use '+cmd):undefined);
   if(!move)return;
   const supporting=move.side?move.supporting:current.retry==='supporting';
   const tree=(supporting?current.child:current.parent).tree;

@@ -1,7 +1,7 @@
 /* HER WORLD — a fact is kept only when the words are already held. The tool's figures are refused. */
 import { describe, expect, it } from 'vitest';
 import { focusText } from '../conversation';
-import { cardOf, judgeFills, worldSaid, type Held } from '../world';
+import { cardOf, judgeFills, worldNow, worldSaid, type Held } from '../world';
 
 const note = [
   'On Line A the crisps go through.',
@@ -91,4 +91,10 @@ describe('the picture', () => {
     expect(card).toContain('Takt, the bottleneck and the cost a pack stay the tool');
     expect(focusText([], { world: 'Her world\nOpen note: the bagger' })).toContain('Her world');
   });
+});
+
+it('keeps the open note and files without reading factory data for unassigned chat', async () => {
+  const input = { note: 'Check the handover', files: ['Ovens.xlsx'] };
+  expect(await worldNow(input)).toBe(worldSaid(input));
+  expect(await worldNow({})).toBe(worldSaid({}));
 });

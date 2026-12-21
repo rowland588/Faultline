@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Conversation and revised tree branches · 21 December 2026
+
+On fbea3ff2 changing the order of Engineering steps, refreshing and resending “Use branch 1.1 instead” went to the model with no valid proposal. In My work, check the original turn and scope before using current, accessible rows to explain the number. Require a new explicit request and review. In luna-my-objective, insert a new 1.1 while a second connection is being discussed. The earlier saved link must retain its IDs and the model call count must stay fixed.
+
+For the 32-turn chat, count IndexedDB reads before assist separately from provider time. Share display requests only within a synchronous refresh and one data version. Keep saves and access decisions independent. An empty source list cannot supply any file. An unassigned conversation without a folder project can describe its note and files without reading the factory. Check displayStudies, ownerArchive, world, treeJoin and roomDemo tests. See #221 for timing and release evidence.
+
 ## My work · Stale corrections and print verification · 21 December 2026
 
 The objective layout hid all small text in the discussion, including the blocked-send warning. Keep status and alert messages visible. Offer Refresh workspace at the point of failure. In luna-my-objective, change the supporting revision, try another branch, refresh and check the unsent draft, prior map and call count. This exercise uses synthetic storage.

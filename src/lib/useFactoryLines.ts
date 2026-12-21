@@ -9,6 +9,7 @@ import type { Workspace } from '../types';
 import { inArchivedProject, listWorkspaces, projectWalkIds } from '../db';
 import { dataVersion, onDataChange } from '../db/core';
 import { allProjects } from '../db/projects';
+import { displayWorkspaces } from './displayLines';
 import { liveProductionLines } from './lines';
 import { scopeReads } from './scopeReads';
 import { jobFactoryLines } from './lineRecords';
@@ -42,7 +43,7 @@ export function useArchivedPlaces(): Set<string> {
 // line its own record needs, including when keep changes during the read.
 type FactoryRows = { all: Workspace[]; floor: Workspace[] };
 const subscribeFactoryLines = scopeReads<FactoryRows>(dataVersion, onDataChange, async () => {
-  const all = await listWorkspaces();
+  const all = await displayWorkspaces();
   return { all, floor: await liveProductionLines(all) };
 });
 

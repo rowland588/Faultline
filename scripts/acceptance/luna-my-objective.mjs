@@ -331,6 +331,8 @@ try{
   await review.waitFor();
   checkStored(true);
   child.revision++;
+  parent.revision++;
+  parent.plan.steps.unshift({id:'new-check',condition:'shift',what:'Confirm the guard check at handover'});
   const changed=structuredClone(rows);
   const draft='Use branch 1.1 instead';
   const input=assistant.getByLabel('Ask about this workspace');
@@ -351,4 +353,18 @@ try{
   assert.deepEqual(collections,saved);
   assert.deepEqual(t.errors,[]);
   console.log('PASS A changed supporting tree shows a warning and refresh keeps the unsent correction without replaying it',width);
+  await button(assistant,'Send').click();
+  await log.getByText(/1.1 now means “Confirm the guard check at handover”/).waitFor();
+  assert.equal(await review.count(),0);
+  assert.equal(calls.length,3);
+  await ask('Connect branch 1.1 of '+parent.title+' to '+child.title);
+  await review.click();
+  await map.locator('fieldset').getByText('Confirm the guard check at handover',{exact:false}).waitFor();
+  assert.equal(await map.getByRole('combobox',{name:'Supporting tree',exact:true}).inputValue(),child.id);
+  assert.equal(calls.length,3);
+  assert.deepEqual(rows,changed);
+  assert.deepEqual(collectionWrites,['evidence','strategy']);
+  assert.deepEqual(collections,saved);
+  assert.deepEqual(t.errors,[]);
+  console.log('PASS A renumbered branch needs a fresh request and review. The original connection stays intact',width);
 }finally{await t.browser.close();}

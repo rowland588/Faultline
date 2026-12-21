@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## My work and chat · 21 December 2026
+
+If a proposed link expires, Refresh workspace keeps the message. Sending the retained branch change now checks what that number means on the current tree. Name both trees and the branch for a fresh proposal. Review the direction in the Strategy map before saving. The room example explains the same recovery after choosing 1.2.
+
+Chat, location labels and line pickers can share simultaneous display reads. The permissions and records used to answer a question stay separate. No change to printed reports.
+
 ## My work · Refresh a changed discussion · 21 December 2026
 
 With a proposed link on screen, change the supporting tree on a second device. Type a correction. The workspace shows a visible warning and offers Refresh workspace. Refresh reloads saved work while preserving the unsent message. Check that it neither replays the request nor offers an obsolete connection for approval. The same screen must also keep voice and error messages visible.

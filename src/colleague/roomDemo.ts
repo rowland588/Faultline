@@ -331,7 +331,7 @@ export async function demoAnswer(
     ] }, words: (branch ? 'I moved the proposal to branch 1.2 of ' + parent.title + '. ' :
       current ? 'I swapped the two trees in the proposal. ' : '') +
       'Nothing has been saved. Choose Review connection in chat. Check the direction in the Strategy map, then choose Connect trees to save the link. ' +
-      (branch ? 'To drop the proposal, say “Cancel that connection”.' :
+      (branch ? 'If the trees change, choose Refresh workspace. Your draft stays. Check what 1.2 means now and name both trees and the branch again. Or say “Cancel that connection” before refreshing.' :
         current ? 'Try “Actually use branch 1.2 instead” or “Cancel that connection”.' :
         'A merge creates a separate draft and leaves both originals intact. Try “Actually, the other way round”.') };
   }

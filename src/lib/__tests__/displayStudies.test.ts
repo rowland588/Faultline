@@ -36,3 +36,26 @@ it('shares one synchronous display read, with a fresh read for each later refres
     vi.unstubAllGlobals();
   }
 },30_000);
+
+it('shares the line pickers within a refresh only and keeps decision reads separate', async () => {
+  vi.stubGlobal('indexedDB', new IDBFactory());
+  try {
+    const { displayWorkspaces, displayPaceLines } = await import('../displayLines');
+    const { listWorkspaces, allPaceLines } = await import('../../db');
+    const scans = vi.spyOn(IDBObjectStore.prototype, 'getAll');
+    const first = displayWorkspaces(), pace = displayPaceLines();
+    expect(displayWorkspaces()).toBe(first);
+    expect(displayPaceLines()).toBe(pace);
+    const fresh = [listWorkspaces(), allPaceLines()];
+    signalWrite();
+    const next = [displayWorkspaces(), displayPaceLines()];
+    await Promise.resolve();
+    await Promise.all([first, pace, ...fresh, ...next, displayWorkspaces(), displayPaceLines()]);
+    for (const name of ['workspaces', 'pace_ppm']) {
+      expect(scans.mock.contexts.filter(store => (store as IDBObjectStore).name === name)).toHaveLength(4);
+    }
+  } finally {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+}, 30_000);
