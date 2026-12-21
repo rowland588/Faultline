@@ -101,7 +101,7 @@ const boardRequest = /\b(?:build|show|make|create|design|draw|sketch) (?:me |us 
 const packRequest = /^(?:luna[, ]+)?(?:show|make|create|build) (?:me )?(?:the |an? )?(?:A3 )?investigation pack$/i;
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || discussTrees.test(s) || joinTrees.test(s) || reverseTrees.test(s) || moveBranch.test(s) || cancelTrees.test(s) || showObjectives.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|kiln dashboard|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || discussTrees.test(s) || joinTrees.test(s) || reverseTrees.test(s) || moveBranch.test(s) || cancelTrees.test(s) || showObjectives.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
@@ -443,6 +443,16 @@ export async function demoAnswer(
         {label:'Contribution',value:checks.contribution},
         {label:'If the price is withdrawn',value:correction.question||'Check the selling price.'}
       ]},words:[checks.rate,checks.ceiling,checks.contribution,'If the price is withdrawn, set the cost ceiling aside.',correction.question,'Time the full service and check rejected crates, transport costs and when customers pay before committing.'].join(' ')};
+  }
+  if (/\bkiln dashboard\b/.test(s)) {
+    const initial=3200*(36.5+3.5-10);
+    const kwh=(n:number)=>n.toLocaleString('en-GB')+' kWh';
+    return {...state,playing:false,view:'analysis',analysis:{question:'Example · Kiln dashboard',rows:[
+      {label:'Cedar gas',value:kwh(initial)+' recorded · 3,200 missing readings'},
+      {label:'Site reinspections',value:'3 distinct batches · separate register'},
+      {label:'Full analysis',value:'12,800 numeric readings across 9,600 batch codes, including codes with missing readings'},
+      {label:'Next week',value:kwh(initial+45-2)+' before correction · '+kwh(initial+22-2)+' after correction'}
+    ]},words:'Cedar recorded '+kwh(initial)+'. Check the missing readings before comparing furnaces. Full analysis shows batch coverage. Reinspections have their own headline because they answer a separate site question.'};
   }
   if (/\breturned waste sheet\b/.test(s)) {
     const rows=[['Packing','Bread','2.4'],['Sealer','Dough','1.1'],['Infeed','Bread','0']].map((cells,i)=>({run:i+1,cells}));

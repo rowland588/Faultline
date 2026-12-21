@@ -1,5 +1,11 @@
 # Can Luna reconcile a factory's operating data?
 
+## Firing.xlsx and Reinspections.xlsx · 21 December 2026
+
+On 8bfb50ba one independent synthetic workflow failed Overview. Earlier test starts stopped at a stale text locator and a wrong fixture expectation that omitted the named P batches with blank readings. Keep those incomplete. The ordinary question used two open Excel files with scripted colleague calls. R919b1d and Rdd4fb7 reached the same saved dashboard cfc133dd-3949-4cbb-a650-f7fcdd2b2322 after reload.
+
+For 3,200 groups the Cedar filter retained 16,000 of 19,200 rows. M consumed 36.5 + 3.5 − 10, P was blank, Q was zero. Expect 96,000 kWh recorded, 12,800 numeric readings, 9,600 distinct batch codes and 3,200 missing. Five independent reinspection register rows cover three batches site-wide. Overview wrongly promoted the 9,600 coverage figure as a headline. Full analysis was correct. Append 45 − 2 = 96,043 total. Replace that week with 22 − 2 = 96,020 total. The unrelated count stays at three. The prior nickel rinse case exhibited the same problem with lot identifiers. Candidate harness failures while awaiting an iframe swap and a script syntax check are incomplete. Revised and adjacent checks are correlated. See #221 for exact runs and published results. No live model quality or reliability estimate.
+
 ## MillReview.xlsx · 21 December 2026
 
 Synthetic UI exercise with scripted calls. From 4,096 groups of eight rows, filter Stops to Orion. Each group has A twice at 18 and 12 minutes, B at zero, C twice at 10 and 25, D blank, with unique job codes per group. Exclude two Lyra rows at 900 and 100. Expect 32,768 scanned, 24,576 matched, 20,480 durations, 4,096 missing, 16,384 jobs and 266,240 minutes. Claims has no Cell column. Across four entries Q1, Q1, Q8 and Q9 expect three distinct claims site-wide.

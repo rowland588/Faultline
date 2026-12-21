@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Lot and batch counts · 21 December 2026
+
+Two Excel cases, nickel rinse and furnace gas, promoted batch coverage alongside a quantity. Keep it in Full analysis while retaining independent count-only results. Exercise luna-glass-energy and the room example “Show the kiln dashboard”. See LUNA-MANUFACTURING-DATA-EXAM.md and #221 for the ledger. No provider, storage or connector configuration changed.
+
 ## Manual form visit · 21 December 2026
 
 New blank form used to leave the customer workspace for chat. Documents now supports private manual recording sheets in the existing studio storage, with distinct revision references, form headings and saved copies. File a specific edition in Evidence, attach to a step and open the frozen copy inside the private tree. Trainer answers are excluded. Existing client presentation selection and chat controls stay separate. No production data changes or new schema.

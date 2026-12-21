@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Dashboard overview · batch coverage
+
+For mixed results, see **Full analysis** for counts of lot or batch identifiers alongside the measured quantity. A separate count-only result still appears in Overview. Explicit targets retain priority. Missing reading warnings stay with the measurement.
+
 ## Make and file a form manually
 
 In **Documents → New blank form**, name the sheet, add optional instructions and type two to eight distinct column headings, one per line. Close retains a draft in the same tab when browser storage is available. **Save form** puts a private edition in Documents. The heading list and edition reference distinguish same-name forms. **Ask Luna for a form** still opens a conversational brief.
