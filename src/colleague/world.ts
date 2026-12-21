@@ -313,15 +313,16 @@ export async function worldNow(input: {
   const customer = input.customer?.trim() ?? '';
   const key = customer ? customerKey(customer) : '';
   const folderFacts = input.folder && isLunaFolder(input.folder) ? input.folder.facts as LunaFolderFacts : undefined;
-  let projectId = folderFacts?.faultlineProjectId;
-  if (!key && !projectId) {
+  const linkedProject = folderFacts?.faultlineProjectId;
+  if (!key && !linkedProject) {
     return worldSaid({ note: input.note, files: input.files && [...input.files] });
   }
   const [db, { allPaceLines }, { analyse }] = await Promise.all([
     import('../db'), import('../db/pace'), import('../tools/linebalance/capacity'),
   ]);
+  const studies = linkedProject ? [] : input.snapshot?.studies ?? input.studies ?? await db.listAllStudies();
+  let projectId = linkedProject;
   if (!projectId && key) {
-    const studies = input.snapshot?.studies ?? input.studies ?? await db.listAllStudies();
     const folders = studies.filter(s => isLunaFolder(s) && !s.deletedAt && !(s.facts as LunaFolderFacts).projectArchivedAt && customerKey((s.facts as LunaFolderFacts).client ?? '') === key && (s.facts as LunaFolderFacts).faultlineProjectId);
     const newest = folders.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))[0];
     projectId = newest ? (newest.facts as LunaFolderFacts).faultlineProjectId : undefined;
