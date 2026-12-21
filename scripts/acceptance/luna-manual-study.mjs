@@ -69,12 +69,17 @@ try{
     assert.ok(uploads.has(id));return r.fulfill({body:uploads.get(id),contentType:'text/plain'});
   });
   const click=name=>button(panel,name).click({timeout:16000});
-  await click('Lever Trees');await click('+ New Lever Tree');await click('Open visual tree');
+  await click('Lever Trees');await click('+ New Lever Tree');await click('Edit tree');
   await panel.getByLabel('Tree name',{exact:true}).fill(name);
   const purpose=panel.getByLabel('Purpose',{exact:true});
   await purpose.fill('Pass every open decision to the next shift');await purpose.press('Enter');
   const focus=page.locator('textarea:focus');
-  await focus.fill('Each issue has an owner');await focus.press('Enter');
+  await focus.fill('Each issue has an owner');
+  await click('Back');
+  await click('Edit tree');
+  const firstCondition=panel.getByLabel('Condition 1',{exact:true});
+  assert.equal(await firstCondition.inputValue(),'Each issue has an owner');
+  await firstCondition.press('Enter');
   await focus.fill('Check the decision card');await focus.press('Enter');await focus.fill('Verify handover');
   await click('+ Condition');await focus.fill('Tier 3 decides');await focus.press('Enter');await focus.fill('Review standards');
   const branch=panel.locator(step?'.vt-step':'.vt-condition').first().locator('.mw-tree-evidence');
@@ -127,7 +132,23 @@ try{
   const [first,final]=saved.plan.conditions.map(c=>c.id);
   const ids=saved.plan.steps.map(s=>s.id);
   const tree=panel.locator('.mw-plan-page').filter({has:button(page,name)});
-  await button(tree,'Open visual tree').click();
+  await button(tree,name).click();
+  await button(map,'Edit this tree').click();
+  await click('Back');
+  await button(map,'Close map').click();
+  await button(tree,'Edit tree').click();
+  const canvas=panel.locator('[data-visual-tree]');
+  assert.ok(await canvas.locator('.vt-tools').evaluate(el=>el.scrollWidth<=el.clientWidth));
+  assert.deepEqual(await canvas.getByRole('button').evaluateAll(nodes=>nodes.filter(n=>n.closest('header,.vt-tools')).map(n=>n.textContent)),
+    ['Back','Save tree','+ Condition','Undo','Fit tree']);
+  if(width===390)assert.ok(await canvas.locator('.vt-area').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await firstCondition.fill('Proposed only');
+  await click('Back');await click('Keep editing');
+  assert.equal(await firstCondition.inputValue(),'Proposed only');
+  await click('Back');await click('Discard changes');
+  await button(tree,'Edit tree').click();
+  assert.equal(await firstCondition.inputValue(),'Each issue has an owner');
+  console.log('PASS manual Back to form, map and list with protected edits',width);
   await click('Add condition below 1');
   assert.equal(await focus.getAttribute('aria-label'),'Condition 2');
   await focus.fill('Tier 2 reviews');
@@ -172,7 +193,7 @@ try{
   const verify=async()=>{
     await click('Lever Trees');
     const plan=panel.locator('.mw-plan-page').filter({has:button(page,name)});
-    await button(plan,'Open visual tree').click({timeout:18000});
+    await button(plan,'Edit tree').click({timeout:18000});
     await branch.locator('summary').click();await button(branch,'Open file').click({timeout:14000});
     const a=branch.getByRole('link',{name:'Download original'});
     await a.waitFor({timeout:12000});assert.equal(await a.getAttribute('download'),doc);

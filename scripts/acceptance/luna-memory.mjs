@@ -31,7 +31,7 @@ try {
   const click=name=>panel.getByRole('button',{name,exact:true}).click({timeout:10000});
   await workspaceDoor(page);await click('Lever Trees');
   await click('+ New Lever Tree');
-  await click('Open visual tree');
+  await click('Edit tree');
   await panel.getByLabel('Tree name').fill('Quality');
   const purpose=panel.getByLabel('Purpose',{exact:true});
   await purpose.fill('Reduce giveaway');await purpose.press('Enter');
@@ -58,7 +58,7 @@ try {
     await new Promise(resolve=>setTimeout(resolve,1800));
     await r.fulfill({json:{ok:true,reply:'Late reply'}}).catch(()=>{});
   });
-  await click('Ask Luna');
+  await panel.locator('.vt-options>summary').click();await click('Ask Luna');
   await speak('Record a decision to repeat the night sample');
   await panel.locator('.luna-memory summary').click();
   await panel.getByLabel('Keep last 8 messages on save').check();
@@ -84,13 +84,13 @@ try {
   await panel.locator('.vt-log').getByText(/Luna .*repeat the night sample/).waitFor();
   await page.waitForTimeout(2000);
   assert.doesNotMatch(await panel.innerText(),/Late reply/);
-  await click('Save tree');await panel.getByText('Open visual tree').waitFor();
+  await click('Save tree');await panel.getByText('Edit tree').waitFor();
   assert.equal(rows[0].plan.pins.length,3);
   assert.equal(rows[0].plan.actions.length,0);
   await page.reload();await page.setViewportSize({width:1360,height:880});
-  await workspaceDoor(page);await click('Lever Trees');await click('Open visual tree');
+  await workspaceDoor(page);await click('Lever Trees');await click('Edit tree');
   await panel.getByLabel('Step 1.2',{exact:true}).click();
-  await click('Ask Luna');
+  await panel.locator('.vt-options>summary').click();await click('Ask Luna');
   await panel.getByText(/Decision added to the draft/).waitFor();
   const ask=async words=>{
     await panel.getByLabel('Ask about this tree').fill(words);await click('Send');
@@ -103,7 +103,7 @@ try {
   await ask('What did we decide?');
   await panel.getByText(/No matching entries/).waitFor();
   assert.equal(requests,1);
-  await click('A3 preview');
+  await panel.locator('.vt-options>summary').click();await click('A3 preview');
   assert.doesNotMatch(await panel.innerText(),/night sample|towards goal/);
   console.log('PASS private branch memory, comparison, restore, local recall and preview');
 }finally{await t.browser.close();}

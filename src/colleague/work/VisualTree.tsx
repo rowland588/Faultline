@@ -21,7 +21,11 @@ function Words({writer,label,value,placeholder,change,another}:NodeProps){
   const ref=useRef<HTMLTextAreaElement>(null);
   useLayoutEffect(()=>{
     const t=ref.current;
-    if(t){t.style.height='0px';t.style.height=Math.ceil(t.scrollHeight+3)+'px';}
+    if(!t)return;
+    const resize=()=>{t.style.height='0px';t.style.height=Math.ceil(t.scrollHeight+3)+'px';};
+    resize();
+    window.addEventListener('resize',resize);
+    return ()=>window.removeEventListener('resize',resize);
   },[value]);
   return <><textarea ref={ref} aria-label={label} value={value} rows={1} placeholder={placeholder}
     onChange={e=>change(e.target.value)} onKeyDown={e=>{
@@ -33,13 +37,13 @@ function Words({writer,label,value,placeholder,change,another}:NodeProps){
 
 const arms=<><i className="lt-arm lt-arm-up"/><i className="lt-arm lt-arm-dn"/></>;
 const clamp=(n:number)=>Math.max(.15,Math.min(2,n));
-export function VisualTree({saveBranch,returnNode,initialNode,sources,self,owner,history,setHistory,keep,setKeep,privateWork,reviewTree,openSource,saved,removal,client,title,setTitle,plan,patch,busy,save,back,error}:{
+export function VisualTree({fromForm,saveBranch,returnNode,initialNode,sources,self,owner,history,setHistory,keep,setKeep,privateWork,reviewTree,openSource,saved,removal,client,title,setTitle,plan,patch,busy,save,back,error}:{
   saveBranch?:BranchSave;initialNode?:string;sources:Stream[];self?:string;
   openSource:(href:string,node:string,key:string)=>void;returnNode?:string;saved:boolean;removal?:React.ReactNode;
   reviewTree:React.ReactNode;history:string[];setHistory:React.Dispatch<React.SetStateAction<string[]>>;keep:boolean;setKeep:(v:boolean)=>void;
   owner:string;privateWork:(id:string,text:string)=>Promise<void>;
   client:string;title:string;setTitle:(s:string)=>void;plan:Plan;patch:(p:Partial<Plan>)=>void;
-  busy:boolean;save:()=>void;back:()=>void;error:string;
+  fromForm:boolean;busy:boolean;save:()=>void;back:()=>void;error:string;
 }){
   const conditions=plan.conditions||[],steps=plan.steps||[];
   const area=useRef<HTMLDivElement>(null),inner=useRef<HTMLUListElement>(null);
@@ -127,6 +131,7 @@ export function VisualTree({saveBranch,returnNode,initialNode,sources,self,owner
       const children=steps.some(t=>t.parent===a.id);
       return <li key={a.id} className="lt-node">{arms}
         <div className="vt-box vt-step" data-vt-node={a.id}>
+          <small className="vt-number">Step {number}</small>
           <Words writer={selected===a.id?host:null} label={'Step '+number} value={a.what} placeholder="What needs doing?" change={what=>change({steps:steps.map(t=>t.id===a.id?{...t,what}:t)})} another={below}/>
           <GradeControl plan={plan} node={a.id} label={"Step "+number} patch={change}/><TreeEvidence owner={owner} client={client} plan={plan} node={a.id} patch={change} openSource={leave}/>
           {!!openBlocks(plan,a.id).length&&<b className="tp-alert">Blocked</b>}
@@ -142,37 +147,63 @@ export function VisualTree({saveBranch,returnNode,initialNode,sources,self,owner
   };
   const distance=(t:React.TouchList)=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
   const revert=()=>{patch({obstacles:undefined,grades:undefined,dependencies:undefined,...undo[undo.length-1]});setUndo(undo.slice(0,-1));setFold([]);};
-  return <div className="vt"  ref={el=>{if(el)el.inert=busy;}} data-visual-tree>
-    <header>
-      <div><small>{client} · {saved?(plan.objective?'Saved in My objectives':'Saved in Lever Trees'):self?'Unsaved changes':'New Lever Tree · Not saved'}</small><input aria-label="Tree name" placeholder="Name your plan" value={title} maxLength={120} onChange={e=>setTitle(e.target.value)}/></div>
-      <button className="mw-main" onClick={()=>{setPaper(false);showDependencies(false);setChat(!chat);}}>{chat?'Hide Luna':'Ask Luna'}</button>
-      <button onClick={back} disabled={busy}>Back to editor</button>
-      <button onClick={()=>{setChat(false);showDependencies(false);setPaper(v=>!v);}}>{paper?'Visual tree':'A3 preview'}</button>
-      {chat&&<button className="vt-check-work" onClick={()=>{setChat(false);showDependencies(true);}}>Check linked work</button>}
-      {reviewTree}
-      {self&&<details className="mw-options vt-options">
-        <summary>Tree options</summary>
-        {removal||<p>{saved?'Open the saved tree in Lever Trees to manage it.':'Save or cancel your edits before deleting this tree.'}</p>}
-      </details>}
+  const options=useRef<HTMLDetailsElement>(null);
+  const confirm=useRef<HTMLDialogElement>(null);
+  const closeTools=()=>{if(options.current)options.current.open=false;};
+  // The selected field renders its writer into Tree options through a portal.
+  const outsideTools=(e:React.SyntheticEvent<HTMLDivElement>)=>{
+    if(e.currentTarget.contains(e.target as Node))closeTools();
+  };
+  const goBack=()=>{
+    const d=draft.current;
+    if((!saved&&!fromForm)||d.input.trim()||d.connection||d.treePair||d.pendingBoard)confirm.current?.showModal();
+    else back();
+  };
+  return <div className="vt" ref={el=>{if(el)el.inert=busy;}} data-visual-tree
+    onKeyDown={e=>{
+      if(e.key==='Escape'&&options.current?.open&&e.currentTarget.closest('dialog')=== (e.target as Element).closest('dialog')){
+        e.preventDefault();closeTools();options.current.querySelector('summary')?.focus();
+      }
+    }}>
+    <header onFocusCapture={closeTools}>
+      {paper?<button onClick={()=>setPaper(false)}>Continue editing</button>:<button onClick={goBack} disabled={busy}>Back</button>}
+      <div><small><span>{client} · </span>{saved?(plan.objective?'Saved in My objectives':'Saved in Lever Trees'):self?'Unsaved changes':'New Lever Tree · Not saved'}</small><input aria-label="Tree name" placeholder="Name your plan" value={title} maxLength={120} onChange={e=>setTitle(e.target.value)}/></div>
       <button className="mw-main" disabled={busy} onClick={save}>{busy?'Saving…':'Save tree'}</button>
     </header>
-    {!paper && <div className="vt-tools">
-      <div ref={mount} className="vt-writer"/>
-      <button type="button" className="dep-toggle" aria-pressed={dependencies} onClick={()=>{
-        setChat(false);showDependencies(!dependencies);
-      }}>Dependencies</button>
-      {outline(plan).some(n=>n.id===(selected||'purpose')&&n.text.trim())&&
-        <Obstacles key={selected} plan={plan} node={selected||'purpose'} draft apply={async patch=>change(patch)}/>}
-      <button aria-label="Zoom out"  onClick={()=>setZoom(clamp(zoom-.12))}>−</button>
-      <button onClick={()=>setZoom(1)}>{Math.round(zoom*100)}%</button>
-      <button aria-label="Zoom in" onClick={()=>setZoom(clamp(zoom+.12))}>+</button>
-      <button onClick={fit}>Fit tree</button>
-      <button onClick={()=>setFold(fold.length?[]:conditions.map(c=>c.id))}>{fold.length?'Expand all':'Fold all'}</button>
-      <button className="vt-undo" disabled={!undo.length || busy} onClick={revert}>Undo</button>
+    <dialog onCancel={e=>e.stopPropagation()} className="vt-confirm" ref={confirm} aria-label="Unsaved changes">
+      <p>{fromForm?'Your tree edits stay in the form. Leave your unsent Luna draft behind?':'Leave without saving your changes? Any unsent Luna draft will also be lost.'}</p>
+      <button className="mw-main" onClick={()=>confirm.current?.close()}>Keep editing</button>
+      <button onClick={()=>{confirm.current?.close();back();}}>{fromForm?'Discard draft':'Discard changes'}</button>
+    </dialog>
+    {paper?<div className="vt-tools">{reviewTree}</div>:<div className="vt-tools" onClick={e=>{if((e.target as Element).parentElement===e.currentTarget)closeTools();}}>
       <button onClick={()=>addCondition()} disabled={busy}>+ Condition</button>
-      <span>{conditions.length} conditions · {steps.length} business steps</span>
+      <button className="vt-undo" disabled={!undo.length || busy} onClick={revert}>Undo</button>
+      <button onClick={fit}>Fit tree</button>
+      {chat&&<button onClick={()=>setChat(false)}>Hide Luna</button>}
+      <details className="vt-options" ref={options}>
+        <summary>Tree options</summary>
+        <div className="vt-shelf">
+          <div>
+            <button aria-label="Zoom out" onClick={()=>setZoom(clamp(zoom-.12))}>−</button>
+            <button title="Reset zoom" onClick={()=>setZoom(1)}>{Math.round(zoom*100)}%</button>
+            <button aria-label="Zoom in" onClick={()=>setZoom(clamp(zoom+.12))}>+</button>
+            <button onClick={()=>setFold(fold.length?[]:conditions.map(c=>c.id))}>{fold.length?'Expand all':'Fold all'}</button>
+            <button onClick={()=>{setChat(false);showDependencies(false);setPaper(true);}}>A3 preview</button>
+          </div>
+          <div>
+            <button type="button" className="dep-toggle" aria-pressed={dependencies} onClick={()=>{
+              closeTools();setChat(false);showDependencies(!dependencies);
+            }}>Dependencies</button>
+            {outline(plan).some(n=>n.id===(selected||'purpose')&&n.text.trim())&&
+              <Obstacles key={selected} plan={plan} node={selected||'purpose'} draft apply={async patch=>change(patch)}/>}
+            {!chat&&<button onClick={()=>{closeTools();showDependencies(false);setChat(true);}}>Ask Luna</button>}
+            <div ref={mount} className="vt-writer"/>
+          </div>
+          {self&&<div>{removal||<p>{saved?'Open the saved tree in Lever Trees to manage it.':'Save or cancel your edits before deleting this tree.'}</p>}</div>}
+        </div>
+      </details>
     </div>}
-    <div className="vt-body">
+    <div className="vt-body" onPointerDownCapture={outsideTools} onFocusCapture={outsideTools}>
     {paper?<Sheet client={client} page={pageFor(title,plan)}/>:<div className="vt-area" ref={area}
       onFocusCapture={e=>{const id=e.target.closest<HTMLElement>('[data-vt-node]')?.dataset.vtNode;if(id)select(id);}}
       onTouchStart={e=>{if(e.touches.length===2)scale.current=zoom/Math.max(1,distance(e.touches));}}
@@ -194,7 +225,6 @@ export function VisualTree({saveBranch,returnNode,initialNode,sources,self,owner
               <Words writer={!selected||selected==='purpose'?host:null} label="Purpose" value={plan.outcome||''} placeholder="What do we want to achieve?" change={outcome=>change({outcome})} another={addCondition}/>
               {!!openBlocks(plan,'purpose').length&&<b className="tp-alert">Blocked</b>}
               <TreeEvidence owner={owner} client={client} plan={plan} node="purpose" patch={change} openSource={leave}/>
-              <button onClick={()=>addCondition()}>+ Add condition</button>
             </div>
             {conditions.length>0 && <ul className="lt-kids">{conditions.map((c,i)=>{
               const kids=steps.filter(s=>s.condition===c.id);
@@ -223,6 +253,6 @@ export function VisualTree({saveBranch,returnNode,initialNode,sources,self,owner
       undo={undo.length?revert:undefined} history={history} setHistory={setHistory}
       apply={(next,id)=>{setFold([]);select(id);if(id)focus(id);change(next);}}/>}
     </div>
-    {error?<p role="alert">{error}</p>:<footer>+↓ adds at this level · +→ branches right · Drag the canvas to move · Save to keep changes</footer>}
+    {error?<p role="alert">{error}</p>:!paper&&<footer>Tap text to edit · +↓ adds below · +→ adds a branch</footer>}
   </div>;
 }

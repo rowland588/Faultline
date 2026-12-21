@@ -47,6 +47,7 @@ try {
   await t.go('#/ai');
   const panel=page.locator('dialog.mw');
   const click=async name=>{
+    if(name==='Ask Luna')await panel.locator('.vt-options>summary').click();
     const button=panel.getByRole('button',{name,exact:true});
     if(['Client review','Client pack','Strategy map','Open briefing →','Create with Luna','Preview for client','Delete Lever Tree'].includes(name)&&!await button.first().isVisible()){
       const group=['Preview for client','Delete Lever Tree'].includes(name)?'.mw-tree-heading':'.mw-launch';
@@ -57,7 +58,7 @@ try {
   };
   await workspaceDoor(page);await click('Lever Trees');
   await click('+ New Lever Tree');
-  await click('Open visual tree');
+  await click('Edit tree');
   await panel.getByLabel('Tree name').fill('Quality');
   const purpose=panel.getByLabel('Purpose',{exact:true});
   await purpose.fill('Reduce giveaway');await purpose.press('Enter');
@@ -104,7 +105,7 @@ try {
   await grade('Step 1.1.1','100','Daily practice');
   await grade('Step 1.2','37','In progress');
   await click('Save tree');
-  await panel.getByText('Open visual tree').waitFor();
+  await panel.getByText('Edit tree').waitFor();
   const saved=rows.find(s=>s.plan.kind==='tree');
   assert.equal(Object.keys(saved.plan.evidenceLinks).length,3);
   assert.equal(saved.plan.actions.length,0);
@@ -119,7 +120,7 @@ try {
       text.includes('branchFacts')?JSON.stringify({reply:'Confirm the weight on the next batch.',edits:[]}):'Check a matched run.';
     await r.fulfill({json:{ok:true,reply}});
   });
-  await page.reload();await workspaceDoor(page);await click('Lever Trees');await click('Open visual tree');
+  await page.reload();await workspaceDoor(page);await click('Lever Trees');await click('Edit tree');
   await panel.getByLabel('Condition 1',{exact:true}).click();await click('Ask Luna');
   const box=panel.getByLabel('Ask about this tree');
   await box.fill('What evidence do we have?');await box.press('Enter');
@@ -132,9 +133,9 @@ try {
   await box.fill('Keep my unsent question');await click('Hide Luna');await click('Ask Luna');
   assert.equal(await box.inputValue(),'Keep my unsent question');
   await page.setViewportSize({width:1360,height:880});
-  await panel.locator('.dep-toggle').click();await click('Ask Luna');
+  await panel.locator('.vt-options>summary').click();await panel.locator('.dep-toggle').click();await click('Ask Luna');
   assert.equal(await box.inputValue(),'Keep my unsent question');
-  await click('Hide Luna');await click('Back to editor');await click('Cancel');
+  await click('Hide Luna');await click('Back');await click('Discard changes');
   await click('Luna');
   const rail=panel.locator('.wa-panel');
   const ask=rail.getByRole('textbox');

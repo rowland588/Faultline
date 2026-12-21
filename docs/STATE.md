@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Manual tree editing · 21 December 2026
+
+Reproduced on 0a431911 at 390 and 1360 px. Back to editor unexpectedly opened the details form. A phone showed three rows of actions above a scrolling strip. Exercise Edit tree and Back from the saved list, a map and a new form in luna-manual-study.mjs. Check Keep editing and Discard changes before inserting Tier 2, then reopen the original file and both supporting trees. See #221 for release evidence. Keep automated tree changes on hold.
+
 ## Manual client review across editions · 21 December 2026
 
 On 0a431911 a second browser changed a saved tree while the approved window stayed open. The old save was refused, yet the form offered an impossible retry. Panning the A3 moved the agreement control 634 px off the left edge at 390. An open agreement draft on a workstream-only review was visible in print. Exercise `luna-review-edition.mjs` with two synthetic sessions, the original snapshot, explicit copy and fallback, fresh approval against a retained condition ID and both PDFs. The editor still keeps filed forms private. See #221 for release evidence.

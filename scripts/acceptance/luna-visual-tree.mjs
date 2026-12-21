@@ -30,7 +30,12 @@ try {
 
   await t.go('#/ai');
   const panel=page.locator('dialog.mw');
+  const tools=async()=>{
+    const summary=panel.locator('.vt-options>summary');
+    if(!await summary.evaluate(e=>e.parentElement.open))await summary.click();
+  };
   const click=async name=>{
+    if(['Ask Luna','Dependencies','Fold all','A3 preview'].includes(name)||name.includes('with Luna · Step'))await tools();
     const button=panel.getByRole('button',{name,exact:true});
     if(['Client review','Client pack','Strategy map','Open briefing →','Create with Luna','Preview for client','Delete Lever Tree'].includes(name)&&!await button.first().isVisible()){
       const group=['Preview for client','Delete Lever Tree'].includes(name)?'.mw-tree-heading':'.mw-launch';
@@ -42,7 +47,7 @@ try {
   const openWork=async()=>{await click('My work');await openPlanning(panel);};
   await workspaceDoor(page);await click('Lever Trees');
   await click('+ New Lever Tree');
-  await click('Open visual tree');
+  await click('Edit tree');
   await panel.getByLabel('Tree name').fill('Quality');
   const purpose=panel.getByLabel('Purpose',{exact:true});
   await purpose.fill('Reduce giveaway');await purpose.press('Enter');
@@ -101,8 +106,9 @@ try {
   await click('Expand all');await click('Fit tree');
   await click('Remove step 1.2');assert.equal(await panel.locator('.vt-step').count(),1);
   await click('Undo');assert.equal(await panel.locator('.vt-step').count(),2);
-  await panel.locator('.vt-tools button').filter({hasText:/^\d+%$/}).click();
+  await tools();await panel.locator('.vt-tools button').filter({hasText:/^\d+%$/}).click();
   for(let n=0;n<3;n++)await click('Zoom out');
+  await panel.locator('.vt-options>summary').click();
   await click('Branch from 1.1');await focused.fill('Weigh a sample');
   await click('Branch from 1.1.1');await focused.fill('Calibrate scales');
   await click('Add below 1.1.1.1');await focused.fill('Record calibration');
@@ -120,10 +126,10 @@ try {
   await click('Toggle branch 1.1');assert.equal(await panel.locator('.vt-step').count(),2);
   await click('Toggle branch 1.1');assert.equal(await panel.locator('.vt-step').count(),5);
   for(let i=2;i<=5;i++){
-    await click('+ Add condition');
+    await click('+ Condition');
     await panel.getByLabel('Condition '+i,{exact:true}).fill('Unselected objective '+i);
   }
-  const scale=await panel.locator('.vt-tools button').filter({hasText:/^\d+%$/}).innerText();
+  await tools();const scale=await panel.locator('.vt-tools button').filter({hasText:/^\d+%$/}).innerText();
   const longStep=panel.getByLabel('Step 1.1.1.1',{exact:true});
   await longStep.fill('Calibrate scales before every change of product and record the checks against the reference weight');
   const longCondition=panel.getByLabel('Condition 2',{exact:true});
@@ -140,20 +146,20 @@ try {
   assert.equal(fonts.steps[0],fonts.steps[1]);
   assert.equal(fonts.conditions[0],fonts.conditions[1]);
   assert.equal(fonts.overflow,false);
-  await printCopy(page,click,'Print A3',/reference weight.*Record calibration.*Compare shifts/,/Save tree|Back to editor/);
-  await click('Visual tree');
-  assert.equal(await panel.locator('.vt-tools button').filter({hasText:/^\d+%$/}).innerText(),scale);
+  await printCopy(page,click,'Print A3',/reference weight.*Record calibration.*Compare shifts/,/Save tree|Continue editing/);
+  await click('Continue editing');
+  await tools();assert.equal(await panel.locator('.vt-tools button').filter({hasText:/^\d+%$/}).innerText(),scale);
   await longStep.fill('Calibrate scales');await longCondition.fill('Unselected objective 2');
   await click('A3 preview');await panel.locator('svg').getByText(/1\.1\.1\.2 +Record calibration/).waitFor();
   await panel.locator('svg').getByText(/Compare shifts/).waitFor();
-  await printCopy(page,click,'Print A3',/Record calibration.*Compare shifts.*Unselected objective 5/,/Save tree|Back to editor/);
-  await click('Visual tree');await click('Save tree');
-  await panel.getByText('Open visual tree').waitFor();
+  await printCopy(page,click,'Print A3',/Record calibration.*Compare shifts.*Unselected objective 5/,/Save tree|Continue editing/);
+  await click('Continue editing');await click('Save tree');
+  await panel.getByText('Edit tree').waitFor();
   assert.equal(rows[0].plan.actions.length,0);
   assert.equal(rows[0].plan.conditions.length,5);
   assert.equal(rows[0].plan.steps.length,5);
   await page.reload();await page.setViewportSize({width:1360,height:880});
-  await workspaceDoor(page);await click('Lever Trees');await click('Open visual tree');
+  await workspaceDoor(page);await click('Lever Trees');await click('Edit tree');
   assert.equal(await panel.getByLabel('Step 1.2',{exact:true}).inputValue(),'Compare shifts');
   assert.equal(await panel.getByLabel('Step 1.1.1.2',{exact:true}).inputValue(),'Record calibration');
   assert.equal(rows.length,1);
@@ -204,7 +210,7 @@ try {
   assert.equal(rows[1].plan.supports,rows[0].id+'/'+rows[0].plan.steps[1].id);
   assert.equal(rows[0].plan.actions.length,0);
   await click('Hide Luna');
-  await click('Back to editor');await click('Cancel');await openWork();
+  await click('Back');await click('Discard changes');await openWork();
   assert.equal(await panel.locator('.mw-row').count(),1);
   console.log('PASS mobile direct node editing, fold, undo, preview, save, desktop reopen and private separation');
   await click('Lever Trees');
@@ -260,7 +266,7 @@ try {
   await panel.getByRole('alert').filter({hasText:/changed elsewhere/}).waitFor({timeout:6000});
   assert.equal(await done.isChecked(),false);
   await click('Reload workspace');
-  await panel.getByText('Open visual tree').waitFor();
+  await panel.getByText('Edit tree').waitFor();
   await openWork();
   await click('+ New workstream');
   await panel.getByLabel('Workstream name').fill('Private check');
@@ -282,7 +288,7 @@ try {
   const branch=business.plan.steps[1];
   const condition=business.plan.conditions[1];
   await page.setViewportSize({width:390,height:844});
-  await click('Open visual tree');
+  await click('Edit tree');
   await click('Dependencies');
   const deps=panel.getByRole('region',{name:'Tree dependencies'});
   const attach=async(node,row,task)=>{
@@ -332,7 +338,7 @@ try {
   await meeting.getByText(/Prepare the sample log.*Complete/).waitFor();
   assert.doesNotMatch(await meeting.content(),/Personal draft only|Private check/);
   await meeting.close();
-  await reopenPlan();await click('Open visual tree');
+  await reopenPlan();await click('Edit tree');
   await click('Dependencies for step 1.2');
   await click('Unlink Prepare the sample log');
   await click('Undo');
@@ -363,7 +369,7 @@ try {
   assert.equal(await deps.getByLabel('Branch',{exact:true}).inputValue(),branch.id);
   await deps.getByText('1 of 1 complete').waitFor();
   await click('Close dependencies');
-  await click('Back to editor');await click('Cancel');
+  await click('Back');
   await click('Lever Trees');
   const stored=structuredClone(business.plan);
   await click('Delete Lever Tree');await click('Keep Lever Tree');
@@ -390,7 +396,7 @@ try {
 
   await page.setViewportSize({width:390,height:844});
   await page.reload();await workspaceDoor(page);
-  await click('Open visual tree');
+  await click('Edit tree');
   await click('Dependencies for condition 1');
   const work=deps.locator('.bw');
   await deps.getByText(/Repeat check at handover/).waitFor();
