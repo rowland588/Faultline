@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Attach a document and a tool result by hand
+
+In **Lever Trees**, choose **+ New Lever Tree → Open visual tree**. Add the purpose, condition and step. Under the condition choose **Evidence → Upload file** and **Save tree**. The file stays in Evidence even if you later unlink it.
+
+For measurements open **Projects & tools → Open toolkit → Capability**. When a customer has production lines, choose the right line for the new study. The default keeps the work unfiled. In an existing study use **Change** beside its location to place it. Under **Projects & tools**, find the result, **Save to Evidence** and **Save finding**. In **Evidence** choose **Attach to Lever Tree**, the tree and the condition, then **Attach evidence**. In the saved private visual tree expand **Evidence** and use **Open file** for the upload or **Open source** for the study. Save edits before leaving. Check Evidence for changed sources.
+
 ## Saved visual trees · 21 December 2026
 
 **Lever Trees → Open visual tree** shows whether the tree is new, has unsaved changes, is saved in Lever Trees, or appears in My objectives. **Tree options → Delete Lever Tree** names the saved tree and explains what stays in place. Choose **Keep Lever Tree** to cancel. After confirmation, restore the same record under **Lever Trees → Deleted Lever Trees**. Unsaved changes must be saved or cancelled first. **Unpin** in My work only hides the objective. No print or presentation changes.

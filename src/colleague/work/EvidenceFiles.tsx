@@ -1,6 +1,6 @@
 import {StudyReview} from './StudyReviewPanel';
 import {MarkPhoto} from '../../ui/PhotoTool';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {supabase} from '../../cloud/client';
 import {activeClientNow} from '../../lib/activeClient';
 import {loadCollections,type Plan} from './tracker';
@@ -92,11 +92,32 @@ export function Original({owner,client,item}:Account & {item:Finding}){
   </div>;
 }
 
-export function TreeEvidence({owner,client,plan,patch,node}:Account & {plan:Plan;patch:(p:Partial<Plan>)=>void;node:string}){
+export function TreeEvidence({owner,client,plan,patch,node,openSource}:Account & {openSource?:((href:string)=>void)|null;plan:Plan;patch:(p:Partial<Plan>)=>void;node:string}){
   const [files,set]=useState<Finding[]>([]);
   const [error,fail]=useState('');
   const [busy,wait]=useState(false);
   const ids=plan.evidenceLinks?.[node]||[];
+  // Editing or closing the tree while the original is being checked must cancel navigation.
+  const navigate=useRef(openSource);
+  useLayoutEffect(()=>{
+    navigate.current=openSource;
+    return ()=>{navigate.current=null;};
+  },[openSource,owner,client,node]);
+  const open=async(item:Finding)=>{
+    if(!openSource||busy)return;
+    wait(true);fail('');
+    try{
+      const {customerFiles}=await import('./CustomerFiles');
+      const [rows,items]=await Promise.all([loadCollections(owner,client),customerFiles(client,false,true)]);
+      const match=items.filter(i=>i.href&&keyOf(i)===item.key);
+      const filed=findCollection(rows,evidence)?.plan.collection?.entries.some(f=>f.key===item.key&&f.at===item.at);
+      if(!filed||match.length!==1||!match[0].href||match[0].at!==item.at||
+        (await activeClientNow()).client!==client||(await supabase?.auth.getSession())?.data.session?.user.id!==owner)
+        throw Error();
+      navigate.current?.(match[0].href);
+    }catch{fail('The source changed or is unavailable. Check the original in Evidence.');}
+    finally{wait(false);}
+  };
   const update=(keys:string[])=>patch({evidenceLinks:{...plan.evidenceLinks,[node]:keys}});
   const load=async()=>{
     try{
@@ -117,6 +138,9 @@ export function TreeEvidence({owner,client,plan,patch,node}:Account & {plan:Plan
       const item=files.find(f=>f.key===id);
       return <div key={id}><b>{item?.name||'Linked evidence'}</b>
         {item?.excerpt&&<p>{item.excerpt}</p>}
+        {item&&!item.file&&openSource!==undefined&&(openSource?
+          <button type="button" disabled={busy} onClick={()=>void open(item)}>Open source</button>:
+          <small>Save the tree and finish any open conversation to open the source.</small>)}
         {item?.file&&<Original item={item} owner={owner} client={client}/>}
         <button type="button" disabled={busy} onClick={()=>update(ids.filter(x=>x!==id))}>Unlink</button></div>;
     })}

@@ -1,0 +1,161 @@
+// Manual customer visit. Only the signed-in storage boundary is simulated.
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {BASE,openApp} from '../lib/tocBrowser.mjs';
+import {workspaceDoor} from '../lib/workspaceDoor.mjs';
+import {privateDrafts} from '../lib/returnPointFixture.mjs';
+
+const width=Number(process.env.WIDTH)||390;
+const client='Sample Bakery',owner='11111111-1111-1111-1111-111111111111';
+const rows=[],collections=[],calls=[];
+const t=await openApp({width,height:844,mobile:width===390});
+const {page}=t;
+const panel=page.locator('dialog.mw');
+const button=(scope,name)=>scope.getByRole('button',{name,exact:true});
+const open=async()=>{
+  await workspaceDoor(page,client);
+  await button(panel,'My work').click();
+  await panel.getByRole('region',{name:'My objectives',exact:true}).waitFor();
+};
+try{
+  await page.context().route(url=>url.origin!==new URL(BASE).origin,r=>r.abort());
+  await page.route('**/api/luna-speak*',r=>r.abort());
+  await page.route('**/functions/v1/assist',r=>{calls.push(true);return r.abort();});
+  const seed=await t.seed();
+  const line=seed.line7WsId;
+  await privateDrafts(page);
+  await page.evaluate(async({client,line})=>{
+    const db=await import('/src/db.ts');
+    const {addCustomer}=await import('/src/lib/customers.ts');
+    const {setActiveClient}=await import('/src/lib/activeClient.ts');
+    await addCustomer(client);await addCustomer('Sample Produce');
+    const actual=await db.getWorkspace(line);
+    await db.updateWorkspace({...actual,clientName:client});
+    await db.updateWorkspace({...actual,id:'line-elsewhere',name:'Foreign filler',clientName:'Sample Produce'});
+    setActiveClient(client);
+  },{client,line});
+  await page.route('**/rest/v1/consultant_workstreams*',r=>{
+    const req=r.request(),query=new URL(req.url()).searchParams;
+    if(req.method()==='OPTIONS')return r.fulfill({status:204});
+    if(req.method()==='POST'){
+      const row={...req.postDataJSON(),id:randomUUID(),revision:1};
+      assert.equal(row.owner_id,owner);assert.equal(row.customer,'sample bakery');
+      (row.plan.collection?collections:rows).push(row);
+      return r.fulfill({json:row});
+    }
+    const matches=(row,key)=>query.get(key)==='eq.'+row[key];
+    const scope=[...rows,...collections].filter(s=>matches(s,'owner_id')&&matches(s,'customer'));
+    if(req.method()==='GET')return r.fulfill({json:scope});
+    const row=scope.find(s=>matches(s,'id')&&matches(s,'revision'));
+    if(req.method()!=='PATCH'||!row)return r.abort();
+    Object.assign(row,req.postDataJSON());
+    return r.fulfill({json:row});
+  });
+  await t.go('#/ai');await open();
+  const name='Shift handover design',doc='Decision card.txt',content='Before handover, confirm who owns issue 72.';
+  const uploads=new Map();
+  await page.route('**/storage/v1/object/**',r=>{
+    const req=r.request(),path=new URL(req.url()).pathname;
+    if(req.method()==='OPTIONS')return r.fulfill({status:204});
+    assert.ok(path.includes('/consultant-evidence/'+owner+'/'));
+    const id=path.split('/').pop();
+    if(req.method()==='POST'){
+      assert.ok(req.postDataBuffer().includes(Buffer.from(content)));
+      uploads.set(id,content);
+      return r.fulfill({json:{Key:path,Id:randomUUID()}});
+    }
+    assert.ok(uploads.has(id));return r.fulfill({body:uploads.get(id),contentType:'text/plain'});
+  });
+  const click=name=>button(panel,name).click({timeout:16000});
+  await click('Lever Trees');await click('+ New Lever Tree');await click('Open visual tree');
+  await panel.getByLabel('Tree name',{exact:true}).fill(name);
+  const purpose=panel.getByLabel('Purpose',{exact:true});
+  await purpose.fill('Pass every open decision to the next shift');await purpose.press('Enter');
+  const focus=page.locator('textarea:focus');
+  await focus.fill('Each issue has an owner');await focus.press('Enter');
+  await focus.fill('Check the decision card');
+  const branch=panel.locator('.vt-condition').first().locator('.mw-tree-evidence');
+  await branch.locator('summary').click();
+  await branch.locator('input[type=file]').setInputFiles({name:doc,mimeType:'text/plain',buffer:Buffer.from(content)});
+  await branch.getByText(doc,{exact:true}).first().waitFor({timeout:18000});
+  await branch.locator('summary').click();await click('Save tree');
+  await button(panel,name).waitFor();
+  const saved=rows.find(x=>x.title===name);
+  assert.ok(saved);
+  const evidenceKey='upload|'+[...uploads.keys()][0];
+  assert.deepEqual(saved.plan.evidenceLinks,{[saved.plan.conditions[0].id]:[evidenceKey]});
+  assert.equal(saved.plan.steps[0].what,'Check the decision card');
+  assert.equal(collections[0].plan.collection.entries[0].key,evidenceKey);
+  const verify=async()=>{
+    await click('Lever Trees');
+    const plan=panel.locator('.mw-plan-page').filter({has:button(page,name)});
+    await button(plan,'Open visual tree').click({timeout:18000});
+    await branch.locator('summary').click();await button(branch,'Open file').click({timeout:14000});
+    const a=branch.getByRole('link',{name:'Download original'});
+    await a.waitFor({timeout:12000});assert.equal(await a.getAttribute('download'),doc);
+    assert.equal(await a.evaluate(async el=>(await fetch(el.href)).text()),content);
+    assert.equal(calls.length,0);assert.equal(uploads.size,1);
+    console.log('PASS manual tree and original reopened',width);
+  };
+  await page.reload();await open();await verify();
+  await page.reload();await open();await click('Projects & tools');await click('Open toolkit');
+  const studyName='Handover check on pack weights';
+  const act=async loc=>loc.first().click({timeout:19000});
+  await act(button(page,'Capability — open tool'));
+  await act(button(page,'New capability study'));
+  await page.getByLabel('What is it of?').fill(studyName);
+  await page.getByLabel(/On which machine/).fill('Filler 2');
+  const select=page.getByLabel('Save study on line');await select.waitFor({timeout:12000});assert.equal(await select.inputValue(),'');assert.equal(await select.locator('[value="line-elsewhere"]').count(),0);
+  await select.selectOption(line);
+  await act(button(page,'Start it'));
+  await page.getByLabel('Lower limit',{exact:true}).fill('495');
+  await page.getByLabel('Upper limit',{exact:true}).fill('505');
+  await page.getByLabel('Unit',{exact:true}).fill('g');await act(button(page,'Agree these'));
+  await page.locator('.ie-agreed').waitFor();
+  const values=[499,501,500,503,497,499,501,502,498,500,506,494];
+  for(const value of values){await page.keyboard.type(String(value));await page.keyboard.press('Enter');await page.waitForTimeout(150)}
+  await page.getByText(/12 readings, mean 500 g/).first().waitFor();
+  const id=decodeURIComponent(page.url().split('/capability/')[1]?.split('?')[0] ?? '');
+  const study=await page.evaluate(async id=>(await import('/src/db.ts')).getStudy(id),id);
+  assert.deepEqual(study.facts.readings.map(r=>r.value),values);
+  assert.match((await page.locator('body').innerText()),/12 readings, mean 500 g .*2 outside/);
+  assert.equal(study.workspaceId,line);assert.equal(study.machine,'Filler 2');
+  await t.go('#/ai');await open();await click('Projects & tools');
+
+  await panel.getByText(studyName,{exact:true}).first().waitFor({timeout:8500});
+  const result=panel.locator('.mw-file').filter({hasText:studyName});
+  await act(button(result.locator('..'),'Save to Evidence'));
+  const dialog=page.getByRole('dialog',{name:'Save to Evidence'});
+  await dialog.getByLabel(/What does it show/).fill('Two packs outside the 495–505 g limits.');
+  await act(button(dialog,'Save finding'));await act(button(dialog,'Done'));
+  await click('Evidence');
+  const group=panel.getByRole('group',{name:'Lever Tree links for '+studyName});
+  await act(button(group,'Attach to Lever Tree'));
+  await group.getByLabel('Lever Tree',{exact:true}).selectOption(saved.id);
+  await group.getByLabel('Goal, condition or step').selectOption(saved.plan.conditions[0].id);
+  await act(button(group,'Attach evidence'));await group.getByRole('status').filter({hasText:/Linked to/}).waitFor();
+  const links=saved.plan.evidenceLinks[saved.plan.conditions[0].id];
+  assert.equal(links.length,2);assert.ok(links.includes(evidenceKey));assert.ok(links.some(k=>k.includes(id)));
+  assert.equal(rows.length,1);assert.equal(collections.length,1);
+  assert.equal(collections[0].plan.collection.entries.length,2);
+  await page.reload();await open();await verify();await branch.getByText(studyName,{exact:true}).waitFor();
+  console.log('PASS 12 readings saved with original file and capability result linked to same branch',links,await branch.innerText());
+  const box=panel.getByLabel('Tree name',{exact:true});
+  await box.fill('Edit in progress');assert.equal(await button(branch,'Open source').count(),0);
+  await box.fill(name);
+  // An open branch is not an authority to read a later, reassigned study.
+  const move=newClient=>page.evaluate(async({id,newClient})=>{
+    const db=await import('/src/db.ts');
+    const record=await db.getStudy(id);
+    await db.updateWorkspace({...await db.getWorkspace(record.workspaceId),clientName:newClient});
+  },{id,newClient});
+  await move('Sample Produce');
+  await act(button(branch,'Open source'));await branch.getByRole('alert').waitFor();
+  assert.ok(await panel.isVisible());
+  await move(client);
+  await act(button(branch,'Open source'));
+  await page.waitForURL('**/capability/'+id+'*',{timeout:18000});
+  await page.getByText(/12 readings, mean 500 g/).first().waitFor({timeout:16000});
+  console.log('PASS exact study opened from saved condition, blocked while editing',page.url());
+  assert.equal(calls.length,0);
+}finally{await t.browser.close();}
