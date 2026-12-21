@@ -20,7 +20,7 @@ async function storage({client,owner}:Account){
 // The file and its storage path live only in this mounted attachment control.
 // A retry must resolve the same write, even when only its acknowledgement was lost.
 class AttachmentCheckError extends Error {}
-type Transfer={file:File;id:string;sent:boolean};
+type Transfer=Readonly<{file:File;id:string;sent:boolean}>;
 function start(file:File):Transfer{
   return {file,id:crypto.randomUUID(),sent:false};
 }
@@ -37,7 +37,7 @@ type Details=import('./collection').FilingDetails & Pick<Finding,'receipt'>;
 export function upload(account:Account,file:File,details?:Details){
   return fileEvidence(account,start(file),details);
 }
-async function fileEvidence(account:Account,transfer:Transfer,details?:Details){
+async function fileEvidence(account:Account,transfer:Transfer,details?:Details,onSend?:()=>void){
   const {file,id}=transfer;
   const mime=fileType(file.name);
   if(!mime||!file.size)throw Error('Choose a photo, video, PDF, Office document or text file with content.');
@@ -56,7 +56,7 @@ async function fileEvidence(account:Account,transfer:Transfer,details?:Details){
   }
   if(!stored){
     const db=await storage(account);
-    transfer.sent=true;
+    onSend?.();
     const {error}=await db.upload(path,new Blob([file],{type:mime}),{contentType:mime,upsert:false});
     if(error)throw Error('Upload not confirmed. Check your connection and retry.');
   }
@@ -93,13 +93,14 @@ export function Upload({owner,client,done,label='Upload file',pending,retryable}
     if(busy)return;
     setBusy(true);pending?.(true);fail('');setRetry(undefined);
     const account={owner,client};
+    let sent=transfer.sent;
     try{
-      const item=await fileEvidence(account,transfer);
+      const item=await fileEvidence(account,transfer,undefined,()=>{sent=true;});
       await storage(account);
       if(mounted.current)await done(item);
     }catch(error){
-      if(retryable&&transfer.sent){
-        setRetry(transfer);
+      if(retryable&&sent){
+        setRetry({...transfer,sent});
         fail(error instanceof AttachmentCheckError?error.message:'Could not confirm the attachment for “'+transfer.file.name+'”. Retry here to check the saved copy.');
       }else fail(error instanceof Error?error.message:'Upload not confirmed.');
     }finally{setBusy(false);pending?.(false);}
