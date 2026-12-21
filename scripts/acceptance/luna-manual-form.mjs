@@ -55,7 +55,8 @@ try{
     const scope=[...rows,...collections].filter(s=>matches(s,'owner_id')&&matches(s,'customer'));
     if(req.method()==='GET')return r.fulfill({json:scope});
     const row=scope.find(s=>matches(s,'id')&&matches(s,'revision'));
-    if(req.method()!=='PATCH'||!row)return r.abort();
+    if(req.method()!=='PATCH')return r.abort();
+    if(!row)return r.fulfill({status:406,json:{code:'PGRST116',message:'The result contains 0 rows'}});
     Object.assign(row,req.postDataJSON());
     return r.fulfill({json:row});
   });
@@ -128,6 +129,28 @@ try{
   assert.deepEqual(two.plan.materials[1],original);
   assert.deepEqual(two.plan.materials[0].pages[0].columns,['Line','Gap','Response','Due']);
   assert.equal(one.revision,1);
+  // Another session saves an edition after this editor has opened.
+  await page.reload();await open();await click('Documents');
+  await target.locator(':scope > summary').click();
+  await click('Revise form',target);
+  await fields.fill(second+'\nAction');
+  const remote=structuredClone(two.plan.materials[0]);
+  remote.id=randomUUID();remote.origin.revision=++two.revision;
+  remote.pages[0].columns=['Line','Gap','Response','Decision'];
+  two.plan.materials.unshift(remote);
+  const before=structuredClone(two);
+  await click('Save new edition',editor);
+  const alert=editor.getByRole('alert');
+  await alert.filter({hasText:/newer edition is already saved/}).waitFor();
+  assert.match(await alert.innerText(),/Decision/);
+  assert.equal(await fields.inputValue(),second+'\nAction');
+  assert.deepEqual(two,before);
+  await click('Save as separate edition',editor);
+  await editor.waitFor({state:'hidden'});
+  assert.equal(two.revision,4);
+  assert.deepEqual(two.plan.materials.slice(1),before.plan.materials);
+  assert.deepEqual(two.plan.materials[0].pages[0].columns,['Line','Gap','Response','Action']);
+  console.log('PASS concurrent form edit kept both editions');
   assert.deepEqual(evidence.plan.collection.entries,[snapshot]);
   await page.reload();await open();await click('Lever Trees');await click('Open visual tree');
   const proof=panel.locator('.vt-step .mw-tree-evidence');

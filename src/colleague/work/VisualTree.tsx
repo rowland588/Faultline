@@ -33,9 +33,9 @@ function Words({writer,label,value,placeholder,change,another}:NodeProps){
 
 const arms=<><i className="lt-arm lt-arm-up"/><i className="lt-arm lt-arm-dn"/></>;
 const clamp=(n:number)=>Math.max(.15,Math.min(2,n));
-export function VisualTree({saveBranch,initialNode,sources,self,owner,history,setHistory,keep,setKeep,privateWork,reviewTree,openSource,saved,removal,client,title,setTitle,plan,patch,busy,save,back,error}:{
+export function VisualTree({saveBranch,returnNode,initialNode,sources,self,owner,history,setHistory,keep,setKeep,privateWork,reviewTree,openSource,saved,removal,client,title,setTitle,plan,patch,busy,save,back,error}:{
   saveBranch?:BranchSave;initialNode?:string;sources:Stream[];self?:string;
-  openSource:(href:string)=>void;saved:boolean;removal?:React.ReactNode;
+  openSource:(href:string,node:string,key:string)=>void;returnNode?:string;saved:boolean;removal?:React.ReactNode;
   reviewTree:React.ReactNode;history:string[];setHistory:React.Dispatch<React.SetStateAction<string[]>>;keep:boolean;setKeep:(v:boolean)=>void;
   owner:string;privateWork:(id:string,text:string)=>Promise<void>;
   client:string;title:string;setTitle:(s:string)=>void;plan:Plan;patch:(p:Partial<Plan>)=>void;
@@ -78,6 +78,18 @@ export function VisualTree({saveBranch,initialNode,sources,self,owner,history,se
   const drag=useRef<{x:number;y:number;left:number;top:number}|undefined>(undefined);
   const scale=useRef(1);
   useLayoutEffect(()=>{inner.current?.style.setProperty("zoom",String(zoom));},[zoom,paper]);
+  useLayoutEffect(()=>{
+    if(!returnNode)return;
+    const box=Array.from(inner.current?.querySelectorAll<HTMLElement>('[data-vt-node]')||[]).find(el=>el.dataset.vtNode===returnNode);
+    const evidence=box?.querySelector<HTMLDetailsElement>('.mw-tree-evidence');
+    if(!evidence)return;
+    evidence.open=true;
+    const frame=requestAnimationFrame(()=>{
+      evidence.querySelector('summary')?.focus({preventScroll:true});
+      evidence.scrollIntoView({block:'center',inline:'center'});
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[returnNode]);
   const focus=(id:string)=>{pending.current=id;};
   const fit=()=>{
     const el=area.current,tree=inner.current;

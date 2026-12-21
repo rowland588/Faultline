@@ -29,7 +29,7 @@ import {Icon} from '../../ui/Icon';
 import {gradeFor,gradeLabel} from './grade';
 import {outline} from './branches';
 import {Planner} from './Planner';
-import {evidence,findCollection,type Finding} from './collection';
+import {evidence,findCollection,keyOf,type Finding} from './collection';
 import {loadCollections} from './tracker';
 import {ReviewChoices,showProof,useReviewEvidence} from './reviewFiles';
 import {Findings} from './Findings';
@@ -39,14 +39,17 @@ import {Materials} from './Materials';
 import {useCallback,useMemo,useImperativeHandle,useEffect,useRef,useState} from 'react';
 import {createPortal} from 'react-dom';
 import {onActiveClient,activeClientNow,PERSONAL,setActiveClient} from '../../lib/activeClient';
-import {nav} from '../../state/useRoute';
+import {nav,useHash} from '../../state/useRoute';
+import {supabase} from '../../cloud/client';
+import {rememberTreeSource,takeTreeReturn,type TreeOrigin} from './treeOrigin';
+type WorkspaceTarget=Destination & {returning?:TreeOrigin};
 import {addCustomer} from '../../lib/customers';
 import {dashboardsInHand} from '../../capabilities/data';
 import {dashboardWorkHref} from '../dashboardNavigation';
 import {attention,changeAgreement,emptyPlan,workspaceRows,newTask,record,saveWork,states,type Plan,type Stream,type Task} from './tracker';
 import {approved,present,supportText} from './review';
 import {Sheet,pageFor} from './Sheet';
-import {CustomerFiles,belongsTo} from './CustomerFiles';
+import {CustomerFiles,belongsTo,customerFiles} from './CustomerFiles';
 import {LeverPlan} from './LeverPlan';
 import './work.css';
 import {VisualTree} from './VisualTree';
@@ -133,6 +136,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
   };
   const returnTo=useRef('');
   const [initialNode,focusBranch]=useState('');
+  const [returnNode,returnToEvidence]=useState('');
   const [visual,setVisual]=useState(false);
   const [tree,setTree]=useState(false);
   const [discuss,setDiscuss]=useState(false);
@@ -148,7 +152,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
   const [picked,setPicked]=useState(new Set<string>());
   const [ready,setReady]=useState(false);
   const generation=useRef(0);
-  const reload=(target?:Destination,opening=false,design?:DesignRequest)=>{
+  const reload=(target?:WorkspaceTarget,opening=false,design?:DesignRequest)=>{
     const n=++generation.current;
     setError('');setNotice(undefined);setReady(false);
     if(!client || !owner) return;
@@ -213,6 +217,21 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
       if(!target)return;
       if(target.kind==='new'){edit(undefined,false,true);return;}
       const row=list.find(r=>r.id===target.id);
+      if(target.returning){
+        const {node,key}=target.returning;
+        const [items,collections]=await Promise.all([customerFiles(client,false,true),loadCollections(owner,client)]);
+        const filed=findCollection(collections,evidence)?.plan.collection?.entries.some(f=>f.key===key);
+        const available=items.some(i=>i.href&&keyOf(i)===key);
+        const active=(await activeClientNow()).client===client&&(await supabase?.auth.getSession())?.data.session?.user.id===owner;
+        if(n!==generation.current||!dialog.current?.open)return;
+        if(!active||!row||!hasLiveTree(row.plan)||!outline(row.plan).some(b=>b.id===node)||
+          !filed||!available||!row.plan.evidenceLinks?.[node]?.includes(key)){
+          setError('This branch or its source is no longer available here. Check Lever Trees.');
+          return;
+        }
+        edit(row,true);returnToEvidence(node);setVisual(true);
+        return;
+      }
       if(!row||(row.plan.kind==='tree')!==(target.kind!=='work')){setError('This item has changed. Reopen your briefing.');return;}
       if(target.kind==='preview'){
         setPicked(new Set([row.id,row.id+'-tree',...(row.plan.conditions||[]).map(c=>row.id+'-branch-'+c.id)]));
@@ -259,7 +278,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
     setPicked(new Set());
     setNotice(undefined);
   };
-  const open=(target?:Destination,design?:DesignRequest)=>{
+  const open=(target?:WorkspaceTarget,design?:DesignRequest)=>{
     setAssistant(undefined);resetSession();setActionDraft(undefined);setReviewId('');returnTo.current='';setPlanning(false);setView('Workstreams');setTab(!target?'home':target.kind==='work'||target?.kind==='new'?'work':'plans');setPage('list');setFilter('Open');setPicked(new Set());setLinks([]);
     dialog.current?.showModal();reload(target,true,design);
     const n=generation.current;
@@ -271,6 +290,16 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
   useImperativeHandle(launch,()=>open);
   const openDesign=useRef(open);
   openDesign.current=open;
+  const pageHash=useHash();
+  useEffect(()=>{
+    if(!owner||!client||fromChat||!launch)return;
+    const timer=window.setTimeout(()=>{
+      const origin=takeTreeReturn(owner,client);
+      if(origin&&!dialog.current?.open&&!workspaceRequest?.current)
+        openDesign.current({kind:'tree',id:origin.id,returning:origin});
+    },0);
+    return ()=>clearTimeout(timer);
+  },[pageHash,owner,client,fromChat,launch,workspaceRequest]);
   useEffect(()=>{
     if(!fromChat)return;
     const timer=window.setTimeout(()=>openDesign.current(undefined,fromChat),0);
@@ -316,7 +345,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
     return ()=>{current=false;};
   },[client,owner]);
   const edit=(s?:Stream,asTree=false,talk=false)=>{
-    setAssistant(undefined);resetDraft({input:''});focusBranch('');setDiscuss(talk);setKeep(!!s?.plan.discussion);setHistory(s?.plan.discussion||[]);remember(undefined);
+    setAssistant(undefined);resetDraft({input:''});focusBranch('');returnToEvidence('');setDiscuss(talk);setKeep(!!s?.plan.discussion);setHistory(s?.plan.discussion||[]);remember(undefined);
     setVisual(false);setError('');setTree(asTree);setCurrent(s);setTitle(s?.title||'');setPlan(s?.plan||{...emptyPlan(),kind:asTree?'tree':'work'});setEntry('');setPage('edit');
   };
   const chooseObjective=async(row:Stream,chosen:boolean)=>{
@@ -582,7 +611,10 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
   return <>
     {createPortal(<dialog className="mw mw-space" aria-label="Client workspace" onClose={onReturn} ref={dialog} onKeyDown={e=>e.stopPropagation()} onCancel={e=>{e.preventDefault();if(page!=='edit')back();}}>
       {visual && page==='edit'?<VisualTree saveBranch={current&&current.plan===plan&&title===current.title?saveBranch:undefined} initialNode={initialNode} sources={personal} self={current?.id} reviewTree={reviewTree}
-        openSource={openPrivateSource} saved={!!cleanTree} removal={current&&cleanTree&&plans.some(s=>s.id===current.id)?deleteTree(current,true):undefined}
+        returnNode={returnNode} openSource={(href,node,key)=>{
+          if(current&&cleanTree&&launch)rememberTreeSource({owner,client,id:current.id,node,key},href);
+          openPrivateSource(href);
+        }} saved={!!cleanTree} removal={current&&cleanTree&&plans.some(s=>s.id===current.id)?deleteTree(current,true):undefined}
         owner={owner} history={history} setHistory={setHistory} keep={keep} setKeep={setKeep} privateWork={async(id,text)=>{
         if(!current?.plan.steps?.some(s=>s.id===id))throw Error('Save the tree before linking this step.');
         const supports=current.id+'/'+id;
