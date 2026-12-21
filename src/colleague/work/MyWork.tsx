@@ -479,7 +479,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
   const openPrivateSource=useCallback((href:string)=>{dialog.current?.close();nav(href);},[]);
   const [destination,visit]=useState<MapTarget>();
   const [recent,setRecent]=useState<{key:string;id:string;focus:string}>();
-  const last=recent?.key===layoutKey&&rows.find(r=>r.id===recent.id);
+  const last=recent?.key===layoutKey&&rows.find(r=>r.id===recent.id&&hasLiveTree(r.plan));
   const resume=last&&outline(last.plan).find(n=>n.id===recent?.focus&&n.text.trim());
   const openBranch=(row:Stream,node:string)=>visit({id:row.id,focus:node,evidence:tab==='evidence'});
   useEffect(()=>{
@@ -489,6 +489,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
       if(id&&focus)setRecent({key:layoutKey,id,focus});
     }catch{ /* Private browsing can disable session storage. */ }
   },[layoutKey]);
+  const resumeButton=last&&resume&&<button type="button" className="mw-resume" onClick={()=>openBranch(last,resume.id)}>Resume · {last.title} / {resume.text}</button>;
   const privateFiles=useReviewEvidence(client,owner,page==='list'&&(tab==='plans'||tab==='home'||!!destination)&&rows.some(s=>s.plan.evidenceLinks),openPrivateSource);
   const attachFinding=async(row:Stream,node:string,item:Finding)=>{
     if(busy||!plans.includes(row)||row.plan.deletedOn||row.plan.removedTree||!outline(row.plan).some(n=>n.id===node&&n.text.trim()))
@@ -687,7 +688,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
         </div>}
         {phoneHome&&<section className="wa-recent">
           <h3>Recent Lever Trees</h3>
-          {last&&resume&&<button type="button" className="mw-resume" onClick={()=>openBranch(last,resume.id)}>Resume · {last.title} / {resume.text}</button>}
+          {resumeButton}
           {plans.slice(0,3).map(row=><article key={row.id}>
             <div><button type="button" disabled={!row.plan.outcome?.trim()} onClick={()=>openBranch(row,'purpose')}>{row.title}</button>
             <small>{row.plan.outcome||'Tree in progress'}</small></div>
@@ -725,7 +726,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
               <button onClick={()=>{setPicked(new Set());setPage('select');}}>Client review</button>
             </div></details>}
           </div>
-          {last&&resume&&<button type="button" className="mw-resume" onClick={()=>openBranch(last,resume.id)}>Resume · {last.title} / {resume.text}</button>}
+          {resumeButton}
           {!plans.length && <p>Build a plan from a business purpose, the conditions for success and tangible steps. Your private actions stay in My work.</p>}
           {!!removedTrees.length&&<details className="dep-trash"><summary>Deleted Lever Trees ({removedTrees.length})</summary>
             {removedTrees.map(row=><p key={row.id} role="group" aria-label={row.title}>{row.title}
@@ -800,6 +801,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
               edit(undefined,true);setTitle(proposal.title);
               setPlan(populate({...emptyPlan(),kind:'tree',objective:true},proposal));setVisual(true);
             }}/>}
+          {isWork&&!planning&&resumeButton}
           <details className="mw-planning" open={planning} onToggle={e=>setPlanning(e.currentTarget.open)}>
             <summary>Workstreams and dates <span>{active.length} active · {openActions} open action{openActions===1?'':'s'}</span></summary>
           {view==='Workstreams'&&filter==='Open'&&<WorkFocus personal={personal} trees={plans} edit={s=>edit(s)}

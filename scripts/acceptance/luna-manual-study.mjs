@@ -122,7 +122,11 @@ try{
     await button(map,back).click();
     await pin.locator('.sm-name[aria-expanded=true]').first().waitFor();
     await button(map,'Close map').click();
-    await page.reload();await open();
+    if(back==='Zoom out'){
+      await page.reload();await open();
+      assert.equal(await panel.getByRole('region',{name:'My objectives',exact:true}).locator('.mw-resume').count(),0);
+      assert.ok(!saved.plan.objective);
+    }
     await click('Resume · '+name+' / Each issue has an owner');
     await pin.locator('.sm-name[aria-expanded=true]').first().waitFor();
   }

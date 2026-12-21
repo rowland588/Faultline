@@ -2,7 +2,7 @@
 
 ## Manual branch return and client preview · 21 December 2026
 
-On c2efde49, zooming out from Engineering left Resume on the child. Selecting Now put the context in the PDF and client window while omitting it from the private preview. Check `luna-manual-study.mjs` at 390 and 1360. Follow a support link, return using both controls, reload and resume the parent condition. Open a saved study, change the attachment in the fixture and verify Back declines the stale route. Compare the optional context and dependency through preview, extracted PDF and the presentation in screen and print modes. Keep private notes, files and the unselected branch out. Use synthetic storage only. See #221 for results.
+On c2efde49, zooming out from Engineering left Resume on the child. Selecting Now put the context in the PDF and client window while omitting it from the private preview. The first return test also exposed that My work lacked Resume. Keep that shortcut outside My objectives for saved trees only. Check `luna-manual-study.mjs` at 390 and 1360. Follow a support link, return using both controls, reload and resume the parent condition. Open a saved study, change the attachment in the fixture and verify Back declines the stale route. Compare the optional context and dependency through preview, extracted PDF and the presentation in screen and print modes. Keep private notes, files and the unselected branch out. Use synthetic storage only. See #221 for results.
 
 ## Manual tree return · 21 December 2026
 
