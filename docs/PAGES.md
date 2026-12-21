@@ -1,5 +1,13 @@
 # Faultline — page contracts
 
+## My work · Refresh a changed discussion · 21 December 2026
+
+With a proposed link on screen, change the supporting tree on a second device. Type a correction. The workspace shows a visible warning and offers Refresh workspace. Refresh reloads saved work while preserving the unsent message. Check that it neither replays the request nor offers an obsolete connection for approval. The same screen must also keep voice and error messages visible.
+
+## Account · Update recovery · 21 December 2026
+
+After reconnecting, Update Luna can prompt a downloaded worker to activate. Keep the current page open while waiting. If activation times out, explain the delay and allow a retry. Test the existing page listener and an older window without one, then check offline reopening and retained work.
+
 ## My work · Change the branch before approval · 21 December 2026
 
 After proposing a connection, “Actually use branch 1.2 instead” selects the numbered branch on the parent tree. “Change the supporting branch to 1.1” changes where the next tree opens. For an unavailable number ask again and hide Review connection until the person identifies a valid point. Reopen, review both ends in the Strategy map and use Connect trees to save. The conversation stays on its own objective and branch.

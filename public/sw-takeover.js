@@ -11,6 +11,7 @@ self.addEventListener('install', () => {
   self.skipWaiting();
 });
 self.addEventListener('message', event => {
+  if (event.data?.type === 'SKIP_WAITING') event.waitUntil(self.skipWaiting());
   if (event.data === 'luna-sw-will-reload') pageWillReload = true;
 });
 self.addEventListener('activate', event => {
@@ -23,9 +24,11 @@ self.addEventListener('activate', event => {
     if (pageWillReload) return;
     const after = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     const still = new Set(after.map(client => client.id));
-    await Promise.all(before.filter(client => still.has(client.id)).map(client => {
-      if (typeof client.navigate !== 'function') return undefined;
-      return client.navigate(client.url).catch(() => {});
-    }));
+    // A navigation can wait for activation. Awaiting it here would block the new worker.
+    for (const client of before) {
+      if (!still.has(client.id)) continue;
+      if (typeof client.navigate !== 'function') continue;
+      void client.navigate(client.url).catch(() => {});
+    }
   })());
 });
