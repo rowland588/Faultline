@@ -1,5 +1,9 @@
 # Can Luna reconcile a factory's operating data?
 
+## Glaze.xlsx · 21 December 2026
+
+On c19cba8e one synthetic delivery with scripted colleague calls completed. Cobalt matched 24,576 of 32,768 usage rows. Expect 4,096 × (14.5 + 7.5 + 0 − 2 + 5) = 102,400 litres, 20,480 readings, 16,384 batches, 4,096 blanks and three site audits. A replacement missing Audits preserved saved HTML and recipe. Reordered columns and a correction of 15 − 4 gave 102,411 litres, 20,482 readings and 16,385 batches. The corrected Audits sheet gave two. Original chat totals remained unchanged. These are correlated checks on one workflow.
+
 ## Extrusion.xlsx and Queries.xlsx · 21 December 2026
 
 On c2efde49 one synthetic desktop delivery with scripted colleague turns completed. South matched 16,000 of 19,200 records including 3,200 blanks. There were 12,800 numeric readings and 9,600 batch codes. 3,200 × (29.25 + 5.75 − 10 + 0) = 80,000 kg. Queries remained site-wide at three. Add 38 − 2 for 80,036. Replaying the same week under a different filename preserved stored HTML and file history. Correcting to 18 − 2 gave 80,016, 12,802 readings and 9,601 batch codes. The original chat totals stayed unchanged. These checks are correlated and provide no live model estimate.

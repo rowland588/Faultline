@@ -316,6 +316,7 @@ describe('Luna audience demonstration', () => {
     expect(state?.words).toContain('Zoom out to resume the parent condition');
     expect(state?.words).toContain('In My work, choose Resume');
     expect(state?.words).toContain('Check Where we are now before you present');
+    expect(state?.words).toContain('Copy agreement before ending the review');
     expect(state?.words).toContain('New blank form');
     expect(state?.words).toContain('Revise form keeps the filed edition intact');
   });

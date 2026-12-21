@@ -92,6 +92,7 @@ async function readStreams(owner:string,client:string,collections:boolean|'works
   if(error || !data) throw Error('Could not load My Work. Check your connection and retry.');
   return (data as Stream[]).filter(s=>s.owner_id===owner && s.customer===customerKey(client) && (collections==='workspace'?(!s.plan.collection||s.plan.collection.type==='studio'):!!s.plan.collection===collections)).map(s=>({...s,plan:separate(s.plan)}));
 }
+export class WorkRevisionConflict extends Error {}
 export async function saveWork(owner:string,client:string,title:string,plan:Plan,previous?:Stream) {
   const db=await guard(owner,client);
   const customer=customerKey(client);
@@ -104,7 +105,8 @@ export async function saveWork(owner:string,client:string,title:string,plan:Plan
   const {data,error}=await query.select().maybeSingle();
   if(error?.code==='23505') throw Error('That workstream already exists. Choose another name.');
   if(error) throw Error('Save not confirmed. Check My Work before trying again.');
-  if(!data || data.customer!==customer || data.owner_id!==owner) throw Error('This workstream changed elsewhere. Reopen My Work before editing.');
+  if(!data && previous) throw new WorkRevisionConflict('This workstream changed elsewhere. Reopen My Work before editing.');
+  if(!data || data.customer!==customer || data.owner_id!==owner) throw Error(changed);
   return data as Stream;
 }
 export type Command={kind:'create'|'update'|'assign'|'next';title:string;text:string;who?:string};

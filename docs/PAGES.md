@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Review an agreement while the plan changes
+
+On a phone, pan the A3 diagram. The agreement form stays within the page. If another session has changed the plan, use Copy agreement before ending the review. Check the condition in the latest plan and approve the new selection before recording the action again. Nothing is copied or saved automatically after a conflict. An open agreement form stays out of print. A filed document edition stays in private Evidence.
+
 ## Lever Trees → Open visual tree
 
 Use +↓ on a condition to insert directly below it. Use +↓ on a step or press Enter in its text to add the next step at that level. Use +→ to branch to the right. The new field takes focus. Undo reverses an insertion. + Condition still adds at the end. Save tree keeps links and evidence with the original items as their numbers change. Review the selected conditions before sharing a client copy.

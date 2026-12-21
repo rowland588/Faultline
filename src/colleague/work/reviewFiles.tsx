@@ -47,6 +47,7 @@ export function ReviewChoices({row,links,picked,choice}:{row:Stream;links:Map<st
     const branch=row.plan.steps?.find(s=>s.id===node.id)?.condition||node.id;
     if(node.id==='purpose'?!picked.has(row.id+'-tree'):!branches.has(branch))return null;
     return (row.plan.evidenceLinks?.[node.id]||[]).map(k=>{
+      if(k.startsWith('material|'))return <small key={k}>Filed documents on {node.key} stay private. Check Evidence in the visual tree.</small>;
       const file=links.get(k);
       return file?choice(tag(row,node.id,k),'Show evidence on '+(node.id==='purpose'?'goal':node.key)+' · '+file.name+(file.original?' (whole file)':'')):
         <small key={k}>Evidence unavailable for {node.key}. Excluded from this review.</small>;

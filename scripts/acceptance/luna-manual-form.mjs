@@ -159,6 +159,14 @@ try{
   assert.deepEqual(await proof.locator('.wa-visual-key span').allTextContents(),['1 · Line','2 · Gap','3 · Response']);
   assert.ok(!(await proof.innerText()).includes('Due'));
   assert.deepEqual(tree.plan.evidenceLinks,{tell:[snapshot.key]});
+  await page.reload();await open();await click('Lever Trees');
+  await panel.locator('.mw-tree-heading .mw-options summary').click();
+  await click('Preview for client');
+  await panel.getByText(/Filed documents on 1.1 stay private/).waitFor();
+  assert.equal(await panel.getByRole('checkbox',{name:/Decision record/}).count(),0);
+  await click('Preview selection');
+  assert.doesNotMatch(await panel.textContent(),/Decision record|Filed documents|Response/);
+  assert.deepEqual(evidence.plan.collection.entries,[snapshot]);
   await page.evaluate(async()=>{(await import('/src/lib/activeClient.ts')).setActiveClient('Sample Produce');});
   await page.reload();await workspaceDoor(page,'Sample Produce');await click('Documents');
   await button(panel,'New blank form').waitFor();
