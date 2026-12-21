@@ -324,4 +324,31 @@ try{
   assert.equal(calls.length,3);
   assert.deepEqual(t.errors,[]);
   console.log('PASS Only Connect trees saves the corrected 1.2 after reopening without another model call',parent.title,'→',child.title,width);
+
+  // A second link is under discussion when the supporting tree changes elsewhere.
+  const saved=structuredClone(collections);
+  await ask('Join the '+parent.title+' and '+child.title+' Lever Trees');
+  await review.waitFor();
+  checkStored(true);
+  child.revision++;
+  const changed=structuredClone(rows);
+  const draft='Use branch 1.1 instead';
+  const input=assistant.getByLabel('Ask about this workspace');
+  await ask(draft);
+  const warning=assistant.getByText(/Saved work changed or is unavailable/);
+  await warning.waitFor({state:'visible'});
+  assert.equal(await input.inputValue(),draft);
+  await button(assistant,'Refresh workspace').click();
+  await warning.waitFor({state:'hidden'});
+  await input.waitFor();
+  assert.equal(await input.inputValue(),draft);
+  assert.equal(await review.count(),0);
+  assert.equal(await map.count(),0);
+  assert.equal(calls.length,3);
+  assert.deepEqual(writes,[embedded.id,basics.id]);
+  assert.deepEqual(rows,changed);
+  assert.deepEqual(collectionWrites,['evidence','strategy']);
+  assert.deepEqual(collections,saved);
+  assert.deepEqual(t.errors,[]);
+  console.log('PASS A changed supporting tree shows a warning and refresh keeps the unsent correction without replaying it',width);
 }finally{await t.browser.close();}

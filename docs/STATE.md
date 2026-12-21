@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## My work · Stale corrections and print verification · 21 December 2026
+
+The objective layout hid all small text in the discussion, including the blocked-send warning. Keep status and alert messages visible. Offer Refresh workspace at the point of failure. In luna-my-objective, change the supporting revision, try another branch, refresh and check the unsent draft, prior map and call count. This exercise uses synthetic storage.
+
+The machine labels case in report-stress selected the singular Report menu when Project reports was already visible. Use the project sheet directly and wait for its contents. Retain the PDF and machine name checks, including seed 40. See #221 for both failed attempts and release results.
+
 ## Installed update recovery · 21 December 2026
 
 The first installed check on #373 timed out with a waiting worker. A repeat passed. Separately, a deliberately waiting worker had no receiver for the activation request. When forced to take over an old window, it could also wait for navigation that depended on activation finishing. Confirm Account and legacy takeover independently. A timeout during activation now keeps the current window open and explains the delay. The original CI timeout cause is still uncertain. See #221 for install and rollback evidence.

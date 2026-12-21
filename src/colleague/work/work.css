@@ -384,7 +384,8 @@ dialog.mw.mw-space[open] {
 .mw.mw-space:has(.od-full){overflow:hidden;padding-right:0}
 .mw.mw-space:has(.od-full)>header,.mw.mw-space .od-full+div{visibility:hidden}
 .mw .od-full>.wa-row:first-child h3{margin:0}
-.mw .od-full>.vt-talk>small,.mw .od-full>.vt-talk>b{display:none}
+.mw .od-full>.vt-talk>small:not([role]),.mw .od-full>.vt-talk>b{display:none}
+.mw .od-full>.vt-talk>small[role]{flex:none;overflow-wrap:anywhere;line-height:1.4}
 .mw .od-full .wa-result{margin:.5rem 0}
 .mw .od-full .vt-log{scrollbar-gutter:stable}
 .mw .od-full .vt-log>p{max-width:92%;width:fit-content}

@@ -87,7 +87,18 @@ async function device() {
 async function download(page, hash, file, steps = [['PDF']]) {
   await page.goto(`${BASE}/${hash}`);
   await page.waitForTimeout(3000);
-  for (let i = 0; i < steps.length - 1; i++) { await (await find(page, 'Report', steps[i][0], page.locator('body'))).click(); await page.waitForTimeout(2000); }
+  for (let i = 0; i < steps.length - 1; i++) {
+    const label = steps[i][0];
+    if (label === 'Reports') {
+      // Machine labels live in the project sheet. The Now page also has a
+      // singular Report menu with different papers, which can load first.
+      await page.getByRole('button', { name: /^(?:Project reports|Reports)$/ }).filter({ visible: true }).first().click();
+      await page.locator('.meet-reports').waitFor();
+    } else {
+      await (await find(page, 'Report', label, page.locator('body'))).click();
+      await page.waitForTimeout(2000);
+    }
+  }
   /* the paper's own button, or Report ▾ on the page header since B3 (scripts/lib/pageHeader) */
   const last = await find(page, 'Report', steps.at(-1)[0], page.locator('body'));
   const [dl] = await Promise.all([

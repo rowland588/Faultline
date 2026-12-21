@@ -15,7 +15,9 @@ import type {Plan} from './tracker';
 
 type Suggestion=Omit<ReturnType<typeof proposalFor>,'next'>&{next:Plan;base:Plan;title:string;entry?:string;workTitle?:string;progress?:string};
 export type TalkDraft={input:string;connection?:import('./treeJoin').PendingConnection;treePair?:import('./treePair').TreePair;pendingBoard?:import('./workspaceDraft').BoardQuestion;top?:number;follow?:boolean};
-export function TreeTalk({opening,remember,design,modelHistory,compose,card,saving,draft,branches,scope,quickReview,checkSnapshot,daily,book,brief,work,plan,title,selected,apply,privateWork,undo,history,setHistory}:{
+const workspaceChanged='Saved work changed or is unavailable. Refresh before continuing.';
+export function TreeTalk({refreshWorkspace,opening,remember,design,modelHistory,compose,card,saving,draft,branches,scope,quickReview,checkSnapshot,daily,book,brief,work,plan,title,selected,apply,privateWork,undo,history,setHistory}:{
+  refreshWorkspace?:()=>void;
   opening?:import('./homeDesign').DesignRequest;
   design?:(question:string)=>string|undefined;modelHistory?:string[];compose?:(words:string,signal:AbortSignal,preview:(message:string)=>void)=>Promise<string|undefined>;
   card?:(send:(text:string)=>void,disabled:boolean)=>React.ReactNode;
@@ -135,7 +137,7 @@ export function TreeTalk({opening,remember,design,modelHistory,compose,card,savi
         try{valid=await checkSnapshot(controller.signal,question);}catch{ /* An unavailable snapshot also blocks this request. */ }
         if(!isCurrent())return;
         if(!valid){
-          setInfo(scope?'Saved work changed or is unavailable. Refresh before continuing.':'The evidence changed or is unavailable. Reopen the briefing to check it.');return;
+          setInfo(scope?workspaceChanged:'The evidence changed or is unavailable. Reopen the briefing to check it.');return;
         }
       }
       const notes=(book||daily)?quickAnswer(command,daily??recall(plan,current?.id)):undefined;
@@ -253,6 +255,8 @@ export function TreeTalk({opening,remember,design,modelHistory,compose,card,savi
       <button type="button" disabled={busy||listening} onClick={()=>{setPending(undefined);setInfo('Discarded.');}}>Discard</button></div>}
     {issue&&<small role="alert">{issue}</small>}
     {info&&<small role="status">{info}</small>}
+    {info===workspaceChanged&&refreshWorkspace&&<button type="button" disabled={busy||listening||saving}
+      onClick={refreshWorkspace}>Refresh workspace</button>}
      {work&&undo&&!pending&&<button type="button" disabled={busy||listening} onClick={undo}>Undo Luna’s changes</button>}
     <textarea ref={editor} aria-label={scope?'Ask about this workspace':brief?'Ask about my day':work?'Ask about my work':'Ask about this tree'} rows={2} value={listening&&preview!==undefined?preview:input} readOnly={saving||busy||listening} placeholder={brief&&selected?'Ask about this branch…':compose?'Message Luna…':brief?'What should I focus on first?':work?'Talk through your work…':'Ask about a branch…'} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&!listening){e.preventDefault();void send(input);}}}/>
     <div>

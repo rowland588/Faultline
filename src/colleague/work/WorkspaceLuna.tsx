@@ -421,7 +421,7 @@ export function WorkspaceLuna({reviewLink,showTree,draftStatus,checkpoint,storag
             {(!desk||item.dirty)&&<button type="button" disabled={disabled} onClick={()=>send(item.dirty?'Discard draft':'Close draft')}>{item.dirty?'Discard draft':'Close draft'}</button>}
           </div>
         </article>:null}</>} draft={session.draft} remember={remember} plan={draft} title={area} brief={brief} selected=""
-        history={history} modelHistory={discussionOnly(history)} setHistory={setHistory} checkSnapshot={check} quickReview={answer}/>}
+        history={history} modelHistory={discussionOnly(history)} setHistory={setHistory} checkSnapshot={check} refreshWorkspace={refresh} quickReview={answer}/>}
     </>:view==='Briefing'?<div className="wa-list">
       <p>Your private work summary. Open an item to see the original.</p>
       {updates.length>0&&<section aria-label="Meeting preparation">
