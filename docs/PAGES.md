@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## My work → My objectives
+
+Enter your objective and choose **Start manually**. Edit the purpose and branches, then **Save tree**. For a saved tree use **Use an existing tree**. **Edit tree** opens its original record and **View tree** follows the supporting links. **Evidence by branch** opens attachments for the branch you choose. During an upload the editor waits for the link before allowing Save or Back. Save when the file appears. Unpin removes the shortcut from My objectives and keeps the tree and documents.
+
 ## Review an agreement while the plan changes
 
 On a phone, pan the A3 diagram. The agreement form stays within the page. If another session has changed the plan, use Copy agreement before ending the review. Check the condition in the latest plan and approve the new selection before recording the action again. Nothing is copied or saved automatically after a conflict. An open agreement form stays out of print. A filed document edition stays in private Evidence.

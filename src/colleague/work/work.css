@@ -345,7 +345,9 @@ dialog.mw.mw-space[open] {
 .mw-space .obj-new .obj-actions label{font-size:14px;display:flex;align-items:center;flex-wrap:wrap;gap:8px;max-width:100%}
 .mw-space .obj-new select{display:block;max-width:100%;width:100%;margin:.5rem 0 1rem;min-height:44px}
 .mw-space .obj-grid > article{min-width:0;overflow-wrap:anywhere}
-.mw-space .obj-grid .obj-actions{margin-top:.85rem}
+.mw-space .obj-grid .obj-actions{margin-top:.85rem;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.mw-space .obj-grid .obj-actions button{margin:0;min-height:44px;white-space:normal}
+.mw-space .obj-grid .obj-evidence button{display:block;width:100%;min-height:44px;white-space:normal;overflow-wrap:anywhere;text-align:left}
 .mw-space .obj-grid .obj-unpin{background:none;border-color:transparent;color:var(--dim)}
 .mw.mw-space>header>.wa-launch.mw-general{background:none;color:var(--accent);border:0;box-shadow:none}
 @media(max-width:1049px){
@@ -356,7 +358,6 @@ dialog.mw.mw-space[open] {
 .mw-space .obj-compose{margin-top:1rem;display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
 .mw-space .obj-compose textarea{min-width:0;flex:1 1 17rem;box-sizing:border-box;resize:vertical;font:inherit;line-height:1.5;padding:.8rem;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 .mw-space .obj-compose button{min-height:44px}
-.mw-space .obj-actions .obj-unpin{margin-left:auto}
 @media(max-width:480px){.mw-space .obj-grid .obj-actions{gap:.25rem}.mw-space .obj-grid .obj-actions button{padding:7px 8px;font-size:14px;min-height:44px}}
 .mw-space .mw-planning{margin-top:1.2rem;border-top:1px solid var(--line)}
 .mw-space .mw-planning>summary{padding:1rem 0;min-height:44px;font-weight:650;cursor:pointer}

@@ -229,6 +229,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
           setError('This branch or its source is no longer available here. Check Lever Trees.');
           return;
         }
+        if(target.returning.fromWork&&row.plan.objective)setTab('work');
         edit(row,true);returnToEvidence(node);setVisual(true);
         return;
       }
@@ -615,7 +616,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
     {createPortal(<dialog className="mw mw-space" aria-label="Client workspace" onClose={onReturn} ref={dialog} onKeyDown={e=>e.stopPropagation()} onCancel={e=>{e.preventDefault();if(page!=='edit')back();}}>
       {visual && page==='edit'?<VisualTree saveBranch={current&&current.plan===plan&&title===current.title?saveBranch:undefined} initialNode={initialNode} sources={personal} self={current?.id} reviewTree={reviewTree}
         returnNode={returnNode} openSource={(href,node,key)=>{
-          if(current&&cleanTree&&launch)rememberTreeSource({owner,client,id:current.id,node,key},href);
+          if(current&&cleanTree&&launch)rememberTreeSource({owner,client,id:current.id,node,key,fromWork:tab==='work'},href);
           openPrivateSource(href);
         }} saved={!!cleanTree} removal={current&&cleanTree&&plans.some(s=>s.id===current.id)?deleteTree(current,true):undefined}
         owner={owner} history={history} setHistory={setHistory} keep={keep} setKeep={setKeep} privateWork={async(id,text)=>{
@@ -799,6 +800,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
         </>:<>
           <h3 className="mw-work-title">My work</h3>
           {isWork&&(!planning||view==='Workstreams')&&<Objectives key={layoutKey} client={client}
+            edit={(row,node)=>{edit(row,true);if(node)returnToEvidence(node);setVisual(true);}}
             trees={plans} busy={busy||!!assistant} open={openBranch} set={chooseObjective} discuss={discussObjective} focus={row=>{
               const node=threads.get(row.id)?.node;
               if(!node||node==='purpose')return '';

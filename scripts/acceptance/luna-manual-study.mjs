@@ -19,7 +19,11 @@ const open=async()=>{
   await button(panel,'My work').click();
   await panel.getByRole('region',{name:'My objectives',exact:true}).waitFor();
 };
-try{
+const name='Operational control tier meetings',doc='Decision card.txt',content='Before handover, confirm who owns issue 72.';
+const uploads=new Map();
+const releaseUpload=Promise.withResolvers();
+async function setup(t){
+  const {page}=t;
   await page.context().route(url=>url.origin!==new URL(BASE).origin,r=>r.abort());
   await page.route('**/api/luna-speak*',r=>r.abort());
   await page.route('**/functions/v1/assist',r=>{calls.push(true);return r.abort();});
@@ -53,21 +57,31 @@ try{
     Object.assign(row,req.postDataJSON());
     return r.fulfill({json:row});
   });
-  await t.go('#/ai');await open();
-  const name='Operational control tier meetings',doc='Decision card.txt',content='Before handover, confirm who owns issue 72.';
-  const uploads=new Map();
-  await page.route('**/storage/v1/object/**',r=>{
+  await page.route('**/storage/v1/object/**',async r=>{
     const req=r.request(),path=new URL(req.url()).pathname;
     if(req.method()==='OPTIONS')return r.fulfill({status:204});
     assert.ok(path.includes('/consultant-evidence/'+owner+'/'));
     const id=path.split('/').pop();
     if(req.method()==='POST'){
       assert.ok(req.postDataBuffer().includes(Buffer.from(content)));
+      await releaseUpload.promise;
       uploads.set(id,content);
       return r.fulfill({json:{Key:path,Id:randomUUID()}});
     }
     assert.ok(uploads.has(id));return r.fulfill({body:uploads.get(id),contentType:'text/plain'});
   });
+  await t.go('#/ai');
+  return line;
+}
+try{
+  const line=await setup(t);
+  await open();
+  const objectives=panel.getByRole('region',{name:'My objectives'});
+  await objectives.getByLabel(/What are you here to achieve/).fill(name);
+  await button(objectives,'Start manually').click();
+  assert.equal(await panel.getByLabel('Purpose',{exact:true}).inputValue(),name);
+  await button(panel,'Back').click();await button(panel,'Discard changes').click();
+  assert.equal(rows.length,0);assert.equal(calls.length,0);
   const click=name=>button(panel,name).click({timeout:16000});
   await click('Lever Trees');await click('+ New Lever Tree');await click('Edit tree');
   await panel.getByLabel('Tree name',{exact:true}).fill(name);
@@ -85,6 +99,12 @@ try{
   const branch=panel.locator(step?'.vt-step':'.vt-condition').first().locator('.mw-tree-evidence');
   await branch.locator('summary').click();
   await branch.locator('input[type=file]').setInputFiles({name:doc,mimeType:'text/plain',buffer:Buffer.from(content)});
+  try{
+    await panel.getByRole('status').filter({hasText:'Attaching file'}).waitFor();
+    assert.ok(await button(panel,'Save tree').isDisabled());
+    assert.ok(await button(panel,'Back').isDisabled());
+    assert.equal(rows.length,0);
+  }finally{releaseUpload.resolve();}
   await branch.getByText(doc,{exact:true}).first().waitFor({timeout:18000});
   await branch.locator('summary').click();await click('Save tree');
   await button(panel,name).waitFor();
@@ -244,6 +264,19 @@ try{
   assert.equal(collections[0].plan.collection.entries.length,2);
   await page.reload();await open();await verify();await branch.getByText(studyName,{exact:true}).waitFor();
   console.log('PASS 12 readings saved with original file and capability result linked to same branch',links,await branch.innerText());
+  await click('Back');await click('My work');
+  const objective=p=>p.getByRole('region',{name:'My objectives',exact:true});
+  const card=p=>objective(p).getByRole('article',{name,exact:true});
+  await objective(panel).getByLabel('Use an existing tree').selectOption(saved.id);
+  await button(card(panel),'Edit tree').waitFor();
+  assert.equal(saved.plan.objective,true);
+  const linkedEvidence=card(panel).locator('.obj-evidence');
+  const openEvidence=async()=>{
+    await linkedEvidence.locator('summary').click();
+    await linkedEvidence.getByRole('button').click();
+    await branch.getByText(studyName,{exact:true}).waitFor();
+  };
+  await openEvidence();
   const box=panel.getByLabel('Tree name',{exact:true});
   await box.fill('Edit in progress');assert.equal(await button(branch,'Open source').count(),0);
   await box.fill(name);
@@ -269,7 +302,10 @@ try{
   assert.equal(await branch.evaluate(el=>el.closest('[data-vt-node]').dataset.vtNode),attached);
   assert.deepEqual(linksToEngineering(),expected);assert.deepEqual(engineering,original);
   assert.deepEqual(saved.plan.actions,[]);
-  console.log('PASS Back returns to exact tree and evidence step',width);
+  await click('Back');
+  await button(card(panel),'Edit tree').waitFor();
+  await openEvidence();
+  console.log('PASS Back returns to exact tree and evidence step then My work',width);
   await act(button(branch,'Open source'));
   await page.waitForURL('**/capability/'+id+'*',{timeout:18000});
   // Another session changes this attachment while the study is open.
@@ -325,5 +361,53 @@ try{
   assert.deepEqual(linksToEngineering(),expected);
   console.log('PASS preview, A3 PDF and presentation show only approved content',width);
   assert.equal(calls.length,0);
+  // Reopen the pinned parent from a fresh browser with only the shared records.
+  await page.reload();await open();
+  const pinned=structuredClone(saved),changed='Tier 2 reviews the handover';
+  const next=await openApp({width:step?1360:390,height:844,mobile:!step});
+  try{
+    await setup(next);
+    const p=next.page,desk=p.locator('dialog.mw');
+    await workspaceDoor(p,client);await button(desk,'My work').click();
+    await button(card(desk),'View tree').waitFor();
+    assert.equal(await objective(desk).locator('article').count(),1);
+    await button(card(desk),'View tree').click();
+    const view=p.getByRole('dialog',{name:'Strategy map'});
+    for(const [node,child] of [[first,engineering],[final,basics]]){
+      const section=view.locator('[data-pin="'+node+'"]').locator('xpath=ancestor::section[1]');
+      await button(section,'Explore '+child.title).click();
+      await view.getByRole('heading',{name:child.title,exact:true}).waitFor();
+      await button(view,'Zoom out').click();
+    }
+    await button(view,'Close map').click();
+    const evidence=card(desk).locator('.obj-evidence');
+    await evidence.locator('summary').click();
+    await evidence.getByRole('button').click();
+    const editor=desk.locator('[data-visual-tree]');
+    assert.equal(await editor.getByLabel('Tree name',{exact:true}).inputValue(),name);
+    const file=editor.locator('[data-vt-node="'+attached+'"] .mw-tree-evidence').first();
+    await button(file,'Open file').click();
+    const download=file.getByRole('link',{name:'Download original'});
+    assert.equal(await download.getAttribute('download'),doc);
+    assert.equal(await download.evaluate(async el=>(await fetch(el.href)).text()),content);
+    await button(editor,'Back').click();
+    await button(card(desk),'Edit tree').click();
+    await editor.getByLabel('Condition 2',{exact:true}).fill(changed);
+    await button(editor,'Save tree').click();
+    await button(card(desk),'Edit tree').waitFor();
+  }finally{await next.browser.close();}
+  assert.equal(rows.length,before.length);
+  assert.equal(saved.revision,pinned.revision+1);
+  assert.equal(saved.plan.objective,true);
+  assert.deepEqual(saved.plan.conditions.map(c=>c.id),pinned.plan.conditions.map(c=>c.id));
+  assert.equal(saved.plan.conditions[1].text,changed);
+  for(const key of ['evidenceLinks','steps','dependencies','note'])assert.deepEqual(saved.plan[key],pinned.plan[key]);
+  assert.deepEqual(linksToEngineering(),expected);
+  assert.deepEqual(engineering,original);assert.deepEqual(basics,originalBasics);
+  assert.equal(uploads.size,1);assert.equal(calls.length,0);
+  await page.reload();await open();await button(card(panel),'Edit tree').click();
+  assert.equal(await panel.getByLabel('Condition 2',{exact:true}).inputValue(),changed);
+  await click('Back');await button(card(panel),'Edit tree').waitFor();
+  console.log('PASS pinned objective, both supporting trees, original file and manual edit across browser sessions',width);
 }catch(e){console.log(page.url(),(await page.locator('body').innerText()).slice(-830));throw e}finally{await t.browser.close();}
 }

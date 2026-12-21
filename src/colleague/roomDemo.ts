@@ -342,6 +342,7 @@ export async function demoAnswer(
       { label: 'Use an existing tree', value: 'Tier meeting design' },
       { label: 'Work with Luna', value: question },
     ] }, words: 'In My work, choose + Add objective if the form is closed. Under Use an existing tree, choose Tier meeting design. ' +
+      'Choose Edit tree to make changes or View tree to follow linked trees. Evidence by branch opens the attached files. For a new objective enter the purpose and choose Start manually. ' +
       `Select Work with Luna and ask “${question}”` };
   }
   if (/\b(?:my work|gantt|action calendar|grade progress)\b/.test(s)) {

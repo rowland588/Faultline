@@ -259,6 +259,9 @@ describe('Luna audience demonstration', () => {
       { label: 'Work with Luna', value: 'Who tells the line what we decided?' },
     ]);
     expect(demo?.words).toContain('Select Work with Luna and ask');
+    expect(demo?.words).toContain('Choose Edit tree');
+    expect(demo?.words).toContain('Evidence by branch');
+    expect(demo?.words).toContain('Start manually');
     expect(invokeColleague).not.toHaveBeenCalled();
   });
   it('separates a completed action from established practice in the planner example',async()=>{

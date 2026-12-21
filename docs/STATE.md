@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Manual My work on the next visit · 21 December 2026
+
+At 390 px on f5de9a5d a new objective could only start manually after a failed draft request. A pinned tree required a detour via the map to edit. With a synthetic upload held open, saving stored a tree without evidence even though the file later arrived. Run luna-manual-study.mjs at both widths. Check the blocked save, scope and revision, the original downloaded bytes and both support links from a clean second session. Verify no assistant request. Keep #376 on hold and see #221 for deployment evidence.
+
 ## Manual tree editing · 21 December 2026
 
 Reproduced on 0a431911 at 390 and 1360 px. Back to editor unexpectedly opened the details form. A phone showed three rows of actions above a scrolling strip. Exercise Edit tree and Back from the saved list, a map and a new form in luna-manual-study.mjs. Check Keep editing and Discard changes before inserting Tier 2, then reopen the original file and both supporting trees. See #221 for release evidence. Keep automated tree changes on hold.

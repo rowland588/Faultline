@@ -5,6 +5,7 @@ export type TreeOrigin = {
   owner: string;
   client: string;
   id: string;
+  fromWork?: boolean;
   node: string;
   key: string;
 };
