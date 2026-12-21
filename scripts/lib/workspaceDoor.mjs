@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 export async function workspaceDoor(page,customer='Sample Bakery'){
   await page.locator(".ai-box:visible").first().waitFor();
   const button=page.locator('[data-luna-drawer]:visible .mw-open').last();
-  if(!await button.waitFor({state:'visible',timeout:1000}).then(()=>true,()=>false))await page.locator('[data-ai-chats]:visible').first().click();
+  // The menu toggles the desktop sidebar. A slow workspace button can still belong to an open sidebar.
+  const open=page.locator('[data-ai-slot="page"] > .ai-list:visible, [data-luna-drawer]:visible').first();
+  if(!await open.isVisible())await page.locator('[data-ai-chats]:visible').first().click();
   await button.click();
   const space=page.locator('dialog.mw-space');
   await space.waitFor();

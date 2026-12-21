@@ -135,6 +135,9 @@ export function WorkspaceLuna({reviewLink,showTree,draftStatus,checkpoint,storag
       if(proposal?.merge)return await composeHere();
       if(proposal){
         if(item?.dirty)return 'Save or discard the current draft before connecting trees.';
+        if(proposal.retry&&connection){
+          session.draft.connection=pendingConnection(rows,owner,client,connectionContext,connection.edge,proposal.retry);
+        }
         if(proposal.edge){
           session.draft.connection=pendingConnection(rows,owner,client,connectionContext,proposal.edge);
           if(!session.draft.connection)return 'Refresh the two saved trees before connecting them.';
@@ -346,7 +349,7 @@ export function WorkspaceLuna({reviewLink,showTree,draftStatus,checkpoint,storag
         {edition&&revisionChoice(edition)}
       </div>}
       {checkedScope!==fileScope?<p role="status">Checking saved sources…</p>:<TreeTalk opening={session.opening} design={reviewDesign} scope={area} compose={run} saving={saving||files===undefined} card={(send,disabled)=>
-        <>{connection&&<>
+        <>{connection&&!connection.retry&&<>
           <button type="button" className="mw-main" disabled={disabled} onClick={()=>{
             session.draft.connection=undefined;remember();reviewLink(connection.edge);
           }}>Review connection</button>

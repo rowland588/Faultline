@@ -54,7 +54,7 @@ export function dashboardCoverageKeys(results: readonly DataResult[]): Set<strin
     if (!quantityColumns.size && !r.result.derived?.length) continue;
     measures.forEach((m, index) => {
       if (m?.op !== 'count' && m?.op !== 'distinct') return;
-      if (!m.column || quantityColumns.has(m.column) || /(?:^|[ _-])(?:id|identifier|order|ticket)(?:$|[ _-](?:id|number|no)$)/i.test(m.column)) {
+      if (!m.column || quantityColumns.has(m.column) || /(?:^|[ _-])(?:id|identifier|order|ticket|job)(?:$|[ _-](?:id|number|no)$)/i.test(m.column)) {
         keys.add(r.id + '/' + index);
       }
     });

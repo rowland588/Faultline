@@ -197,7 +197,8 @@ describe('Luna audience demonstration', () => {
     if (!review) throw new Error('Expected a proposed connection');
     const reverse = 'Actually, the other way round';
     const cancel = 'Cancel that connection';
-    for (const words of [reverse, cancel]) {
+    const move = 'Actually use branch 1.2 instead';
+    for (const words of [reverse, move, cancel]) {
       expect(demoVoiceChoice(words)).toBe(true);
       expect((await demoAnswer(discussion, words))?.words).toContain('no proposed connection');
     }
@@ -210,9 +211,26 @@ describe('Luna audience demonstration', () => {
     ]);
     expect(swapped.words).toMatch(/Nothing has been saved.*Review connection.*Connect trees to save the link/);
     expect((await demoAnswer(swapped, reverse))?.analysis).toEqual(review.analysis);
+    const moved = await demoAnswer(swapped, move);
+    if (!moved) throw new Error('Expected a revised branch');
+    expect(moved.analysis?.rows).toEqual([
+      { label: 'Link below', value: 'Packaging reliability' },
+      { label: 'Branch', value: '1.2 · Check the wrapper after the next film change' },
+      { label: 'Supporting tree', value: 'Engineering' },
+      { label: 'Open on', value: 'Goal · Keep critical equipment available' },
+    ]);
+    expect(moved.words).toMatch(/Nothing has been saved.*Review connection.*Connect trees to save the link/);
+    const missing = await demoAnswer(moved, 'Use branch 9.7 instead');
+    expect(missing?.analysis).toEqual(moved.analysis);
+    expect(missing?.words).toContain('proposal is unchanged');
+    expect((await demoAnswer(moved, reverse))?.analysis?.rows[2]).toEqual({
+      label: 'Open on', value: '1.2 · Check the wrapper after the next film change',
+    });
+    expect((await demoAnswer(moved, cancel))?.words).toContain('cancelled the proposed connection');
     const cancelled = await demoAnswer(swapped, cancel);
     if (!cancelled) throw new Error('Expected the cancellation');
     expect(cancelled.words).toContain('cancelled the proposed connection. Nothing has been saved.');
+    expect((await demoAnswer(cancelled, move))?.words).toContain('no proposed connection');
     expect((await demoAnswer(cancelled, reverse))?.words).toContain('no proposed connection');
     expect(saveRoomArtifact).not.toHaveBeenCalled();
     expect(invokeColleague).not.toHaveBeenCalled();

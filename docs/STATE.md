@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## My work and customer review · 21 December 2026
+
+Revising a proposed connection to a numbered branch used to fall through to chat. Resolve the requested point against the current pair, with the original owner, customer, objective, branch and source revisions. An invalid choice keeps a clarification in the private draft with no link available for approval. Check both directions in luna-my-objective and try the example in the room demo. The browser helper now checks whether the sidebar is open independently of the workspace button loading. Controlled delay on the previous public bundle reproduced the helper closing an open sidebar.
+
+The MillReview Excel exercise exposed a job count on Overview next to stop minutes. Added the Job shorthand to existing identifier checks, preserving standalone measures and targets. See #221 for release results, including the separate limits on scripted replies and browser devices.
+
 ## Workbook dashboard from a reply · 21 December 2026
 
 The chat exporter now recognises a direct request for these results in either order. Check the weekly dashboard with its existing results and no further model turn. In the FMEA browser test run the clock between the two explicit deadlines. The live overdue rule correctly flagged the former future date on 21 December.

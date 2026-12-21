@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { runQuery, type Measure } from '../../workbook/query';
 import { readTiny } from '../../workbook/__tests__/tinyBook';
-import { dashboardGap, dashboardFinding } from '../dashboardAnalysis';
+import { dashboardGap, dashboardFinding, dashboardCoverageKeys } from '../dashboardAnalysis';
 import { dashboardStatuses } from '../dashboardTargets';
 import { reportHtml } from '../reportHtml';
 import type { Chart, ConvReport, DataResult } from '../outputs';
@@ -64,6 +64,42 @@ describe('Luna standalone HTML', () => {
     expect(card(await render(mixed,{'R1/0':{direction:'at-least',value:5}}),0)).not.toContain('data-secondary');
     const countOnly={...mixed,query:{measures:[{op:'count'}]},result:{...mixed.result,measures:['rows'],totals:[4]}};
     expect(card(await render(countOnly),0)).not.toContain('data-secondary');
+  });
+
+  it('keeps job identifiers with stop coverage unless the job count has its own brief or target', async () => {
+    const {store,p}=await readTiny({
+      Stops: [['Cell','Job','Minutes'],['Orion','A',18],['Orion','A',12],['Lyra','X',900],
+        ['Orion','B',0],['Orion','C',10],['Orion','C',25],['Orion','D',null],['Lyra','Y',100]],
+      Claims: [['Claim ID','Status'],['Q1','Initial'],['Q1','Review'],['Q8','Initial'],['Q9','Initial']],
+    },'MillReview.xlsx');
+    const brief: ConvReport={...report,sections:[
+      {id:'A',kind:'table',heading:'Orion',resultId:'S'},
+      {id:'B',kind:'table',heading:'Site claims',resultId:'C'},
+    ]};
+    const jobs: Measure={op:'distinct',column:'Job'};
+    const run=async (id:string,sheet:string,measures:Measure[]):Promise<DataResult>=>{
+      const filters=sheet==='Stops'?[{column:'Cell',op:'eq' as const,value:'Orion'}]:[];
+      const query={sheet,filters,measures};
+      return {id,title:sheet,at:1,source:{...result.source,sheet},query,result:await runQuery(store,p,query)};
+    };
+    const claims=await run('C','Claims',[{op:'distinct',column:'Claim ID'}]);
+    const stops=await run('S','Stops',[{op:'sum',column:'Minutes'},{op:'count',column:'Minutes'},jobs]);
+    expect(stops.result.totals).toEqual([65,5,4]);
+    expect(claims.result.totals).toEqual([3]);
+    const headlines=async (r:DataResult,targets?:import('../dashboardTargets').DashboardTargets)=>{
+      const html=await reportHtml({report:brief,dashboard:true,targets,printed:'Today',charts:new Map(),
+        results:new Map([['S',r],['C',claims]])}).text();
+      return [...html.matchAll(/<details class="metric-drill"([^>]*)><summary>.*?<strong>(.*?)<\/strong>/g)]
+        .filter(m=>!m[1].includes('data-secondary')).map(m=>m[2]).sort();
+    };
+    expect(await headlines(stops)).toEqual(['3','65']);
+    expect(await headlines(stops,{'S/2':{direction:'at-least',value:5}})).toEqual(['3','4','65']);
+    expect(await headlines(await run('S','Stops',[jobs]))).toEqual(['3','4']);
+    const coverage=(column:string)=>dashboardCoverageKeys([{...stops,query:{measures:[
+      {op:'sum',column:'Minutes'},{op:'distinct',column},
+    ]}}]);
+    expect(coverage('Job number').has('S/1')).toBe(true);
+    expect(coverage('Job type').has('S/1')).toBe(false);
   });
 
   it('retains the two-column headings for distinct batch codes and preserves a mixed form', async () => {

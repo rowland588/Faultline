@@ -1,5 +1,7 @@
 # Faultline — how work gets delivered here
 
+**21 December · Move a proposed link.** In My work and the room demo try “Actually use branch 1.2 instead” after “Join those two”. Keep the other endpoint and current objective intact. Check both directions with luna-my-objective. Run reportHtml.test.ts for job counts alongside downtime.
+
 **21 December · Correct a proposed connection.** After “Join those two”, try “Actually, the other way round” in My work or the room demo. Keep the selected branches with their trees. “Cancel that connection” clears the proposal. Only Connect trees saves it. Run luna-my-objective and luna-stream-reading.
 
 **20 December · My work.** Pin any live Lever Tree for this customer, including one in a workstream. Keep the original ID and kind. Open the objective chat to build with Luna. Workstreams and dates holds private planning. Use “Show my objectives” in the room demo. Try “Compare the Engineering and Packaging reliability Lever Trees” then “Join those two”. Check the proposed direction before connecting them. In chat, file a saved document in private Evidence only on request and review a proposed link on the Strategy map before saving.

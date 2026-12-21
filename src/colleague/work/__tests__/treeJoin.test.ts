@@ -166,6 +166,86 @@ describe('Correcting a proposed tree connection in the same discussion',()=>{
     expect(correctConnection('Cancel that connection',reopened)?.edge).toBeUndefined();
     expect(rows).toEqual(before);
   });
+  // Both trees contain 1.2. A nested 1.1.1 comes first in the displayed outline.
+  const twins=[a,b].map(({id,title})=>row(id,title,{steps:[
+    {id:'s'+id,condition:'c'+id,what:'Log the issue'},
+    {id:'detail'+id,condition:'c'+id,parent:'s'+id,what:'Mark the line'},
+    {id:'return'+id,condition:'c'+id,what:'Report back'}
+  ]}));
+  const change='Actually use branch 1.2 instead';
+  const review=join(words,twins);
+  const pointer=review?.edge&&pendingConnection(twins,'me','site',ctx,review.edge);
+  const initial=reviewedConnection(twins,'me','site',done,pointer);
+  const moved={...goals,branch:'returna',focus:'sb'};
+  it('moves just the requested endpoint, then reopens for a further correction',()=>{
+    const before=structuredClone(twins);
+    const result=correctConnection(change,initial);
+    expect(result?.edge).toEqual(moved);
+    expect(result?.message).toContain('Shift basics (1.2)');
+    expect(result?.message).toContain('Quality (1.1)');
+    const next=result?.edge&&pendingConnection(twins,'me','site',done,result.edge);
+    const after={...done,history:[...done.history,'You · '+change,'Luna · '+result?.message]};
+    const reopened=reviewedConnection(twins,'me','site',after,structuredClone(next));
+    expect(reopened?.edge).toEqual(moved);
+    expect(reviewedConnection(twins,'me','site',after,pointer)).toBeUndefined();
+    expect(correctConnection('Change the supporting branch to 1.2',reopened)?.edge).toEqual({...moved,focus:'returnb'});
+    expect(correctConnection('Put it under 1.1 instead',reopened)?.edge).toEqual({...moved,branch:'sa'});
+    expect(correctConnection('Use the goal instead',reopened)?.edge).toEqual({...moved,branch:'purpose'});
+    expect(twins).toEqual(before);
+    expect(initial?.edge).toEqual({...goals,branch:'ca',focus:'sb'});
+  });
+  it('cannot retarget stale, cancelled or foreign proposals even when the same numbers exist',()=>{
+    const cancelled={...done,history:[...done.history,'You · Cancel','Luna · Connection cancelled. The map is unchanged.']};
+    for(const old of [
+      reviewedConnection(twins,'me','site',cancelled,pointer),
+      reviewedConnection(twins.map(t=>({...t,customer:'other'})),'me','other',done,pointer),
+      reviewedConnection(twins.map(t=>({...t,owner_id:'another'})),'another','site',done,pointer),
+      ...twins.map(source=>reviewedConnection(twins.map(t=>t===source?{...t,revision:4}:t),'me','site',done,pointer))
+    ]){
+      expect(old).toBeUndefined();
+      const result=correctConnection(change,old);
+      expect(result?.edge).toBeUndefined();
+      expect(result?.message||'').not.toMatch(/Shift basics|Quality/);
+    }
+  });
+  it('checks map conflicts and refuses approval or unrelated requests as corrections',()=>{
+    for(const link of [moved,{...goals,parent:'b',child:'a'}]){
+      const cfg={links:[link]};
+      const result=correctConnection(change,initial,cfg);
+      expect(result?.edge).toBeUndefined();
+      expect(result?.message).toMatch(/already linked|loop/);
+      expect(cfg.links).toEqual([link]);
+    }
+    for(const phrase of ['Approve it','Use branch 1.2 and save','Don’t use branch 1.2',
+      'Use branch 1.2 or 1.1','Use branch 1.2 for the whiteboard']){
+      expect(correctConnection(phrase,initial)?.edge).toBeUndefined();
+    }
+  });
+  it('keeps an invalid number open only for clarification and checks both sources again',()=>{
+    const invalid='Use branch 9.4 instead';
+    const result=correctConnection(invalid,initial);
+    expect(result?.edge).toBeUndefined();
+    expect(result?.retry).toBe(true);
+    const retry=initial&&pendingConnection(twins,'me','site',done,initial.edge,true);
+    const after={...done,history:[...done.history,'You · '+invalid,'Luna · '+result?.message]};
+    const reopened=reviewedConnection(twins,'me','site',after,structuredClone(retry));
+    expect(reopened?.retry).toBe(true);
+    expect(correctConnection('Approve it',reopened)?.edge).toBeUndefined();
+    expect(correctConnection('1.2',reopened)?.edge).toEqual(moved);
+    const missing='Change the supporting branch to 9.4';
+    const result2=correctConnection(missing,initial);
+    const pending=initial&&pendingConnection(twins,'me','site',done,initial.edge,result2?.retry);
+    const asked={...done,history:[...done.history,'You · '+missing,'Luna · '+result2?.message]};
+    const other=reviewedConnection(twins,'me','site',asked,pending);
+    expect(correctConnection('1.2',other)?.edge).toEqual({...goals,branch:'ca',focus:'returnb'});
+    expect(correctConnection(change,reopened)?.edge).toEqual(moved);
+    expect(reviewedConnection(twins,'me','site',after,pointer)).toBeUndefined();
+    expect(reviewedConnection(twins,'me','site',{...after,history:[...after.history.slice(0,-1),'Luna · Approved']},retry)).toBeUndefined();
+    for(const changed of twins){
+      const fresh=twins.map(t=>t===changed?{...t,revision:4}:t);
+      expect(reviewedConnection(fresh,'me','site',after,retry)).toBeUndefined();
+    }
+  });
   it('checks both trees, both endpoints, the thread and the most recent response before displaying a review',()=>{
     expect(ref).toBeDefined();
     for(const key of ['a','b']){
