@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Manual client review across editions · 21 December 2026
+
+On 0a431911 a second browser changed a saved tree while the approved window stayed open. The old save was refused, yet the form offered an impossible retry. Panning the A3 moved the agreement control 634 px off the left edge at 390. An open agreement draft on a workstream-only review was visible in print. Exercise `luna-review-edition.mjs` with two synthetic sessions, the original snapshot, explicit copy and fallback, fresh approval against a retained condition ID and both PDFs. The editor still keeps filed forms private. See #221 for release evidence.
+
 ## Insert at the chosen place · 21 December 2026
 
 On c19cba8e the visual tree appended a condition or sibling even when started from the middle. Use the current condition or step as the insertion point and retain existing IDs. In `luna-manual-study.mjs` check the order on save, both supporting tree routes and the original evidence. Exclude Tier 2 reviews in the client selection, then check the preview, A3 PDF and presentation. In `luna-visual-tree.mjs` check nested siblings, Enter and Undo. See #221 for release and published checks.

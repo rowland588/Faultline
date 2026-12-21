@@ -5,7 +5,7 @@ import {branchRows} from './branches';
 import {branchLabels} from './branches';
 import {drawSheet} from './Sheet';
 import {Ear,joinWords,recognitionOf,troubleSaid} from '../../tools/talk/hearing';
-import type {Stream} from './tracker';
+import {WorkRevisionConflict,type Stream} from './tracker';
 
 // Only the chosen step text crosses into the meeting, never its id or private context.
 export function supportText(rows:Stream[],row:Stream){
@@ -63,6 +63,7 @@ export function present(client:string,items:ReturnType<typeof approved>,save:(ti
   };
   add('style',`
     body{background:#f0f7fa;color:#112d42;font:18px/1.5 system-ui;max-width:960px;margin:auto;padding:5vw;overflow-wrap:anywhere}
+    @media print{details,button{display:none}}
     header,small{font-weight:700;color:#007672}
     h1,h2{margin:.35em 0;line-height:1.18;letter-spacing:-.03em}
     article{padding:24px;margin:20px 0;background:white;border-radius:18px;border-left:5px solid #11868b}
@@ -72,12 +73,13 @@ export function present(client:string,items:ReturnType<typeof approved>,save:(ti
   else add('style',`
     body{max-width:none;padding:0;margin:0;background:#faf8f4}
     article{padding:0;margin:0;background:#faf8f4;border:0}
-    article>svg{display:block;width:100%;height:calc(100dvh - 64px)}
+    .review-sheet>svg{display:block;width:100%;height:calc(100dvh - 64px)}
     article>section,article>details,article>p,article>h2,article>small{max-width:940px;margin:auto;padding:8px 20px}
     article>details:not([open]){padding:0 155px 0 16px}
+    @media screen{body{padding-bottom:72px}}
     body>button{position:fixed;bottom:6px;right:10px;font-size:14px}
-    @media(max-width:700px){article{overflow-x:auto}article>svg{min-width:1040px;height:auto}}
-    @media print{@page{size:A3 landscape;margin:0}details,button{display:none}article>svg{height:100vh}}
+    @media screen and (max-width:700px){.review-sheet{overflow-x:auto}.review-sheet>svg{min-width:1040px;height:auto}}
+    @media print{@page{size:A3 landscape;margin:0}.review-sheet>svg{height:100vh}}
   `,d.head);
   add('style',`
     details{margin-top:16px}summary{cursor:pointer;min-height:44px;padding:8px 0;color:#086875;font-weight:600}
@@ -86,13 +88,37 @@ export function present(client:string,items:ReturnType<typeof approved>,save:(ti
     label{font-size:15px;font-weight:600}
   `,d.head);
   let ear:Ear|undefined;
+  const keepDraft=(box:HTMLElement,draft:string)=>{
+    box.replaceChildren();
+    const summary=add('summary','Unsaved agreement',box);
+    const message=add('p','This plan changed elsewhere. Copy the agreement before ending this review. Reopen My work and check the latest plan before saving.',box);
+    message.setAttribute('role','alert');
+    const field=d.createElement('textarea');
+    field.readOnly=true;field.rows=4;field.value=draft;
+    field.setAttribute('aria-label','Unsaved agreement text');
+    box.append(field);
+    const copy=add('button','Copy agreement',box);
+    const status=add('p','',box);status.setAttribute('role','status');
+    copy.onclick=async()=>{
+      try{
+        await view.navigator.clipboard.writeText(draft);
+        status.textContent='Copied. The agreement is still unsaved.';
+      }catch{
+        field.focus();field.select();
+        status.textContent='Text selected. Use Copy on your device.';
+      }
+    };
+    summary.focus();
+  };
   let finished=false;
   const stop=()=>{finished=true;ear?.abort();ear=undefined;};
   view.addEventListener('pagehide',stop,{once:true});
   for(const item of items){
     const card=add('article','');
     if(item.outcome){
-      card.append(drawSheet(d,client,item));
+      const sheet=add('div','',card);
+      sheet.className='review-sheet';
+      sheet.append(drawSheet(d,client,item));
       if(item.situation)add('p','Where we are now · '+item.situation,card);
     }else{add('small',item.status,card);add('h2',item.title,card);}
     if(item.supports)add('p','Supports · '+item.supports,card);
@@ -166,8 +192,17 @@ export function present(client:string,items:ReturnType<typeof approved>,save:(ti
         const line=[words,owner,day,owner?'Open':'Update'].filter(Boolean).join(' · ');
         card.insertBefore(add('p',branch>=0?item.branches[branch].condition+' · '+line:line,card),box);
         clear();info.textContent='Saved in My Work.';box.removeAttribute('open');
-      }catch{info.textContent='Save not confirmed. Reopen My Work to check before retrying.';}
-      finally{lock(false);}
+      }catch(error){
+        if(finished)return;
+        if(error instanceof WorkRevisionConflict){
+          // A newer edition may have different conditions. Never retry against it automatically.
+          const draft=[item.title,branch>=0?item.branches[branch].condition:'',words,owner,day].filter(Boolean).join(' · ');
+          keepDraft(box,draft);
+          return;
+        }
+        info.textContent='Save not confirmed. Reopen My Work to check before retrying.';
+      }
+      lock(false);
     };
   }
   add('button','End review').onclick=()=>{stop();d.body.replaceChildren();add('p','Review ended');};
