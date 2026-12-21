@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Saved visual trees · 21 December 2026
+
+**Lever Trees → Open visual tree** shows whether the tree is new, has unsaved changes, is saved in Lever Trees, or appears in My objectives. **Tree options → Delete Lever Tree** names the saved tree and explains what stays in place. Choose **Keep Lever Tree** to cancel. After confirmation, restore the same record under **Lever Trees → Deleted Lever Trees**. Unsaved changes must be saved or cancelled first. **Unpin** in My work only hides the objective. No print or presentation changes.
+
 ## My work and chat · 21 December 2026
 
 If a proposed link expires, Refresh workspace keeps the message. Sending the retained branch change now checks what that number means on the current tree. Name both trees and the branch for a fresh proposal. Review the direction in the Strategy map before saving. The room example explains the same recovery after choosing 1.2.

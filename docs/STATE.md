@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Visual editor basics · 21 December 2026
+
+Rowland asked for simple, predictable controls and a pause on speed work and automatic tree construction. Hold #376 separately. The visual editor now uses the same named confirmation and reversible storage as the list. New trees and unsaved edits do not expose removal. Restore rows are grouped under the tree name. Check the fictional standalone and embedded cases in luna-my-objective and the existing Edit a saved tree room example. Record release and browser results in #221. No production customer record operations.
+
 ## Conversation and revised tree branches · 21 December 2026
 
 On fbea3ff2 changing the order of Engineering steps, refreshing and resending “Use branch 1.1 instead” went to the model with no valid proposal. In My work, check the original turn and scope before using current, accessible rows to explain the number. Require a new explicit request and review. In luna-my-objective, insert a new 1.1 while a second connection is being discussed. The earlier saved link must retain its IDs and the model call count must stay fixed.

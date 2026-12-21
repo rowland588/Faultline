@@ -431,7 +431,7 @@ export async function demoAnswer(
       {label:'Request',value:'Add a weekly spares check to branch 1 on the Engineering Lever Tree.'},
       {label:'Proposed step',value:'Engineering checks critical spares against physical stock each week.'},
       {label:'Review',value:'Confirm the tree and wording. Say “save the changes” to update the existing tree.'}
-    ]},words:'Start in workspace chat. Name the tree, branch and change. Review the private proposal before saving. This example changes no records.'};
+    ]},words:'Start in workspace chat. Name the tree, branch and change. Review the private proposal before saving. In the visual editor, Tree options lets you move a saved tree to Deleted Lever Trees. Restore it there. This example changes no records.'};
   }
   if (/\border economics\b/.test(s)) {
     const brief='900 crates per week. 20 washing hours per week. We charge £2 per accepted crate and need 40p contribution per accepted crate.';

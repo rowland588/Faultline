@@ -83,6 +83,8 @@ describe('Luna audience demonstration', () => {
     expect(demoVoiceChoice(words)).toBe(true);
     const answer=await demoAnswer(startDemo(),words);
     expect(answer?.analysis?.rows[0].value).toContain('Critical spares are available when needed');
+    expect(answer?.words).toContain('Tree options');
+    expect(answer?.words).toContain('Deleted Lever Trees');
     expect(answer?.words).toContain('before saving');
   });
   it('calculates the decision thresholds in the room',async()=>{
