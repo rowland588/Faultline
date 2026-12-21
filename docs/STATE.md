@@ -2,7 +2,7 @@
 
 ## Interrupted branch attachments · 21 December 2026
 
-On d5efcf1e, reselecting the same text file after a lost storage confirmation created two blobs. After a lost Evidence response it created two blobs and two filings. The explicit retry keeps one upload ID while the branch stays open. Exercise luna-manual-study.mjs for both faults, read access refused, changed bytes, exact download after re-pinning and a second browser. See #221 for release evidence. Keep new AI work paused.
+On d5efcf1e, reselecting the same text file after a lost storage confirmation created two blobs. After a lost Evidence response it created two blobs and two filings. The explicit retry keeps one upload ID while the branch stays open. Exercise luna-manual-study.mjs for both faults, read access refused, changed bytes, exact download after re-pinning and a second browser. See #221 for release evidence. Keep new AI work paused. The same gate exposed a location picker showing lines before customer scope resolved. Run luna-area-study.mjs to check even transient choices and luna-projects.mjs for the saved chat’s destination after moving it. No PDF change.
 
 ## Manual My work on the next visit · 21 December 2026
 

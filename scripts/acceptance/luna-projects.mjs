@@ -194,6 +194,11 @@ if (await page.locator('[data-luna-folder-back]').count()) await page.locator('[
 await page.locator('[data-conv-more="luna-c-loose"]').click();
 await page.locator('select[aria-label="Move “Loose chat” to project"]').selectOption('luna-p-a');
 await page.locator('[data-luna-folder-name]').waitFor({ timeout: 8000 });
+// The folder heading can render before the updated chat list is read.
+await page.locator('[data-luna-chats] [data-conv="luna-c-loose"]').waitFor({ timeout: 8000 });
+ok((await t.words('[data-luna-folder-name]')) === 'Packing week', '7 the chosen folder opens');
+const moved = await page.evaluate(async () => (await import('/src/db.ts')).getStudy('luna-c-loose'));
+ok(moved?.facts.folderId === 'luna-p-a', '7 the chat is saved against the chosen workspace');
 ok((await page.locator('[data-luna-chats] [data-conv="luna-c-loose"]').count()) === 1, '7 moving a chat puts it in the chosen workspace');
 await openLunaSection(page, 'library');
 await page.locator('[data-luna-library] [data-luna-file="Loose workbook"]').waitFor({ timeout: 8000 }).catch(() => {});
