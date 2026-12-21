@@ -121,10 +121,23 @@ export async function downloadEvidence(owner:string,client:string,item:Finding){
   if(!file||!mime||!/^[0-9a-f-]{36}$/.test(file.id)||item.key!=='upload|'+file.id)throw Error('File unavailable.');
   const db=await storage({owner,client});
   const {data,error}=await db.download(owner+'/'+file.id);
-  if(!data||error||data.size!==file.size||(await activeClientNow()).client!==client)throw Error('File unavailable.');
+  if(!data||error||data.size!==file.size)throw Error('File unavailable.');
+  await storage({owner,client});
   return new Blob([data],{type:mime});
 }
-export function Original({owner,client,item}:Account & {item:Finding}){
+const fileSize=(bytes:number)=>bytes<1024?bytes+' bytes':bytes<1048576?Math.ceil(bytes/1024)+' KB':(bytes/1048576).toFixed(2)+' MB';
+
+async function checkFiling(account:Account,item:Finding){
+  const rows=await loadCollections(account.owner,account.client);
+  const matches=findCollection(rows,evidence)?.plan.collection?.entries.filter(f=>f.key===item.key);
+  if(matches?.length!==1||matches[0].at!==item.at||matches[0].name!==item.name||
+    !item.file||matches[0].file?.id!==item.file.id||matches[0].file.name!==item.file.name||
+    matches[0].file.size!==item.file.size)throw Error();
+  await storage(account);
+}
+
+export function Original({owner,client,item,link}:Account & {item:Finding;link?:()=>void}){
+  const [sample,preview]=useState('');
   const [url,set]=useState('');
   const [error,fail]=useState('');
   const [busy,wait]=useState(false);
@@ -139,15 +152,22 @@ export function Original({owner,client,item}:Account & {item:Finding}){
       <StudyReview receipt={item.receipt}/>
       {item.receipt.rows.map(r=><p key={r.run}><b>Row {r.run}</b> · {r.cells.map((s,i)=>item.receipt?.columns[i]+' '+(s||'—')).join(' · ')}</p>)}
     </details>}
-    <small>{file.name} · {(file.size/1048576).toFixed(2)} MB</small>
+    <small>{file.name} · {fileSize(file.size)}</small>
     {url?<>{mime.startsWith('image/')?<><img alt={file.name} src={url}/><MarkPhoto src={url}/></>:mime.startsWith('video/')?<video controls playsInline src={url}/>:null}
+      {link&&sample&&<pre>{sample}</pre>}
       <a download={file.name} href={url}>Download original</a>{' '}
       <button type="button" onClick={()=>set('')}>Close file</button>
+      {link&&<button type="button" className="mw-main" onClick={link}>Link this file</button>}
     </>:<button type="button" disabled={busy} onClick={async()=>{
       wait(true);fail('');
       try{
         const data=await downloadEvidence(owner,client,item);
-        if(live.current)set(URL.createObjectURL(data));
+        const text=link&&mime.startsWith('text/')?await data.slice(0,2048).text():'';
+        if(link)await checkFiling({owner,client},item);
+        if(live.current){
+          preview(text&&data.size>2048?text+'…':text);
+          set(URL.createObjectURL(data));
+        }
       }catch{fail('File unavailable. Check your connection and reopen Evidence.');}
       finally{wait(false);}
     }}>{busy?'Opening…':'Open file'}</button>}
@@ -155,7 +175,12 @@ export function Original({owner,client,item}:Account & {item:Finding}){
   </div>;
 }
 
-export function TreeEvidence({owner,client,plan,patch,node,openSource,attaching}:Account & {attaching?:(active:boolean)=>void;openSource?:((href:string,node:string,key:string)=>void)|null;plan:Plan;patch:(p:Partial<Plan>)=>void;node:string}){
+type BranchProps=Account & {attaching?:(active:boolean)=>void;openSource?:((href:string,node:string,key:string)=>void)|null;plan:Plan;patch:(p:Partial<Plan>)=>void;node:string};
+export function TreeEvidence(props:BranchProps){
+  return <BranchEvidence key={JSON.stringify([props.owner,props.client,props.node])} {...props}/>;
+}
+function BranchEvidence({owner,client,plan,patch,node,openSource,attaching}:BranchProps){
+  const [choice,choose]=useState('');
   const [files,set]=useState<Finding[]>([]);
   const [error,fail]=useState('');
   const [busy,wait]=useState(false);
@@ -183,6 +208,41 @@ export function TreeEvidence({owner,client,plan,patch,node,openSource,attaching}
   };
   const loadId=useRef(0);
   const update=(keys:string[])=>patch({evidenceLinks:{...plan.evidenceLinks,[node]:keys}});
+  // Keep the number stable when a namesake is already linked.
+  const names=new Map<string,Finding[]>();
+  for(const f of files){
+    const name=f.name.trim().toLowerCase();
+    const group=names.get(name)??[];
+    group.push(f);
+    names.set(name,group);
+  }
+  const ambiguous=(f:Finding)=>(names.get(f.name.trim().toLowerCase())?.length??0)>1;
+  const label=(f:Finding)=>{
+    const group=names.get(f.name.trim().toLowerCase());
+    if(!group||group.length<2)return f.name;
+    const filed=new Date(f.at).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'});
+    return (group.indexOf(f)+1)+' of '+group.length+' · '+f.name+' · '+filed+' · '+(f.file?fileSize(f.file.size):f.kind);
+  };
+  const candidate=files.find(f=>f.key===choice&&!ids.includes(f.key));
+  const confirm=useRef<((item:Finding)=>void)|null>(null);
+  useLayoutEffect(()=>{
+    confirm.current=item=>{
+      if(item!==candidate)return;
+      update([...ids,item.key]);
+      choose('');
+    };
+    return ()=>{confirm.current=null;};
+  });
+  const link=async(item:Finding)=>{
+    if(busy)return;
+    wait(true);attaching?.(true);fail('');
+    try{
+      await checkFiling({owner,client},item);
+      confirm.current?.(item);
+    }catch{
+      choose('');fail('Could not confirm this file. Reopen Evidence and check the original.');
+    }finally{wait(false);attaching?.(false);}
+  };
   const load=async()=>{
     const request=++loadId.current;
     try{
@@ -193,10 +253,10 @@ export function TreeEvidence({owner,client,plan,patch,node,openSource,attaching}
       set((findCollection(rows,evidence)?.plan.collection?.entries||[]).filter(f=>f.file||available.has(f.key)||!!filedMaterial(f)));fail('');
     }catch{if(request===loadId.current)fail('Could not load saved evidence. Reopen to retry.');}
   };
-  return <details className="mw-tree-evidence" onToggle={e=>{if(e.currentTarget.open)void load();}}>
+  return <details className="mw-tree-evidence" onToggle={e=>{choose('');if(e.currentTarget.open)void load();}}>
     <summary>Evidence ({ids.length})</summary>
     <small>Private. Save the {node==='work'?'workstream':'tree'} to keep links. Files stay in Evidence.</small>
-    <Upload key={JSON.stringify([owner,client,node])} retryable owner={owner} client={client} pending={active=>{wait(active);attaching?.(active);}} done={item=>{
+    <Upload retryable owner={owner} client={client} pending={active=>{if(active)choose('');wait(active);attaching?.(active);}} done={item=>{
       fail('');
       set(old=>[...old.filter(f=>f.key!==item.key),item]);
       if(!ids.includes(item.key))update([...ids,item.key]);
@@ -206,7 +266,7 @@ export function TreeEvidence({owner,client,plan,patch,node,openSource,attaching}
     {ids.map(id=>{
       const item=files.find(f=>f.key===id);
       const snapshot=item&&filedMaterial(item);
-      return <div key={id}><b>{item?.name||'Linked evidence'}</b>
+      return <div key={id}><b>{item?label(item):'Linked evidence'}</b>
         {item?.excerpt&&<p>{item.excerpt}</p>}
         {snapshot&&<details><summary>Open filed edition</summary>
           {snapshot.pages.map((page,i)=><article key={i}>
@@ -220,8 +280,17 @@ export function TreeEvidence({owner,client,plan,patch,node,openSource,attaching}
         {item?.file&&<Original item={item} owner={owner} client={client}/>}
         <button type="button" disabled={busy} onClick={()=>update(ids.filter(x=>x!==id))}>Unlink</button></div>;
     })}
-    {files.some(f=>!ids.includes(f.key))&&<select aria-label="Link existing evidence" value="" disabled={busy} onChange={e=>{
-      if(e.target.value)update([...ids,e.target.value]);
-    }}><option value="">Link existing evidence</option>{files.filter(f=>!ids.includes(f.key)).map(f=><option key={f.key} value={f.key}>{f.name}</option>)}</select>}
+    {files.some(f=>!ids.includes(f.key))&&<select aria-label="Link existing evidence" value={choice} disabled={busy} onChange={e=>{
+      const item=files.find(f=>f.key===e.target.value);
+      if(item?.file&&ambiguous(item)){choose(item.key);return;}
+      choose('');
+      if(item)update([...ids,item.key]);
+    }}><option value="">Link existing evidence</option>{files.filter(f=>!ids.includes(f.key)).map(f=><option key={f.key} value={f.key}>{label(f)}</option>)}</select>}
+    {candidate&&<fieldset className="mw-check-file" disabled={busy}>
+      <legend>Check before linking</legend>
+      <p>{label(candidate)}</p>
+      <Original key={candidate.key} owner={owner} client={client} item={candidate} link={()=>void link(candidate)}/>
+      <button type="button" onClick={()=>choose('')}>Cancel</button>
+    </fieldset>}
   </details>;
 }
