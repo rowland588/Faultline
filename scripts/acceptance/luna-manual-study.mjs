@@ -154,6 +154,14 @@ try{
   check='original';
   await button(branch,'Retry upload').click();
   await branch.getByText(doc,{exact:true}).first().waitFor({timeout:18000});
+  // Undo the link only. The filed original must still be available without uploading again.
+  await click('Undo');
+  console.log('After first Undo',await branch.locator('summary').innerText());
+  assert.equal(await button(branch,'Unlink').count(),0);
+  assert.equal(collections[0].plan.collection.entries.length,1);
+  assert.equal(await firstCondition.inputValue(),'Each issue has an owner');
+  await branch.getByLabel('Link existing evidence').selectOption('upload|'+[...uploads.keys()][0]);
+  await button(branch,'Unlink').waitFor();
   await branch.locator('summary').click();await click('Save tree');
   await button(panel,name).waitFor();
   const saved=rows.find(x=>x.title===name);
@@ -841,6 +849,45 @@ try{
     assert.equal(await usePhoto.count(),0);assert.equal(await keepFile.count(),1);
     await button(review,'Forget this local copy').click();
     console.log('PASS current numbering distinguishes identical steps with separate evidence',saved.id,movedId,attached);
+    // File one of two identically named gauges on a nested step, then insert
+    // a sibling with the same wording. The existing step keeps the original.
+    await click('Branch from 1.1');
+    await focus.fill('Read gauge');await focus.press('Enter');
+    assert.equal(await focus.getAttribute('aria-label'),'Step 1.1.2');
+    await focus.fill('Confirm reading');
+    const nestedId=await focus.evaluate(el=>el.closest('[data-vt-node]').dataset.vtNode);
+    const child=panel.locator('[data-vt-node="'+nestedId+'"]');
+    const gauge=child.locator('.mw-tree-evidence');
+    const childText=child.getByRole('textbox',{name:/^Step /});
+    await gauge.locator('summary').click();
+    await gauge.getByLabel('Link existing evidence').selectOption(blue.key);
+    const candidate=gauge.getByRole('group',{name:'Check before linking'});
+    await button(candidate,'Open file').click();
+    assert.deepEqual(await readBytes(candidate),[...uploads.get(blue.file.id)]);
+    await button(candidate,'Link this file').click();await button(gauge,'Unlink').waitFor();
+    await click('Save tree');await button(updated,'Edit tree').click();
+    const beforeInsert=structuredClone(saved);
+    assert.deepEqual(beforeInsert.plan.evidenceLinks[nestedId],[blue.key]);
+    await click('Add below 1.1.1');
+    assert.equal(await focus.getAttribute('aria-label'),'Step 1.1.2');
+    await focus.fill('Confirm reading');
+    const insertId=await focus.evaluate(el=>el.closest('[data-vt-node]').dataset.vtNode);
+    assert.equal(await childText.getAttribute('aria-label'),'Step 1.1.3');
+    await gauge.locator('summary').click();await button(gauge,'Unlink').click();
+    await click('Undo');
+    await button(gauge,'Unlink').waitFor();
+    assert.equal(await childText.getAttribute('aria-label'),'Step 1.1.3');
+    await click('Save tree');await button(updated,'Edit tree').waitFor();
+    const kids=saved.plan.steps.filter(s=>s.parent===movedId);
+    assert.deepEqual(kids.map(s=>s.id).slice(1),[insertId,nestedId]);
+    assert.deepEqual(saved.plan.steps.filter(s=>s.id!==insertId),beforeInsert.plan.steps);
+    assert.deepEqual(saved.plan.evidenceLinks,beforeInsert.plan.evidenceLinks);
+    assert.deepEqual(collections,beforeRecovery);assert.deepEqual(sameName,untouched);
+    await page.reload();await open();await button(updated,'Edit tree').click();
+    assert.equal(await childText.getAttribute('aria-label'),'Step 1.1.3');
+    await gauge.locator('summary').click();await button(gauge,'Open file').click();
+    assert.deepEqual(await readBytes(gauge),[...uploads.get(blue.file.id)]);
+    console.log('PASS nested sibling shifted, retained exact Gauge.png',nestedId,blue.file.id);
     assert.equal(calls.length,0);
     console.log('PASS renamed tree, moved file, retained draft and divergent edit protected',saved.id,second);
   }

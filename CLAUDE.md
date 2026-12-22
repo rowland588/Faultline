@@ -1,5 +1,7 @@
 # Faultline — how work gets delivered here
 
+**22 Dec · Undo and failed cells.** Run the existing manual study and weekly dashboard journeys. Check the first attachment can be undone and linked again without another upload, and Undo of Unlink after an insertion restores the correct Gauge.png. Require the original board and both bindings unchanged if the second correction has Excel errors or uncached formulas. Exercise “Show my objectives” and “Show the kiln dashboard”. See #221.
+
 **22 Dec · Reviewing changes.** Exercise “Show my objectives” and “Show the kiln dashboard”. Match duplicate steps by the current condition and number, save one and reopen the evidence. Check mixed percentage and text corrections against the unchanged dashboard and conversation before submitting the clean pair. Use existing manual study and weekly dashboard acceptance paths. See #221 for release evidence.
 
 **22 Dec · Repeated conflicts and date definitions.** Exercise “Show my objectives” and “Show the kiln dashboard”. Check the moved step, photo and the remaining wording in luna-manual-study.mjs. Check the rejected Dispatch date correction and subsequent valid batch in luna-weekly-dashboard.mjs. Published results belong in #221.

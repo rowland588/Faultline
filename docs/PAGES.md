@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Undoing an evidence link
+
+In My work → Edit tree, Undo after the first attachment returns the branch to Evidence (0). The original stays in Evidence. Choose Link existing evidence to attach it again. Undo after Unlink restores the association. A new sibling can change a step number while the linked document follows the original step. Saving the tree does not approve documents for a client. The A3 still includes only selected content.
+
+Update dashboard keeps the saved view and printout if a corrected workbook has more Excel errors or formulas without saved results in a numeric sum. Open the named sheet in Excel, correct the cells, recalculate, save and retry the files together.
+
 ## Choosing a step after a conflict
 
 In My work → Edit tree → Review my wording, compare the current step number and condition above each pair of texts. Tick only the step to recover, apply and Save tree. Reordering keeps the link by identity. A different parent still needs manual review. The heading is private and adds nothing to the A3 or client view.

@@ -149,7 +149,13 @@ export function VisualTree({base,wordingKept,reviewed,fromForm,saveBranch,return
     })}</ul>;
   };
   const distance=(t:React.TouchList)=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
-  const revert=()=>{patch({obstacles:undefined,grades:undefined,dependencies:undefined,...undo[undo.length-1]});setUndo(undo.slice(0,-1));setFold([]);};
+  const revert=()=>{
+    // patch merges fields. The snapshot before the first link has no
+    // evidenceLinks key, so clear the association explicitly. Files stay filed.
+    patch({obstacles:undefined,grades:undefined,dependencies:undefined,evidenceLinks:undefined,...undo[undo.length-1]});
+    setUndo(undo.slice(0,-1));
+    setFold([]);
+  };
   const options=useRef<HTMLDetailsElement>(null);
   const confirm=useRef<HTMLDialogElement>(null);
   const closeTools=()=>{if(options.current)options.current.open=false;};
