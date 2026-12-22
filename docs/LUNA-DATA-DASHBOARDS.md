@@ -1,5 +1,9 @@
 # Luna dashboards from the business’s own files
 
+## Reporting dates · 22 December 2026
+
+When adding weeks or correcting a dated delivery, keep the date heading on each dashboard sheet. Reordering sheets and columns or changing case and spacing is fine. A different heading can change the meaning of the measure even if the same days and lines are present. Check the export before proceeding. The heading check cannot detect a change of definition behind an unchanged label.
+
 ## Coverage under production headings · 22 December 2026
 
 A correction can retain every date and still omit a line on one day. Use the same site and line headings as the operations review when checking complete recorded combinations. Prefer a literal site column when present. Each distinct line heading with data on every row is a separate key. If a production line feeds two packing lines, check both pairings for each recorded day. This check requires one complete date column and cannot prove completeness for ambiguous headings, unrecorded events or omitted individual rows in a retained group.

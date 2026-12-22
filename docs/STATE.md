@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Saving part of a recovered tree and correcting production dates · 22 December 2026
+
+Review recovered wording against the full path to each step. Keep unapplied text and moved steps in the same tab after a partial save. The manual test adds a second conflict with a moved step, a new photograph and a same-name objective elsewhere. Check the published evidence in #221. Forming.xlsx exercises weekly corrections with reordered sheets and a changed date definition. Continue to hold #376.
+
 ## Recovering wording and checking paired lines · 22 December 2026
 
 When Save tree meets a newer live record with content changes, keep the changed wording for this tab only. Reopen the same tree and select what to apply to the latest revision. Verify the unchanged attachment and independent edit before and after saving. Check the two line columns in the Lamination delivery. See #221 for dated results. The AI merge proposal in #376 remains on hold.

@@ -1,4 +1,4 @@
-import {keepWording,forgetWording} from './TreeWording';
+import {keepWording,settleWording} from './TreeWording';
 import {MapWindow,type Destination as MapTarget} from './StrategyMap';
 import {WorkspaceOutputs} from './WorkspaceOutputs';
 import {boardReviewRequest,boardFollowUp} from './boardRequest';
@@ -425,7 +425,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
       const saved=await saveWork(owner,client,title,record({...plan,history:visual&&current?current.plan.history:plan.history,dependencies:links.length?links:undefined,discussion:keep?history.slice(-8).map(s=>s.slice(0,2000)):undefined},entry.trim() || (current?'Plan updated':'Workstream created')),current);
       if(n!==generation.current) return;
       setRows([saved,...rows.filter(r=>r.id!==saved.id)]);
-      if(current&&reviewedWording.current)forgetWording(current);
+      if(current&&reviewedWording.current)settleWording(saved);
       if(forReview){prepareTree(saved);return;}
       setVisual(false);setTab(saved.plan.kind==='tree'&&!saved.plan.objective?'plans':'work');if(saved.plan.objective)setView('Workstreams');setPage('list');
       setFilter(saved.plan.status==='Complete'?'Complete':'Open');

@@ -542,14 +542,15 @@ export async function updateDashboardFiles(ctx: CapCtx, cid: string, aid: string
     if (profile.status !== 'ready' || names.some(name => !profile.sheets.some(s => s.read && s.name === name))) throw new Error(file.name + ' does not supply every sheet used by this dashboard source.');
     const edition = {sourceId:fileId,name:file.name,hash,...editionDates(profile,names)};
     const family = applyEdition(previous,edition,mode);
-    await checkReplacementDays(family.retired.slice(previous.retired.length), profile, names,
+    const priorEditions = mode === 'append' ? previous.active : family.retired.slice(previous.retired.length);
+    await checkReplacementDays(priorEditions, profile, names,
       async e => {
         const prior = await resolveId(e.sourceId,askCtx,batch);
         if ('why' in prior || prior.kind !== 'workbook' || (e.sourceId === binding && prior.fileId !== original.fileId))
           throw new Error('Source access changed. Reopen the dashboard and try again.');
         return profileHere(prior.fileId,e.name);
       },
-      (id, sheet, fields) => workbooks().recordedDays(id, sheet, fields));
+      (id, sheet, fields) => workbooks().recordedDays(id, sheet, fields), mode);
     staged.push({id:fileId,name:file.name,at:Date.now(),bytes:file.size,status:'ready',conversationOnly:true});
     manual[binding] = family;
   }
