@@ -95,13 +95,16 @@ const exampleConnection: DemoConnection = {
 const cancelTrees = /^(?:luna[, ]+)?(?:please )?cancel (?:that|the) connection$/i;
 const treeReview = 'Example · Review connection';
 const treeDiscussion = 'Example · Engineering and Packaging reliability';
+const strategyExample = /^(?:please )?show (?:me )?(?:a |the )?strategy discussion$/i;
+const oneConsultant = /^(?:actually,? )?(?:we (?:only )?have )?(?:just |only )?one consultant$/i;
+const strategyTitle = 'Example · Which department goes first?';
 const showObjectives = /^(?:luna[, ]+)?(?:please )?show (?:me )?my objectives$/i;
 const pressBoardRequest = /^(?:luna[, ]+)?(?:please )?simplify (?:the |our )?busy press[ -]shop white ?board$/i;
 const boardRequest = /\b(?:build|show|make|create|design|draw|sketch) (?:me |us )?(?:a |the )?(?:(?:tier[ -]?(?:1|one)|shift) )?white ?board\b/i;
 const packRequest = /^(?:luna[, ]+)?(?:show|make|create|build) (?:me )?(?:the |an? )?(?:A3 )?investigation pack$/i;
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|kiln dashboard|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || discussTrees.test(s) || joinTrees.test(s) || reverseTrees.test(s) || moveBranch.test(s) || cancelTrees.test(s) || showObjectives.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|kiln dashboard|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || discussTrees.test(s) || joinTrees.test(s) || reverseTrees.test(s) || moveBranch.test(s) || cancelTrees.test(s) || strategyExample.test(s) || oneConsultant.test(s) || showObjectives.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
@@ -334,6 +337,20 @@ export async function demoAnswer(
       (branch ? 'If the trees change, choose Refresh workspace. Your draft stays. Check what 1.2 means now and name both trees and the branch again. Or say “Cancel that connection” before refreshing.' :
         current ? 'Try “Actually use branch 1.2 instead” or “Cancel that connection”.' :
         'A merge creates a separate draft and leaves both originals intact. Try “Actually, the other way round”.') };
+  }
+  if (strategyExample.test(s)) {
+    return {...state, playing:false, view:'analysis', analysis:{question:strategyTitle,rows:[
+      {label:'Decision',value:'How to introduce shift handovers'},
+      {label:'Parallel pilots',value:'Learn together, more coaching needed'},
+      {label:'One pilot',value:'Test first, watch for gaps between teams'},
+    ]},words:'Production and Engineering keep losing decisions at handover. Running two pilots could help the teams agree what a good handover looks like. Starting with one gives the team more coaching. How many people can support the change?'};
+  }
+  if (oneConsultant.test(s) && state.view === 'analysis' && state.analysis?.question === strategyTitle) {
+    return {...state, playing:false, analysis:{question:strategyTitle,rows:[
+      {label:'Constraint',value:'One consultant'},
+      {label:'Proposed pilot',value:'Production, one shift at a time'},
+      {label:'Decision to expand',value:'Can the next shift trace each decision?'},
+    ]},words:'With one consultant, I would start in Production. I would still bring Engineering into the design now. Otherwise the first team may agree a handover that the second cannot use. Try one shared issue and check whether the next shift can name the decision and its owner. Does that fit your team?'};
   }
   if (showObjectives.test(s)) {
     const question = 'Who tells the line what we decided?';

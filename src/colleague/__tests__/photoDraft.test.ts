@@ -1,5 +1,5 @@
 import {afterEach,beforeEach,expect,it,vi} from 'vitest';
-import {clearPhotoQuestions,keepQuestion,photoDraft,recoverQuestion} from '../../lib/photoDraft';
+import {clearPhotoQuestions,keepQuestion,followupDraft,photoDraft,recoverQuestion} from '../../lib/photoDraft';
 
 const saved = {id:'a',ownerId:'me',facts:{}};
 const photo = {id:'P1',kind:'photo'};
@@ -56,4 +56,24 @@ it('ignores malformed and unavailable storage',()=>{
   expect(()=>keepQuestion(scope,'hello')).not.toThrow();
   expect(recoverQuestion(scope)).toBe('');
   expect(clearPhotoQuestions).not.toThrow();
+});
+
+it('keeps a personal follow-up in the same tab, user, chat and reply only',()=>{
+  const answer = {id:'r',kind:'reply'};
+  const slot = photoDraft('me',saved,'','folder','subject',answer)!;
+  const local = followupDraft(slot,'',answer)!;
+  expect(followupDraft(undefined,'',answer)).toBeUndefined();
+  expect(followupDraft(slot,'Customer',answer)).toBeUndefined();
+  expect(followupDraft(slot,'',photo)).toBeUndefined();
+  expect(followupDraft(slot,'',{...answer,struck:true})).toBeUndefined();
+  keepQuestion(local,'Test one department');
+  expect(recoverQuestion(local)).toBe('Test one department');
+  expect(recoverQuestion(slot)).toBe('');
+  expect(recoverQuestion({...local,key:local.key+'-other'})).toBe('');
+  expect(recoverQuestion({...local,reply:'new'})).toBe('');
+  keepQuestion(local,'Another question');
+  expect(recoverQuestion({...local,scope:'another folder'})).toBe('');
+  keepQuestion(local,'Private follow-up');
+  clearPhotoQuestions();
+  expect(recoverQuestion(local)).toBe('');
 });

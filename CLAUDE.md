@@ -1,5 +1,7 @@
 # Faultline — how work gets delivered here
 
+**22 Dec · Strategic conversation.** See docs/LUNA-STRATEGIC-CONSULTING.md. Start with a decision in normal chat. No project or files required. Test a correction, a private unsent follow-up after reload and a deliberate Send. In the room demo ask “Show a strategy discussion”, then “We only have one consultant”. Keep the gateway copies synchronised.
+
 **22 Dec · Reporting date on uploaded dashboards.** Run luna-reporting-date with both repeated source names. Choose Production date explicitly for each sheet, protect the previous dashboard from a missing shift pairing and reopen the corrected version. Run “Show the kiln dashboard” in the room demo. See #221.
 
 **22 Dec · Moving an existing step.** Run luna-manual-study for a move to a folded condition with an unconfirmed file and Undo. Check the saved destination and its original download in the published replay. In luna-weekly-dashboard keep the roster check after a Shift column appears. Run “Show my objectives” and “Show the kiln dashboard”. See #221.
@@ -2002,6 +2004,7 @@ The CI full release gate runs `scripts/gate.sh` in explicit phases on separate r
 node scripts/acceptance/luna-chat-home.mjs
 node scripts/acceptance/luna-context-recall.mjs
 node scripts/acceptance/luna-stream-reading.mjs
+node scripts/acceptance/luna-strategic-chat.mjs  # Correction and personal follow-up without setup or tools
 node scripts/acceptance/luna-walk-camera.mjs
 node scripts/acceptance/luna-walk-comparison.mjs
 node scripts/acceptance/luna-walk-media.mjs

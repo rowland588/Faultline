@@ -208,6 +208,41 @@ it('keeps spreadsheet tools available for natural status questions and uses one 
   }
 });
 
+describe('Consulting-first strategic dialogue', () => {
+  it('carries a strategy, challenge and correction through ordinary chat without requiring data or a task', () => {
+    const settings = lunaModelSettings(() => undefined, 'low', 'openai');
+    const parsed = readColleagueAsk({
+      focus: '', today: 'Monday', turns: [
+        {role:'person', text:'Help me decide how to improve our operational management system.', at:'09:00'},
+        {role:'colleague', text:'Start with a shared purpose and a pilot team.', at:'09:01'},
+        {role:'person', text:'Actually, we have one consultant. Departments must work sequentially. Challenge that approach and revise the plan.', at:'09:02'},
+      ],
+    });
+    if (!parsed.ok) throw Error(parsed.why);
+    for (const rules of ['full', 'lean'] as const) {
+      const req = lunaClaudeRequest(parsed.ask, CAPABILITY_SCHEMAS, {...settings,rules});
+      const system = JSON.stringify(req.params.system);
+      expect(req.tier).toBe('opus');
+      expect(system).toContain('STRATEGIC CONSULTING');
+      expect(system).toContain('No workbook, line, method or project is a prerequisite');
+      expect(system).toContain('Do not create a project, action or business record simply because an idea was discussed');
+      expect(system).toContain('Use a worked example or a structured draft when it helps');
+      expect(JSON.stringify(req.params.messages)).toContain('Departments must work sequentially');
+      expect(JSON.stringify(req.params.messages)).toContain('Start with a shared purpose and a pilot team');
+    }
+  });
+  it('allows a substantive private workspace discussion without increasing model effort or enabling tools', () => {
+    const settings = lunaModelSettings(() => undefined, 'low', 'openai');
+    const parsed = readColleagueAsk({...input('What would be a practical rollout for production and engineering?'),workspace:'discussion'});
+    if (!parsed.ok) throw Error(parsed.why);
+    const req = lunaClaudeRequest(parsed.ask, CAPABILITY_SCHEMAS, settings);
+    expect(req.params.system).toContain('Match the depth to the work');
+    expect(req.params.system).not.toContain('110 words');
+    expect(req.effort).toBe('low');
+    expect(listedTools(req.params)).toHaveLength(0);
+  });
+});
+
 describe('Self-contained workspace turns',()=>{
   it('keeps the work model and sends no capability catalogue or search for discussion or drafting',()=>{
     const settings=lunaModelSettings(()=>undefined,'low','openai');

@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Thinking through a decision · 22 December 2026
+
+Start in chat with your decision or a rough plan. For example, ask how to introduce a handover across two departments, then explain that only one consultant is available. In an unassigned chat after a reply, type a follow-up and refresh in the same tab. Press Continue typing to restore it. Send when ready. The tab copy expires after 12 hours and is cleared on sign-out.
+
 ## Which reporting date to use · 22 December 2026
 
 In Data sources, pick the files and choose how to update. If the saved sheet has several dates, choose the reporting column in each highlighted source and press Update dashboard again. The chosen heading stays with that source when the update succeeds. Check that heading and the active delivery dates after reopening.

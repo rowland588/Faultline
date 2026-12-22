@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Discussion with no workbook · 22 December 2026
+
+[Consulting direction in #221](https://github.com/rowland588/Faultline/issues/221#issuecomment-7967324661) and docs/LUNA-STRATEGIC-CONSULTING.md. Integrated the work from aabeccd. In aa7eabb a sent plan and correction survived reloading an unassigned chat, but a typed follow-up disappeared. Offer Continue typing for the last saved reply in the same signed-in browser tab. No background submission. Keep existing customer handoff and photo questions separate.
+
+Next, verify project continuity across two fictional customers with the same department names. Correct the rollout assumption for just one. Reopen on another day, check the original decision, revised proposal and client boundaries. Model quality and physical phone behaviour need separate evidence.
+
 ## Reporting dates for Excel updates · 22 December 2026
 
 Annealing.xlsx exposed a gap with two date columns. Correction stalled, and full replacement bypassed the coverage check. Ask for a reporting date per affected source sheet, retain the chosen headings with a successful update and check the original as well as the replacement by those headings. Undated files still allow explicit replacement.

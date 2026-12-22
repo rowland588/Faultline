@@ -11,6 +11,19 @@ vi.mock('../htmlArtifacts', () => ({ saveRoomArtifact: vi.fn() }));
 vi.mock('../colleagueAsk', () => ({ invokeColleague: vi.fn() }));
 
 describe('Luna audience demonstration', () => {
+  it('revises the rollout when coaching capacity changes without writing a plan',async()=>{
+    const start = 'Show a strategy discussion';
+    expect(demoVoiceChoice(start)).toBe(true);
+    const options = await demoAnswer(startDemo(),start);
+    expect(options?.analysis?.rows.map(r=>r.label)).toEqual(['Decision','Parallel pilots','One pilot']);
+    const correction = 'We only have one consultant';
+    expect(demoVoiceChoice(correction)).toBe(true);
+    const revised = await demoAnswer(options!,correction);
+    expect(revised?.words).toContain('bring Engineering into the design now');
+    expect(revised?.analysis?.rows[2].value).toContain('trace each decision');
+    expect(saveRoomArtifact).not.toHaveBeenCalled();
+    expect(invokeColleague).not.toHaveBeenCalled();
+  });
   it('recalculates the trial decision in the room',async()=>{
     const words='Check trial impact';
     expect(demoVoiceChoice(words)).toBe(true);
