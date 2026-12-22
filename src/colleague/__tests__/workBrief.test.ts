@@ -21,7 +21,7 @@ const source = {...request,workBrief:brief};
 describe('one request across chat, retries and outputs',()=>{
   it('keeps the current analysis through a delayed receipt only for its own uploaded files',()=>{
     const results=new Map([['R1',{source:{kind:'workbook' as const,id:'f',name:'Finishing'}}]]);
-    const answer:ColleagueTurn={id:'r',at:3,kind:'reply',used:[{name:'query_data',callId:'c',kind:'read',status:'done',says:'',title:'kg',refs:[{kind:'result',id:'R1',label:'kg',href:''}]}]};
+    const answer:ColleagueTurn={id:'r',at:3,kind:'reply',used:[{at:3,name:'query_data',callId:'c',kind:'read',status:'done',says:'',title:'kg',refs:[{kind:'result',id:'R1',label:'kg',href:''}]}]};
     const receipt:ColleagueTurn={id:'ready',at:4,kind:'reply',workbookReceipt:true,uploadReceipt:{started:1,fileIds:['f']}};
     expect(dashboardReply([request,answer,receipt],results)).toBe(answer);
     for (const uploadReceipt of [undefined,{started:4,fileIds:['f']},{started:1,fileIds:['f','other']},{started:1,fileIds:[]}]){
