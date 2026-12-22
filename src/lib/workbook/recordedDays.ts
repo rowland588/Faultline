@@ -4,7 +4,14 @@ import { chunkKey, Kind, unpackChunk, type WorkbookStore } from './store';
 
 const DAY = 86_400_000;
 
-export function reportingDate(sheet: SheetProfile) {
+const key = (text:string) => text.trim().replace(/\s+/g, ' ').toLowerCase();
+
+export function reportingDate(sheet: SheetProfile, heading?: string) {
+  if (heading !== undefined) {
+    const matches = sheet.columns.filter(c => key(c.name) === key(heading));
+    const column = matches[0];
+    return matches.length === 1 && column.type === 'date' && column.counts.date === sheet.rows && sheet.rows > 0 ? column : undefined;
+  }
   const dates = sheet.columns.filter((column) => column.type === 'date');
   return dates.length === 1 && dates[0].counts.date === sheet.rows && sheet.rows > 0 ? dates[0] : undefined;
 }
@@ -19,9 +26,9 @@ export function coverageFields(sheet: SheetProfile): string[] {
     // Each complete line heading is a separate key. A product can move from
     // one production line to several packing lines on the same day.
     const literal = sheet.columns.filter(c => c.name.trim().toLowerCase() === name);
-    const matches = name !== 'line' && literal.length ? literal : sheet.columns.filter(c => axis.test(c.name.trim()));
-    // Without a literal Shift, keep every distinct complete shift heading.
-    // Compare their values together without choosing a business definition.
+    // Shift and roster identifiers can vary independently. Check every
+    // complete pairing without choosing a shift definition for analysis.
+    const matches = name === 'site' && literal.length ? literal : sheet.columns.filter(c => axis.test(c.name.trim()));
     if (name === 'site' && matches.length !== 1) return [];
     const headings = matches.map(c => c.name.trim().toLowerCase());
     return headings.filter((heading, i) => {
@@ -39,9 +46,10 @@ export async function recordedDays(
   profile: WorkbookProfile,
   name: string,
   fields: string[] = [],
+  heading?: string,
 ): Promise<DayCoverage> {
   const sheet = profile.sheets.find(s => s.name === name);
-  const date = sheet && reportingDate(sheet);
+  const date = sheet && reportingDate(sheet, heading);
   const unavailable = () => new Error(
     'I could not check all the dates and production groups on “' + name + '” in ' +
     profile.name + '. The dashboard is unchanged.',

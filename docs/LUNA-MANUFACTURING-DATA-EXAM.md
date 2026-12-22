@@ -1,5 +1,17 @@
 # Can Luna reconcile a factory's operating data?
 
+## Annealing.xlsx · 22 December 2026
+
+For both Swaging sources add a Dispatch date in October alongside Production date in September. Retain the same independent key of 73,920 pieces and 24,640 minutes before, 78,400 and 22,400 after correction. Recode East night on 23 September in the second replacement to lose a shift pairing.
+
+On published 3bc79e5, correction held the prior totals but offered no reporting-date selection. Full replacement silently published the partial delivery on 775eacfe-0e06-4de3-89b1-8548e26d607c. Score 0/1 scripted replacement workflows. The correction attempt is a correlated incomplete case. Require both identical file names to get their own unselected date control. Choose Production date, verify the rejected batch against the saved record, restore the roster, then check both stored headings, periods, retired sources, queries and reloaded cards. The neighbour uses a corrected week and Shift Number. See [#221](https://github.com/rowland588/Faultline/issues/221) for versioned replays. No provider accuracy inference.
+
+## Swaging.xlsx · 22 December 2026
+
+On 3bc79e5, 0/1 new scripted workflows passed. Open two identically named Excel workbooks, Posting sheets, 8,960 rows each. Ask across both in chat for accepted pieces and minutes stopped, specifying that every shift and roster ID pairing must remain on each line and date. Then request an HTML dashboard. For 21–27 September there are 7 × 320 = 2,240 postings per line and shift. Expect 2,240 × (13 + 7 + 8 + 5) = 73,920 pieces and 2,240 × (2 + 5 + 3 + 1) = 24,640 minutes.
+
+Correct East day to 15 pieces and one minute. In the second workbook recode only East night on 23 September from Shift N / Shift ID 2 to N / 1. All shift names remain. The original dashboard incorrectly published 78,400 and 22,400 with no warning. Reject both files together, then restore the roster and verify the same board after reload, the active and retired files and the original queries. Winding.xlsx is a correlated neighbour using Shift Number, ten pieces for West day and zero minutes for East night. Expect 78,400 / 13,440 then 82,880 / 11,200. [Release ledger](https://github.com/rowland588/Faultline/issues/221) records the replay separately from paid colleague tests.
+
 ## Staking.xlsx · 22 December 2026
 
 On edbb233, 0/1 new scripted workflows passed. Open two same-name workbooks on Posting, 10,752 records each. Ask for weekly accepted pieces and halt minutes with every shift and roster pairing present. Request an HTML dashboard, then correct both files together. For 14–20 September there are 7 × 384 postings per line and shift. Totals are 2,688 × (21 + 3 + 11 + 5) = 107,520 pieces and 2,688 × (2 + 4 + 3 + 1) = 26,880 minutes.

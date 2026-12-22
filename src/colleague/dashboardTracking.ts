@@ -13,7 +13,7 @@ import { acceptsLine, acceptsPeriod, applyHidden, exploreSlice, explorationOn, k
 import { getStandingArtifact, storeApprovedReview, metricsFromResults, patchHtmlArtifact, type HtmlArtifact, type StandingArtifact } from './htmlArtifacts';
 
 import { applyDashboardEdits, type DashboardEdit } from './dashboardDesignEdit';
-import { applyEdition, checkReplacementDays, editionDates, type ManualSource, type UpdateKind } from './dashboardEditions';
+import { chooseDates, ChooseReportingDate, type DateChoice, type DateQuestion, type WorkbookEdition, applyEdition, checkReplacementDays, editionDates, type ManualSource, type UpdateKind } from './dashboardEditions';
 import { validDashboardTarget, type DashboardTarget, type DashboardTargets } from '../lib/data/dashboardTargets';
 
 import { workbookColumnFilter, type DashboardColumnFilter } from './dashboardColumnFilter';
@@ -504,7 +504,7 @@ export function sameUploadDestination(a: StandingArtifact, b: StandingArtifact) 
 }
 
 /** Stage the selected batch before publishing any part of the new view. */
-export async function updateDashboardFiles(ctx: CapCtx, cid: string, aid: string, updates: {binding:string; file:File; mode:UpdateKind}[]) {
+export async function updateDashboardFiles(ctx: CapCtx, cid: string, aid: string, updates: {binding:string; file:File; mode:UpdateKind; reporting?:DateChoice[]}[]) {
   const saved = await getStandingArtifact(aid);
   if (!saved?.recipe || !updates.length) throw new Error('Open a workbook dashboard before updating its files.');
   const manual = {...saved.recipe.manual};
@@ -521,7 +521,9 @@ export async function updateDashboardFiles(ctx: CapCtx, cid: string, aid: string
   const {fromBlob} = await import('../lib/workbook/zip');
   const staged: ColleagueWorkbook[] = [];
   const batch = stageDashboardFiles(birth,recipe.client,saved.folderId,staged);
-  for (const {binding,file,mode} of updates) {
+  const missing:DateQuestion[] = [];
+  for (const {binding,file,mode,reporting=[]} of updates) {
+    if (missing.some(q => q.binding === binding)) continue;
     const bound = recipe.queries.filter(q => (q.source.sourceId ?? q.source.id) === binding && q.source.kind === 'workbook');
     if (!bound.length) throw new Error('That workbook is no longer on the dashboard.');
     const original = await resolveId(binding, askCtx, batch);
@@ -533,6 +535,12 @@ export async function updateDashboardFiles(ctx: CapCtx, cid: string, aid: string
       const initial = await profileHere(original.fileId,original.name);
       previous = {active:[{sourceId:binding,name:initial.name,hash:initial.contentDigest,...editionDates(initial,names)}],retired:[]};
     }
+    const readPrior = async (e:WorkbookEdition) => {
+      const prior = await resolveId(e.sourceId,askCtx,batch);
+      if ('why' in prior || prior.kind !== 'workbook' || (e.sourceId === binding && prior.fileId !== original.fileId))
+        throw new Error('Source access changed. Reopen the dashboard and try again.');
+      return profileHere(prior.fileId,e.name);
+    };
     const hash = await workbookDigest(fromBlob(file));
     const fileId = 'wb-week-' + aid + '-' + hash;
     if (previous.active.some(e => e.hash === hash)) continue;
@@ -540,20 +548,31 @@ export async function updateDashboardFiles(ctx: CapCtx, cid: string, aid: string
       try { return await workbooks().profile(fileId); } catch { return workbooks().read(fileId,file.name,file); }
     });
     if (profile.status !== 'ready' || names.some(name => !profile.sheets.some(s => s.read && s.name === name))) throw new Error(file.name + ' does not supply every sheet used by this dashboard source.');
-    const edition = {sourceId:fileId,name:file.name,hash,...editionDates(profile,names)};
+    // Older full replacements may have no period. Ask about the active
+    // sheet, never a retired original or a same-named adjacent workbook.
+    const active = previous.active[0];
+    if (previous.active.length === 1 && !active.from && !previous.reporting) {
+      const prior = await readPrior(active);
+      let selected:DateChoice[];
+      try { selected = chooseDates(binding,prior,names,reporting); }
+      catch (error) {
+        if (!(error instanceof ChooseReportingDate)) throw error;
+        missing.push(...error.questions);
+        continue;
+      }
+      if (selected.length) previous = {...previous, reporting:selected,
+        active:[{...active,...editionDates(prior,names,selected)}]};
+    }
+    const edition = {sourceId:fileId,name:file.name,hash,...editionDates(profile,names,previous.reporting)};
     const family = applyEdition(previous,edition,mode);
     const priorEditions = mode === 'append' ? previous.active : family.retired.slice(previous.retired.length);
     await checkReplacementDays(priorEditions, profile, names,
-      async e => {
-        const prior = await resolveId(e.sourceId,askCtx,batch);
-        if ('why' in prior || prior.kind !== 'workbook' || (e.sourceId === binding && prior.fileId !== original.fileId))
-          throw new Error('Source access changed. Reopen the dashboard and try again.');
-        return profileHere(prior.fileId,e.name);
-      },
-      (id, sheet, fields) => workbooks().recordedDays(id, sheet, fields), mode, bound);
+      readPrior, (id, sheet, fields, heading) => workbooks().recordedDays(id, sheet, fields, heading),
+      mode, bound, previous.reporting);
     staged.push({id:fileId,name:file.name,at:Date.now(),bytes:file.size,status:'ready',conversationOnly:true});
     manual[binding] = family;
   }
+  if (missing.length) throw new ChooseReportingDate(missing);
   if (!staged.length) return {artifact:saved,changed:false};
   const publish = async (base: StandingArtifact) => ({
     artifact: await publishDashboardEdition(base, recipe, askCtx, false, batch), changed: true,

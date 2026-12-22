@@ -363,14 +363,14 @@ try {
   assert.equal(history.active.length,1);
   assert.equal(history.retired.length,3);
   // East still has both shift codes and both IDs. Only the N / 2 pair disappears.
-  const paired = (nightId, east=1) => fixtures('Production history.xlsx',[
+  const paired = (nightId, east=1, literal=false) => fixtures('Production history.xlsx',[
     ['Day','Line','Good units','Planned units','Shift Code','Shift ID'],
     [day(1),'P1',90,100,'D',1], [day(15),'P1',30,40,'D',1],
     [day(8),'P1',2,3,'D',1], [day(8),'P1',4,5,'N',2],
     [day(8),'P2',7-east,8,'N',2],
     [day(8),'East',1,1,'D',1], [day(8),'East',1,1,'D',2],
     [day(8),'East',1,1,'N',1], [day(8),'East',east,1,'N',nightId],
-  ]);
+  ].map((row,i)=>literal?[...row,i?row[4]:'Shift']:row));
   assert.match(await replace(paired(2),'correct'),/Dashboard updated/);
   const pairedBatch=await savedBatch();
   assert.match(await replace(paired(1,0),'correct'),/missing.*East.*shift code N.*shift id 2.*2026-06-08.*unchanged/i);
@@ -381,9 +381,18 @@ try {
   const repaired=await savedBatch();
   assert.equal(repaired.workbooks.length,pairedBatch.workbooks.length+1);
   console.log('PASS East N / 2 restored with an explicit zero and the same weekly totals');
+  // Adding Shift must not turn off checks on the original roster fields.
+  assert.match(await replace(paired(2,1,true),'correct'),/Dashboard updated/);
+  const roster=await savedBatch();
+  assert.match(await replace(paired(1,0,true),'correct'),/missing.*East.*shift code N.*shift id 2.*shift N.*2026-06-08.*unchanged/i);
+  assert.deepEqual(await savedBatch(),roster);
+  assert.match(await replace(paired(2,0,true),'correct'),/Dashboard updated/);
+  await value('Good units','136');await value('Planned units','160');
+  const correctedRoster=await savedBatch();
+  assert.equal(correctedRoster.workbooks.length,roster.workbooks.length+1);
   console.log('PASS missing middle delivery refused, split shift accepted, 136 of 160 and 35 min with '+(balanced?'0':returns?'36864':signed?'21000':dense?'6000':'18')+' kg on the original dashboard',id);
   await page.reload();published=await check();assert.equal(published.type,'pie');assert.equal(published.id,id);
-  assert.deepEqual((await savedBatch()).manual,repaired.manual);
+  assert.deepEqual((await savedBatch()).manual,correctedRoster.manual);
   if(signed) assert.ok(published.context.includes(coverageExpected));
   console.log('PASS natural-language pie revision persists on the original dashboard with current source context');
 } finally { await t.browser.close(); }

@@ -119,6 +119,9 @@ await openTool('SMED');
 ok(page.url().endsWith(`#/smed?project=${PID}`), '1 SMED from the project’s Tools: its address carries the project', page.url());
 ok(await projectRail() && await onProject() === PID, `1 …and the project's rail stays, the top bar on ${NAME}`, (await rail()).slice(0, 200));
 ok(await railLine('Tools').getAttribute('aria-current') === 'page' && /›\s*SMED$/.test(flat(await page.locator('.nv-top .nv-ctx').innerText())), '1 Tools lit on the project’s rail, the bar saying SMED', flat(await page.locator('.nv-top .nv-ctx').innerText()));
+// SMED can show the project before its lines finish loading. Wait for
+// the line scope, then assert the complete order, selection and records.
+await page.locator('.ip-scope').getByRole('button', { name: 'Everything on its lines', exact: true }).waitFor({timeout:20000});
 const chips = (await page.locator('.ip-scope .chip').allInnerTexts()).map(flat);
 ok(JSON.stringify(chips) === JSON.stringify([NAME, 'Everything on its lines', 'All lines']) && await page.locator('.ip-scope .chip.on').innerText() === NAME,
   `1 whose: ${chips.join(' · ')} — the project's own first`, chips.join(' | '));

@@ -30,13 +30,40 @@ export function workbookLabels(queries: Pick<DataResult,'source'|'query'|'title'
 
 export interface WorkbookEdition { sourceId: string; name: string; hash?: string; from?: string; to?: string }
 export type UpdateKind = 'append' | 'correct' | 'replace';
-export interface ManualSource { active: WorkbookEdition[]; retired: WorkbookEdition[] }
+export interface DateChoice { sheet:string; heading:string }
+export interface ManualSource { reporting?: DateChoice[]; active: WorkbookEdition[]; retired: WorkbookEdition[] }
 
-export function editionDates(profile: WorkbookProfile, names: readonly string[]) {
+export interface DateQuestion { binding:string; sheet:string; headings:string[] }
+
+export class ChooseReportingDate extends Error {
+  constructor(readonly questions:DateQuestion[]) {
+    super('Choose the reporting date for each sheet below, then update again. The dashboard is unchanged.');
+  }
+}
+
+// Only the saved source defines the available dates. A replacement must
+// still supply the selected heading, even if its columns have been reordered.
+export function chooseDates(binding:string, profile:WorkbookProfile, names:string[], choices:DateChoice[]) {
+  const selected:DateChoice[] = [];
+  const missing:DateQuestion[] = [];
+  for (const sheet of profile.sheets.filter(s => names.includes(s.name))) {
+    const dates = sheet.columns.filter(c => c.type === 'date');
+    if (dates.length < 2) continue;
+    const headings = dates.filter(c => reportingDate(sheet,c.name)).map(c => c.name);
+    if (!headings.length) throw new Error('I need a complete, uniquely named reporting date on “' + sheet.name + '”. The dashboard is unchanged.');
+    const choice = choices.find(c => c.sheet === sheet.name && headings.includes(c.heading));
+    if (!choice) missing.push({binding,sheet:sheet.name,headings});
+    else selected.push(choice);
+  }
+  if (missing.length) throw new ChooseReportingDate(missing);
+  return selected;
+}
+
+export function editionDates(profile: WorkbookProfile, names: readonly string[], reporting:DateChoice[] = []) {
   let from = '', to = '';
   for (const name of names) {
     const sheet = profile.sheets.find(s => s.name === name);
-    const date = sheet && reportingDate(sheet);
+    const date = sheet && reportingDate(sheet, reporting.find(c => c.sheet === name)?.heading);
     if (!sheet || !date || date.min == null || date.max == null) return {};
     const start = new Date(date.min).toISOString().slice(0,10);
     const end = new Date(date.max).toISOString().slice(0,10);
@@ -56,13 +83,13 @@ export function applyEdition(source: ManualSource, incoming: WorkbookEdition, mo
     if (known && source.active.some(e => (e.from ?? '') < (incoming.from ?? '') || (e.to ?? '') > (incoming.to ?? ''))) throw new Error('This file does not cover the existing history. Choose a corrected week or add a new period.');
     retire = source.active;
   } else {
-    if (!known) throw new Error('The reporting dates are unclear. Use a complete replacement workbook or provide a dated export.');
+    if (!known) throw new Error('The reporting dates are unclear. Check the reporting date in each file. The dashboard is unchanged.');
     if (mode === 'correct') {
       if (overlaps.length !== 1 || overlaps[0].from !== incoming.from || overlaps[0].to !== incoming.to) throw new Error('A correction must cover the same dates as one saved delivery.');
       retire = overlaps;
     } else if (overlaps.length) throw new Error('These dates overlap a saved delivery. Choose a correction or a cumulative replacement.');
   }
-  return {active:[...source.active.filter(e => !retire.includes(e)), incoming].sort((a,b) => (a.from ?? '').localeCompare(b.from ?? '')),
+  return {...source,active:[...source.active.filter(e => !retire.includes(e)), incoming].sort((a,b) => (a.from ?? '').localeCompare(b.from ?? '')),
     retired:[...source.retired,...retire]};
 }
 
@@ -112,23 +139,30 @@ function checkSums(sheet: SheetProfile, next: SheetProfile, file: string, bindin
 export async function checkReplacementDays(
   prior: WorkbookEdition[], incoming: WorkbookProfile, names: string[],
   profileFor: (edition: WorkbookEdition) => Promise<WorkbookProfile>,
-  daysFor: (fileId: string, sheet: string, fields: string[]) => Promise<DayCoverage>,
+  daysFor: (fileId: string, sheet: string, fields: string[], heading?: string) => Promise<DayCoverage>,
   mode: UpdateKind = 'replace',
   bindings: readonly WorkbookBinding[] = [],
+  reporting: DateChoice[] = [],
 ) {
   const checked = new Map<string, DayCoverage>();
   for (const edition of prior) {
     const previous = await profileFor(edition);
     for (const name of names) {
       const sheet = previous.sheets.find(s => s.name === name);
-      const before = sheet && reportingDate(sheet);
+      const before = sheet && reportingDate(sheet, reporting.find(c => c.sheet === name)?.heading);
       if (!sheet || !sheet.read || (edition.from && !before)) {
         throw new Error('I could not verify the original dates in ' + edition.name + '. The dashboard is unchanged.');
       }
       const next = incoming.sheets.find(s => s.name === name);
       if (next) checkSums(sheet, next, incoming.name, bindings, mode);
-      if (!before) continue; // An undated source can still be explicitly replaced.
-      const after = next && reportingDate(next);
+      const heading = reporting.find(c => c.sheet === name)?.heading;
+      if (!before) {
+        if (heading || sheet.columns.some(c => c.type === 'date' || c.counts.date > 0)) {
+          throw new Error('Check the original reporting date on “' + name + '” in ' + edition.name + '. The dashboard is unchanged.');
+        }
+        continue; // An undated source can still be explicitly replaced.
+      }
+      const after = next && reportingDate(next, heading);
       if (!next || !after) {
         throw new Error('I need one complete date column on “' + name + '” in ' + incoming.name + '. The dashboard is unchanged.');
       }
@@ -141,9 +175,9 @@ export async function checkReplacementDays(
       const lost = fields.find(field => !available.includes(field));
       if (lost) throw new Error(incoming.name + ' is missing a complete ' + lost + ' column on “' + name + '”. The dashboard is unchanged.');
       const key = JSON.stringify([name, ...fields]);
-      const supplied = checked.get(key) ?? await daysFor(incoming.id, name, fields);
+      const supplied = checked.get(key) ?? await daysFor(incoming.id, name, fields, heading);
       checked.set(key, supplied);
-      const previousDays = await daysFor(previous.id, name, fields);
+      const previousDays = await daysFor(previous.id, name, fields, heading);
       for (const [day, groups] of previousDays) {
         const present = supplied.get(day);
         if (present && !groups.size) continue;

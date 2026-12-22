@@ -1,5 +1,17 @@
 # Luna — current state, 2 December 2026
 
+## Reporting dates for Excel updates · 22 December 2026
+
+Annealing.xlsx exposed a gap with two date columns. Correction stalled, and full replacement bypassed the coverage check. Ask for a reporting date per affected source sheet, retain the chosen headings with a successful update and check the original as well as the replacement by those headings. Undated files still allow explicit replacement.
+
+The nested step check from the last handoff moved Refer to Engineering with a child, followed Engineering and resumed at 2.2. Both supporting tree links stayed intact. Next test changing the receiving condition while viewing the child on a second device, and a saved date heading disappearing from a later update.
+
+## Move a step and keep its files · 22 December 2026
+
+3bc79e5 had no manual step move. In Edit tree select a step, open Tree options, choose a different condition and press Move. Check the new number and Undo before saving. Step IDs, children and their files travel together. Approval for customer display is still separate.
+
+Swaging.xlsx accepted a missing roster pairing because Shift took precedence over Shift ID. Compare every distinct complete shift heading, including Shift. See the exam and #221. Next try moving a nested step with linked supporting work, saving, and returning from the supporting tree. Test a correction where the workbook has two date columns and only one is the reporting date.
+
 ## Rejected replacements and two shift headings · 22 December 2026
 
 On edbb233 an empty replacement cleared Retry upload before validation. Keep the last unconfirmed transfer in the open editor until another upload is sent or the file is confirmed. Test a same-name empty file, fold, denied check, retry and reopen the original. A real second upload must take over the retry.
