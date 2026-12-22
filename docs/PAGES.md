@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Questions during upload
+
+A ready notice can appear after you press Send. Your question stays visible. When it already includes those workbooks, Luna still answers it. Wait for confirmation before uploading another copy.
+
 ## Choosing a replacement workbook
 
 When two files share a name, **Data sources** shows their sheet names and order. If the sheets also match, check the question titles. Only replace a file when you can identify it. A delayed upload receipt for workbooks already used in the answer keeps that answer available for the follow-up dashboard.

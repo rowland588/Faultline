@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { captureWork, pendingRequest, prepareWork, recoveredDocument, sameFiles, workChanged, workRef } from '../workBrief';
-import { factsOfConversation, newConversation, type ColleagueTurn } from '../conversation';
+import { factsOfConversation, gatewayTurns, newConversation, requestHistory, unansweredTurns, type ColleagueTurn } from '../conversation';
 import { dashboardReply, requestByReply } from '../visualWork';
 import type { ConvReport } from '../../lib/data/outputs';
 
@@ -19,6 +19,28 @@ const retry: ColleagueTurn = {id:'again',kind:'typed',at:4,text:'Luna, try that 
 const source = {...request,workBrief:brief};
 
 describe('one request across chat, retries and outputs',()=>{
+  it('keeps an in-flight question last for the provider when a pinned workbook finishes uploading',()=>{
+    const file={id:'second',at:123,bytes:100,status:'ready',name:'Finishing.xlsx'};
+    const attached={...facts,workbooks:[file]};
+    const workBrief=captureWork({...args,facts:attached});
+    const ready:ColleagueTurn={id:'ready',kind:'reply',at:4,workbookReceipt:true,byCode:true,text:'Ready',
+      uploadReceipt:{started:1,fileIds:[file.id]}};
+    for(const q of [{...request,workBrief},{id:'u',at:2,kind:'typed' as const,text:'How many kg?',workBrief}]){
+      const persisted=[...history,q,ready];
+      const before=requestHistory(persisted);
+      expect(unansweredTurns(before)).toEqual([q]);
+      expect(pendingRequest(before)).toBe(q);
+      expect(gatewayTurns(before,new Map()).slice(-1)[0].role).toBe('person');
+      expect(workChanged(workBrief,'c','u',facts,history,outputs)).toMatch(/workbooks/);
+      expect(persisted).toEqual([...history,q,ready]);
+      const done:ColleagueTurn={id:'done',at:3,kind:'reply',text:'Answered'};
+      for(const other of [[q,done,ready],[{...q,struck:true},ready],[q,{...ready,uploadReceipt:undefined}],
+        [q,{...ready,uploadReceipt:{started:1,fileIds:['other']}}],[q,{...ready,uploadReceipt:{started:3,fileIds:[file.id]}}]]){
+        expect(requestHistory(other)).toBe(other);
+        expect(unansweredTurns(other)).toEqual([]);
+      }
+    }
+  });
   it('keeps the current analysis through a delayed receipt only for its own uploaded files',()=>{
     const results=new Map([['R1',{source:{kind:'workbook' as const,id:'f',name:'Finishing'}}]]);
     const answer:ColleagueTurn={id:'r',at:3,kind:'reply',used:[{at:3,name:'query_data',callId:'c',kind:'read',status:'done',says:'',title:'kg',refs:[{kind:'result',id:'R1',label:'kg',href:''}]}]};

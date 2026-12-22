@@ -453,7 +453,7 @@ export async function demoAnswer(
       {label:'Site reinspections',value:'3 distinct batches · separate register'},
       {label:'Full analysis',value:'12,800 numeric readings across 9,600 batch codes, including codes with missing readings'},
       {label:'Next week',value:kwh(initial+45-2)+' before correction · '+kwh(initial+22-2)+' after correction'}
-    ]},words:'Cedar recorded '+kwh(initial)+'. Check the missing readings before comparing furnaces. Full analysis shows batch coverage. Reinspections have their own headline because they answer a separate site question. If both workbooks have the same name, check the sheet names under Data sources before replacing a file.'};
+    ]},words:'Cedar recorded '+kwh(initial)+'. Check the missing readings before comparing furnaces. Full analysis shows batch coverage. Reinspections have their own headline because they answer a separate site question. If both workbooks have the same name, check the sheet names under Data sources before replacing a file. A ready notice can arrive while your question is waiting for an answer.'};
   }
   if (/\breturned waste sheet\b/.test(s)) {
     const rows=[['Packing','Bread','2.4'],['Sealer','Dough','1.1'],['Infeed','Bread','0']].map((cells,i)=>({run:i+1,cells}));

@@ -324,6 +324,28 @@ export function earlierSteps(turns: readonly ColleagueTurn[]): FigureSource[] {
     .flatMap(t => (t.used ?? []).filter(u => u.status === 'done' && !!u.says && !lendsNothing(u)).map(u => ({ says: u.says })));
 }
 
+// An upload can finish between saving a question and starting its answer.
+// Keep the visible transcript intact. Only set aside trailing acknowledgements
+// for files already in that question's brief. The normal version checks still apply.
+export function requestHistory(turns: ColleagueTurn[]): ColleagueTurn[] {
+  let end = turns.length;
+  while (end) {
+    const t = turns[end-1];
+    if (t.kind!=='reply' || t.struck || t.answering || !t.workbookReceipt || !t.uploadReceipt?.fileIds.length) break;
+    end--;
+  }
+  if (end===turns.length) return turns;
+  const question = turns[end-1];
+  if (!question || question.struck || (question.kind!=='typed' && question.kind!=='said') ||
+      question.workBrief?.operation!==question.id) return turns;
+  const books = new Set(question.workBrief.books.map(b=>b.id));
+  for (let i=end;i<turns.length;i++) {
+    const receipt = turns[i].uploadReceipt;
+    if (!receipt || receipt.started>question.at || !receipt.fileIds.every(id=>books.has(id))) return turns;
+  }
+  return turns.slice(0,end);
+}
+
 /** The person's turns since the colleague last answered — what Send asks about. */
 export function unansweredTurns(turns: readonly ColleagueTurn[]): ColleagueTurn[] {
   let from = 0;
@@ -365,7 +387,7 @@ export const appendTurn = (patch: Patch, id: string, t: ColleagueTurn) => patch(
   const operation = preceding && !preceding.struck && preceding.workBrief?.operation;
   const next = t.kind !== 'reply' ? t : {
     ...t, actionScope: t.actionScope ?? {...currentThread(f.threads ?? [])?.scope},
-    ...(operation && !t.inReplyTo ? {inReplyTo:operation} : {}),
+    ...(operation && !t.inReplyTo && !t.uploadReceipt ? {inReplyTo:operation} : {}),
   };
   return {turns:[...turns, next]};
 }));
