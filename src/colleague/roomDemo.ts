@@ -342,7 +342,7 @@ export async function demoAnswer(
       { label: 'Use an existing tree', value: 'Tier meeting design' },
       { label: 'Work with Luna', value: question },
     ] }, words: 'In My work, choose + Add objective if the form is closed. Under Use an existing tree, choose Tier meeting design. ' +
-      'Choose Edit tree to make changes or View tree to follow linked trees. Evidence by branch opens the attached files. If a connection drops, keep the branch open and choose Retry upload, then Save tree when the filename appears. Already closed the tree? Use Link existing evidence. If names repeat, open the file to check it, choose Link this file and save the tree. For a new objective enter the purpose and choose Start manually. ' +
+      'Choose Edit tree to make changes or View tree to follow linked trees. Evidence by branch opens the attached files. If a connection drops, keep the branch open and choose Retry upload, then Save tree when the filename appears. Already closed the tree? Use Link existing evidence. If names repeat, open the file to check it, choose Link this file and save the tree. If a file has changed, close and reopen Evidence to check the latest copy. For a new objective enter the purpose and choose Start manually. ' +
       `Select Work with Luna and ask “${question}”` };
   }
   if (/\b(?:my work|gantt|action calendar|grade progress)\b/.test(s)) {
@@ -453,7 +453,7 @@ export async function demoAnswer(
       {label:'Site reinspections',value:'3 distinct batches · separate register'},
       {label:'Full analysis',value:'12,800 numeric readings across 9,600 batch codes, including codes with missing readings'},
       {label:'Next week',value:kwh(initial+45-2)+' before correction · '+kwh(initial+22-2)+' after correction'}
-    ]},words:'Cedar recorded '+kwh(initial)+'. Check the missing readings before comparing furnaces. Full analysis shows batch coverage. Reinspections have their own headline because they answer a separate site question.'};
+    ]},words:'Cedar recorded '+kwh(initial)+'. Check the missing readings before comparing furnaces. Full analysis shows batch coverage. Reinspections have their own headline because they answer a separate site question. If both workbooks have the same name, check the sheet names under Data sources before replacing a file.'};
   }
   if (/\breturned waste sheet\b/.test(s)) {
     const rows=[['Packing','Bread','2.4'],['Sealer','Dough','1.1'],['Infeed','Bread','0']].map((cells,i)=>({run:i+1,cells}));

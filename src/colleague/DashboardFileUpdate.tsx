@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { CapCtx } from '../capabilities/types';
 import type { HtmlArtifact } from './htmlArtifacts';
-import type { UpdateKind } from './dashboardEditions';
+import { workbookLabels, type UpdateKind } from './dashboardEditions';
 import { updateDashboardFiles } from './dashboardTracking';
 
 export function DashboardFileUpdate({ artifact, context, cid }: { artifact:HtmlArtifact; context:()=>CapCtx; cid:string }) {
@@ -9,7 +9,7 @@ export function DashboardFileUpdate({ artifact, context, cid }: { artifact:HtmlA
   const [modes,setModes] = useState<Record<string,UpdateKind>>({});
   const [busy,setBusy] = useState(false);
   const [message,setMessage] = useState('');
-  const bindings = new Map(artifact.recipe?.queries.filter(q=>q.source.kind==='workbook').map(q=>[q.source.sourceId ?? q.source.id,q.source.name]));
+  const bindings = workbookLabels(artifact.recipe?.queries ?? []);
   const [historical,setHistorical] = useState<Record<string,string>>({});
   useEffect(()=>{
     let current = true;

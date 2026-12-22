@@ -227,7 +227,7 @@ export function Findings({owner,client,presentations,go,...targetTrees}:Props){
                 <h4>{f.name}</h4>
                 {f.excerpt&&<p>{f.excerpt}</p>}
                 <div className="mw-tools">
-                  {'href' in original?<button onClick={()=>go(original.href)}>Open original</button>:<Original owner={owner} client={client} item={f}/>}
+                  {'href' in original?<button onClick={()=>go(original.href)}>Open original</button>:<Original owner={owner} client={client} item={f} presentation={presentations}/>}
                   <button onClick={()=>edit(f)}>{f.excerpt?(presentations?'Edit finding':'Edit or move'):'Write finding'}</button>
                   {shown.length===list.length&&i>0&&<button onClick={()=>{const next=[...list];next.splice(i,1);next.splice(i-1,0,f);save(next,'Order saved.');}}>Move up</button>}
                 </div>

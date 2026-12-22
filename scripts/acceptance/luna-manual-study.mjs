@@ -99,7 +99,7 @@ async function setup(t){
     }
     if(check==='denied')return r.fulfill({status:403,json:{message:'Access changed'}});
     if(check==='different')return r.fulfill({body:'X'.repeat(content.length),contentType:'text/plain'});
-    assert.ok(uploads.has(id));return r.fulfill({body:uploads.get(id),contentType:'text/plain'});
+    assert.ok(uploads.has(id));return r.fulfill({body:uploads.get(id),contentType:Buffer.isBuffer(uploads.get(id))?'image/png':'text/plain'});
   });
   await t.go('#/ai');
   return line;
@@ -551,5 +551,99 @@ try{
   const reopened=source.getByRole('link',{name:'Download original'});
   assert.equal(await reopened.evaluate(async a=>(await fetch(a.href)).text()),replacement);
   console.log('PASS same-name replacement after interrupted filing, both originals intact',width,second);
+  await click('Back');await button(card(panel),'Edit tree').waitFor();
+  const byBranch=card(panel).locator('.obj-evidence');
+  await byBranch.locator('summary').click();await byBranch.getByRole('button').click();
+  await button(source,'Open file').waitFor();
+  // Another visit changes a filing while its storage response is outstanding.
+  const baseline=structuredClone(saved);
+  const holdOriginal=async(scope,file,whileHeld)=>{
+    const url=u=>u.pathname.endsWith('/'+file.id);
+    const gate=Promise.withResolvers();
+    const pause=async r=>{
+      if(r.request().method()==='GET')await gate.promise;
+      return r.fallback();
+    };
+    await page.route(url,pause);
+    const requested=page.waitForRequest(r=>r.method()==='GET'&&url(new URL(r.url())));
+    try{
+      await button(scope,'Open file').click();
+      const request=await requested;
+      try{await whileHeld();}finally{gate.resolve();}
+      const response=await request.response();
+      if(response)await response.finished();
+    }finally{gate.resolve();await page.unroute(url,pause);}
+  };
+  const linked=entries.find(f=>f.key===second);
+  const originalAt=linked.at;
+  const download=scope=>scope.getByRole('link',{name:'Download original'});
+  const readBytes=scope=>download(scope).evaluate(async a=>Array.from(new Uint8Array(await (await fetch(a.href)).arrayBuffer())));
+  await holdOriginal(source,linked.file,async()=>{linked.at++;});
+  await source.getByRole('alert').waitFor();
+  assert.equal(await download(source).count(),0);
+  linked.at=originalAt;
+  await button(source,'Open file').click();
+  assert.equal(await download(source).evaluate(async a=>(await fetch(a.href)).text()),replacement);
+  const summary=source.locator('summary');
+  await summary.click();
+  offline=true;
+  await summary.click();
+  await source.getByRole('alert').filter({hasText:'Could not load saved evidence'}).waitFor();
+  assert.equal(await download(source).count(),0);
+  assert.equal(await source.getByLabel('Link existing evidence').count(),0);
+  offline=false;
+  await summary.click();
+  console.log('PASS stale download and failed refresh withheld the original',width);
+
+  // New synthetic camera files filed on another device. Identical names, distinct pixels.
+  const photo=async(colour,name)=>{
+    const bytes=Buffer.from(await page.evaluate(c=>{
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=8;
+      const g=canvas.getContext('2d');g.fillStyle=c;g.fillRect(0,0,8,8);
+      return canvas.toDataURL().split(',')[1];
+    },colour),'base64');
+    const id=randomUUID(),item={key:'upload|'+id,name,at:Date.now(),kind:'Upload',folder:'Calibration',excerpt:'',file:{id,name,size:bytes.length}};
+    uploads.set(id,bytes);entries.push(item);return item;
+  };
+  const red=await photo('red','Gauge.png'),blue=await photo('blue','Gauge.png'),single=await photo('green','Reading.png');
+  const originals=structuredClone(collections);
+  await summary.click();
+  const choose=source.getByLabel('Link existing evidence');
+  const review=source.getByRole('group',{name:'Check before linking'});
+  await choose.selectOption(red.key);
+  await holdOriginal(review,red.file,async()=>{
+    await choose.selectOption(blue.key);
+    await button(review,'Open file').click();
+    await download(review).waitFor();
+  });
+  assert.equal(await choose.inputValue(),blue.key);
+  assert.deepEqual(await readBytes(review),[...uploads.get(blue.file.id)]);
+  await review.getByRole('img',{name:'Gauge.png',exact:true}).waitFor();
+  blue.folder='Moved since opening';
+  await button(review,'Link this file').click();
+  const refused=source.getByRole('alert').filter({hasText:'Could not confirm'});
+  await refused.waitFor();
+  await review.waitFor({state:'hidden'});
+  blue.folder='Calibration';
+  assert.equal(await button(source,'Unlink').count(),1);
+  await summary.click();await summary.click();
+  await choose.waitFor();
+  single.at++;await choose.selectOption(single.key);
+  await refused.waitFor();single.at--;
+  assert.equal(await button(source,'Unlink').count(),1);
+  assert.deepEqual(saved,baseline);assert.deepEqual(collections,originals);
+  await summary.click();await summary.click();
+  await choose.selectOption(single.key);
+  await source.locator('b').filter({hasText:single.name}).first().waitFor();
+  assert.equal(await button(source,'Unlink').count(),2);
+  await button(panel,'Back').click();await button(panel,'Discard changes').click();
+  await button(card(panel),'Edit tree').waitFor();
+  assert.deepEqual(saved,baseline);
+  await button(panel,'Evidence').click();
+  const row=panel.getByRole('heading',{name:single.name,exact:true}).locator('xpath=ancestor::section[1]');
+  await button(row,'Open file').click();
+  assert.deepEqual(await readBytes(row),[...uploads.get(single.file.id)]);
+  assert.deepEqual(collections,originals);assert.equal(calls.length,0);
+  console.log('PASS delayed namesake, changed folder, single selection and exact PNG from Evidence',width,single.file.id);
 }catch(e){console.log(page.url(),(await page.locator('body').innerText()).slice(-830));throw e}finally{await t.browser.close();}
 }

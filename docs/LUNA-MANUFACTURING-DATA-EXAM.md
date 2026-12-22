@@ -1,5 +1,15 @@
 # Can Luna reconcile a factory's operating data?
 
+## Finishing.xlsx · 22 December 2026
+
+Published e78f8550 failed one new synthetic workflow. Two uploads named Finishing.xlsx, one Issues and one Complaints. With the last upload receipt arriving after the analysis, “Turn these results into an HTML dashboard” reported no results. R65bb23 and Raa8e88 were saved correctly. Waiting for both receipts in the diagnostic retry produced dashboard 3f9ab23c-b608-4913-90d1-415a730b13ea with the right headlines but two identical Finishing controls. Neither attempt completed the replacement. Keep both failures with this version. Scripted tool responses, no provider score.
+
+Independent key for the retest. Each of 4,608 blocks has two Ash rows and six Oak rows. Oak issues are 13.75 + 8.25 − 2 + blank + 0 + 5 kg across three batch codes. Of 36,864 rows, 27,648 match and 23,040 are numeric, giving 115,200 kg over 13,824 batches. Six site complaints have four distinct IDs. Refuse Complaints in the Issues control without changing the dashboard. Replace Issues with the same rows plus one batch of +22 and −3.5 kg. Expect 115,218.5 kg, four site complaints and supporting counts 23,042 and 13,825 in Full analysis. Reopen the same saved dashboard. Check the Oak filter belongs only to Issues and the original totals remain unchanged. See #221 for the retest.
+
+## Kilns.xlsx retest · 21 December 2026
+
+Published e78f8550 passed the corrected case. Missing Callouts was refused. The complete workbook reopened on artifact 0aa6aebd-950a-4b82-ab40-f826dc22c741 at 62,506.5 kWh and four site faults. Full analysis retained 25,002 readings and 15,001 loads. Original results Rcdbe9b and R7fc893 stayed unchanged. This was a scripted retest of the failure below, not a new independent success.
+
 ## Kilns.xlsx · 21 December 2026
 
 The first published cc0a04dd attempt failed. Scripted tool calls over 40,000 heat records saved the expected 62,500 kWh for Blue, 25,000 readings, 15,000 loads and three site faults. The overview wrongly promoted the load count. Keep it in Full analysis unless targeted or the subject of a separate result. Check the corrected sheet with +12.5 and −6 for a new load and one additional site fault. Expect 62,506.5 kWh, 25,002 readings, 15,001 loads and four faults. Retain the first failure and see #221 for retests.

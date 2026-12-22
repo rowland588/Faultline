@@ -37,7 +37,7 @@ export async function attachWorkbook(c: CapCtx & { conversationId: string }, fil
   const r = await readInto(c, file, o);
   await prepareLook(c, r);
   if (o.origin) await speakReady(c, [r]);
-  else await sayReceipt(c.conversationId, [r]);
+  else await sayReceipt(c.conversationId, [r], undefined, c.now);
   return strip(r);
 }
 
@@ -56,12 +56,14 @@ export async function attachWorkbooks(c: CapCtx & { conversationId: string }, fi
   const ordered = inDateOrder(read);
   for (const r of ordered) await prepareLook(c, r);
   if (given.length === 1 && ordered.length === 1 && (o.origin || given[0].origin)) await speakReady(c, ordered, failed);
-  else await sayReceipt(c.conversationId, ordered, failed);
+  else await sayReceipt(c.conversationId, ordered, failed, c.now);
   return { read: ordered.map(strip), failed };
 }
 
-export async function sayReceipt(conversationId: string, files: Parameters<typeof workbookReceipt>[0], failed?: Parameters<typeof workbookReceipt>[1]): Promise<void> {
-  await appendTurn(patchStudy, conversationId, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: workbookReceipt(files, failed), byCode: true, workbookReceipt: true });
+export async function sayReceipt(conversationId: string, files: readonly (Parameters<typeof workbookReceipt>[0][number] & {id:string})[], failed?: Parameters<typeof workbookReceipt>[1], started?: number): Promise<void> {
+  await appendTurn(patchStudy, conversationId, { id: uid(), at: Date.now(), who: WHO, kind: 'reply', text: workbookReceipt(files, failed), byCode: true, workbookReceipt: true,
+    ...(started !== undefined && !failed?.length && files.length && files.every(f=>f.status==='ready')
+      ? {uploadReceipt:{started,fileIds:files.map(f=>f.id)}} : {}) });
 }
 
 /** The shared line money. A line's own packs a minute wins over a saved snapshot. */

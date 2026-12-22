@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyEdition, type WorkbookEdition } from '../dashboardEditions';
+import { workbookLabels, applyEdition, type WorkbookEdition } from '../dashboardEditions';
 import { scopedDashboardQuery } from '../dashboardView';
 import { dashboardEdit } from '../dashboardDesignEdit';
 
@@ -7,6 +7,15 @@ const first: WorkbookEdition = {sourceId:'one',name:'Production',hash:'aaa',from
 const second: WorkbookEdition = {sourceId:'two',name:'Production',hash:'bbb',from:'2026-06-08',to:'2026-06-14'};
 const original = {active:[first],retired:[]};
 describe('weekly dashboard data',()=>{
+  it('names the sheets used by each namesake workbook and keeps a single control per source',()=>{
+    const issue={source:{kind:'workbook' as const,id:'row',sourceId:'a',name:'Finishing',sheet:'Issues'},query:{},title:'Material'};
+    const cases={...issue,source:{...issue.source,sourceId:'b',sheet:'Complaints'},title:'Quality'};
+    const other={...issue,source:{...issue.source,id:'c',sourceId:undefined,name:'Orders'}};
+    expect([...workbookLabels([issue,cases,issue,{...issue,query:{sheet:'Returns'}},other])]).toEqual([
+      ['a','1 of 2 · Finishing · Issues, Returns'],['b','2 of 2 · Finishing · Complaints'],['c','Orders']
+    ]);
+    expect(workbookLabels([issue,{...cases,query:{sheet:'Issues'}}]).get('b')).toBe('2 of 2 · Finishing · Issues · Quality');
+  });
   it('retains history and rejects overlap, reversal to a retired file and incomplete cumulative updates',()=>{
     const both=applyEdition(original,second,'append');
     expect(applyEdition(both,{...second,name:'Copy.xlsx'},'append')).toBe(both);

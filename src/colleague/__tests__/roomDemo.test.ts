@@ -100,6 +100,7 @@ describe('Luna audience demonstration', () => {
     const q='Show the kiln dashboard';
     expect(demoVoiceChoice(q)).toBeTruthy();
     const result=await demoAnswer(startDemo(),q);
+    expect(result?.words).toContain('check the sheet names under Data sources');
     expect(result?.analysis?.rows.map(row=>row.value)).toEqual([
       '96,000 kWh recorded · 3,200 missing readings','3 distinct batches · separate register',
       '12,800 numeric readings across 9,600 batch codes, including codes with missing readings',
@@ -264,6 +265,7 @@ describe('Luna audience demonstration', () => {
     expect(demo?.words).toContain('Retry upload, then Save tree');
     expect(demo?.words).toContain('Link existing evidence');
     expect(demo?.words).toContain('Link this file');
+    expect(demo?.words).toContain('close and reopen Evidence');
     expect(demo?.words).toContain('Start manually');
     expect(invokeColleague).not.toHaveBeenCalled();
   });

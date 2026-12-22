@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## Same-name workbook updates · 22 December 2026
+
+Reproduce both Finishing.xlsx paths in LUNA-MANUFACTURING-DATA-EXAM.md. Only a successful upload started before the answer and accounted for by its saved results can be passed over when resolving a follow-up. No search by filename. DashboardFileUpdate groups by the original binding and distinguishes repeated names. Exercise “Show the kiln dashboard” in the room demo.
+
+## Fresh Evidence on return · 22 December 2026
+
+On e78f8550 a changed filing could still show a download after a delayed read. The original remained available after closing and reopening Evidence with a failed refresh. Exercise luna-manual-study.mjs from My objectives via Evidence by branch. Check delayed PNG namesakes, changed filing details, a single file, failed refresh and exact bytes in Evidence. Private file checks also apply when downloading for an approved review. Presentation wording stays independent. No change to the paper layout. See #221 for deployment evidence.
+
 ## Load counts · 21 December 2026
 
 In an Excel dashboard keep the number of load identifiers alongside energy readings in Full analysis, promoting it when targeted or a separate KPI. Check the new kiln example in reportHtml.test.ts and the saved editions in #221.

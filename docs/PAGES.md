@@ -1,5 +1,13 @@
 # Faultline — page contracts
 
+## Choosing a replacement workbook
+
+When two files share a name, **Data sources** shows their sheet names and order. If the sheets also match, check the question titles. Only replace a file when you can identify it. A delayed upload receipt for workbooks already used in the answer keeps that answer available for the follow-up dashboard.
+
+## Reopening an Evidence file
+
+A linked file is checked again before it opens. If it changed elsewhere or the connection was interrupted, close and reopen **Evidence** on that branch to reload the list. Check the current original before linking it. Closing the branch’s Evidence section clears its open downloads. The files remain saved.
+
 ## Recover a document after leaving the tree
 
 Edit the original tree, open **Evidence** on the branch and choose **Link existing evidence**. If names repeat, compare the filing dates and sizes. Choose **Open file** to check the contents or download the original, then **Link this file**. To replace a link, use **Unlink** on the old entry. Finish with **Save tree**. Both originals stay in Evidence.

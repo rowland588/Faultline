@@ -1,6 +1,33 @@
 import { coverageFields, reportingDate, type DayCoverage } from '../lib/workbook/recordedDays';
 import type { WorkbookProfile } from '../lib/workbook/read';
 
+import type { DataResult } from '../lib/data/outputs';
+
+// The dashboard can read several sheets from one workbook, or two workbooks with the same name.
+export function workbookLabels(queries: Pick<DataResult,'source'|'query'|'title'>[]) {
+  const files = new Map<string,{name:string;sheets:Set<string>;titles:Set<string>}>();
+  for (const {source,query,title} of queries) {
+    if (source.kind !== 'workbook') continue;
+    const id = source.sourceId ?? source.id;
+    const file = files.get(id) ?? {name:source.name,sheets:new Set<string>(),titles:new Set<string>()};
+    const sheet = String(query.sheet ?? source.sheet ?? '');
+    if (sheet) file.sheets.add(sheet);
+    if (title) file.titles.add(title);
+    files.set(id,file);
+  }
+  const labels = new Map<string,string>();
+  const all = [...files.values()];
+  for (const [id,file] of files) {
+    const group = all.filter(f=>f.name.trim().toLowerCase()===file.name.trim().toLowerCase());
+    const sheets = [...file.sheets].join(', ');
+    const sameSheets = group.some(f=>f!==file && [...f.sheets].join(', ')===sheets);
+    const detail = [sheets,sameSheets || !sheets ? [...file.titles].join(', ') : ''].filter(Boolean).join(' · ');
+    const prefix = (group.indexOf(file)+1)+' of '+group.length+' · ';
+    labels.set(id,group.length===1 ? file.name : prefix+file.name+(detail?' · '+detail:''));
+  }
+  return labels;
+}
+
 export interface WorkbookEdition { sourceId: string; name: string; hash?: string; from?: string; to?: string }
 export type UpdateKind = 'append' | 'correct' | 'replace';
 export interface ManualSource { active: WorkbookEdition[]; retired: WorkbookEdition[] }
