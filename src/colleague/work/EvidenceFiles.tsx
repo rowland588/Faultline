@@ -263,6 +263,8 @@ function BranchEvidence({owner,client,plan,patch,node,openSource,attaching}:Bran
     }catch{if(request===loadId.current){set([]);choose('');fail('Could not load saved evidence. Reopen to retry.');}}
   };
   return <details className="mw-tree-evidence" onToggle={e=>{
+    // Opening a nested filed edition or reading must keep this branch open.
+    if(e.target!==e.currentTarget)return;
     choose('');
     set([]);
     if(e.currentTarget.open)void load();
