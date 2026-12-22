@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Undo and weekly corrections · 22 December 2026
+
+9786fdc left the first file attached after Undo because the prior tree had no evidenceLinks key. VisualTree now explicitly clears missing links when restoring a snapshot. Test both initial upload recovery and unlinking a nested step after inserting a sibling with the same wording. Check the exact original after save and reload. The A3 approval boundary stays unchanged.
+
+A paired correction with missing formula results or Excel errors used to save a partial total. The manual sum check now detects increases in both counts before publishing the batch. See the Slitting.xlsx ledger and #221 for release evidence. Next try saved zeros beside blank numeric cells and a branch move during an interrupted file attachment. Keep manual reliability first.
+
 ## Identical steps and corrections to numeric totals · 22 December 2026
 
 07ab2ba showed identical choices for two handover steps after their conditions traded places. Review my wording now uses the live tree numbering and condition. The draft keeps the original path keys. Run luna-manual-study at 390 to save only the photo step, reopen both files and check the other draft and customer. Recovery remains in the same tab.

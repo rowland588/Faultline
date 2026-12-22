@@ -1,5 +1,11 @@
 # Can Luna reconcile a factory's operating data?
 
+## Slitting.xlsx · 22 December 2026
+
+9786fdc failed one of one new scripted workflows on published assets in isolated Chromium. Two same-name uploads, sheet Counters, 4–10 May. Each has 14,336 records. Ask for both lines’ good units and stop minutes and then an HTML dashboard. Hand key 7 × 1,024 × (17 + 8) = 179,200 and 7 × 1,024 × (2 + 5) = 50,176. Correct both together. A makes 16, B records four minutes. When B instead supplies #DIV/0! or a formula with no cached value, the app saved 172,032 and 14,336 with a partial warning. Two correlated failures in that same workflow. Preserve both original files and the entire saved board until both files are valid.
+
+Resubmit with a saved 2+2 result. Reopen the same board at 172,032 and 43,008. Check two retired sources, two active corrections and unchanged original queries. Neighbour Plating.xlsx changes 21 to 20 and B to six minutes, with just one #N/A or missing formula result in the bad versions. Expect 207,872 and 50,176 then 200,704 and 57,344. See [#221](https://github.com/rowland588/Faultline/issues/221) for replay evidence. No paid questions.
+
 ## Pressing.xlsx · 22 December 2026
 
 One synthetic workflow failed on 07ab2ba, zero of one passed. Two correlated corrections, one board. Published assets in isolated Chromium with scripted calls. Open two identically named Daily workbooks with 14,336 data rows each for 1–7 February. Ask for weekly output and stops across both lines, then an HTML dashboard. Independent key 7 × 1,024 × (16 + 12) = 200,704 good units and 7 × 1,024 × (1 + 3) = 28,672 stop minutes. Change A to 14. With B stored as 12% the board accepted 101,212.16 without warning. With B marked awaiting tally it accepted 100,352 with 7,168 exclusions. Both should leave the full saved record unchanged.

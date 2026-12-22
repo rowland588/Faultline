@@ -92,7 +92,9 @@ function checkSums(sheet: SheetProfile, next: SheetProfile, file: string, bindin
       const current = physicalColumn(next, measure.column);
       if (!old?.counts.number || !current) continue;
       const changedPercent = !!old.percent !== !!current.percent || (!old.mixedPercent && current.mixedPercent);
-      const problem = !old.counts.text && current.counts.text ? 'text instead of numbers'
+      const problem = current.counts.error > old.counts.error ? 'Excel errors'
+        : current.formulasNoValue > old.formulasNoValue ? 'formulas without saved results'
+        : !old.counts.text && current.counts.text ? 'text instead of numbers'
         : current.counts.number && changedPercent ? 'a different percentage format' : '';
       if (problem) {
         throw new Error(file + ' has ' + problem + ' in “' + current.name + '” on “' + sheet.name + '”. Check the export. The dashboard is unchanged.');

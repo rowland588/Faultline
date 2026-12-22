@@ -1,5 +1,9 @@
 # Luna dashboards from the business’s own files
 
+## Partial totals from Excel · 22 December 2026
+
+For each physical column being summed, compare Excel error counts and counts of formulas with no result saved in the workbook against the existing numeric source. An increase in either stops the manual batch before publication. A valid cached result is read as saved. Luna does not evaluate the formula. Counts and other columns remain separate. Equal error counts do not prove equal coverage or correct formulas. A cached zero is a result.
+
 ## Weekly numbers · 22 December 2026
 
 Manual Excel updates check the sum columns used on the selected source and sheet, including mixed Excel percentage styles below the normal column threshold. The first appearance of unconverted text in a numeric sum also stops the batch. Check the named export. Counts, separate sources and unrelated columns are independent. This does not establish that two identically formatted numbers share a business definition. Older profiles lack the mixed format flag.

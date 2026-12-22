@@ -118,11 +118,11 @@ try {
     const {getStandingArtifact}=await import('/src/colleague/htmlArtifacts.ts');
     const board=await getStandingArtifact(dashboardId);
     const {workbooks,ownerSource}=(await getStudy(cid)).facts;
-    return {workbooks:workbooks??[],ownerSource,manual:board.recipe.manual,metrics:board.metrics};
+    return {workbooks:workbooks??[],ownerSource,manual:board.recipe.manual,metrics:board.metrics,html:board.html};
   },{cid,dashboardId});
   const previous=await savedBatch();
   const wrongColumn=fixtures('Downtime 8.xlsx',[['Day','Line','Reason','Duration'],[day(8),'P1','Feed',7]]);
-  const corrected=[production(8,16,20),stops(8,[['Feed',2],['Feed',3]])];
+  const corrected=[production(8,16,20),stops(8,[['Feed',2],['Feed',{t:'n',f:'1+2',v:3}]])];
   await addFiles([corrected[0],wrongColumn],'correct',/missing|Minutes|column/i);
   await value('Good units','100');await value('Minutes','35');
   assert.deepEqual(await savedBatch(),previous,'Rejected correction changed the conversation or dashboard');
@@ -141,6 +141,16 @@ try {
     ]);
     await addFiles([mixed,corrected[1]],'correct',expected);
     assert.deepEqual(await savedBatch(),previous,'Changed units published a partial correction');
+  }
+  // A complete first workbook must wait for a usable second one.
+  for(const [cell,expected] of [
+    [{t:'e',v:7},/Excel errors.*Minutes.*unchanged/i],
+    [{t:'n',f:'1+2'},/formulas without saved results.*Minutes.*unchanged/i],
+  ]){
+    const broken=stops(8,[['Feed',2],['Feed',cell]]);
+    await addFiles([corrected[0],broken],'correct',expected);
+    await value('Good units','100');await value('Minutes','35');
+    assert.deepEqual(await savedBatch(),previous,'Broken downtime published a partial correction');
   }
   await addFiles(corrected,'correct');
   await value('Good units','106');await value('Minutes','35');
