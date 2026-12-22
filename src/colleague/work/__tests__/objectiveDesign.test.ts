@@ -1,6 +1,6 @@
 import {expect,it} from 'vitest';
 import {objectiveMessage} from '../objectives';
-import type {Stream} from '../tracker';
+import {renamedTree,type Stream} from '../tracker';
 
 function shiftTree(count:number):Stream{
   const conditions=Array.from({length:count},(_,i)=>({id:'c'+i,text:'The shift can resolve a stop in area '+(i+1)}));
@@ -11,6 +11,18 @@ function shiftTree(count:number):Stream{
         id:c.id+'s'+i,condition:c.id,what:'Agree the authority and response for stop type '+(i+1)
       }))),{condition:'c0',parent:'c0s0',id:'readback',what:'Read the decision back to the operator'}]}};
 }
+
+it('only adopts a newer name for the same unchanged tree, retaining the saved history',()=>{
+  const old=shiftTree(2);
+  const fresh={...old,revision:2,title:'Morning handover',plan:{...old.plan,history:[{text:'Plan updated',at:'2026-12-22'}]}};
+  expect(renamedTree(old,old.title,[fresh])).toBe(fresh);
+  expect(renamedTree(old,'My own title',[fresh])).toBeUndefined();
+  expect(renamedTree(old,old.title,[fresh,fresh])).toBeUndefined();
+  for(const change of [{id:'different'},{customer:'elsewhere'},{owner_id:'other'},{revision:1},{title:old.title}])
+    expect(renamedTree(old,old.title,[{...fresh,...change}])).toBeUndefined();
+  for(const change of [{note:'Changed'},{objective:false},{deletedOn:'today'},{evidenceLinks:{c0:['new']}},{conditions:[]}])
+    expect(renamedTree(old,old.title,[{...fresh,plan:{...fresh.plan,...change}}])).toBeUndefined();
+});
 
 const data=(text:string)=>JSON.parse(text.slice(text.lastIndexOf('\n')+1));
 

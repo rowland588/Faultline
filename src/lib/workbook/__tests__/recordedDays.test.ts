@@ -3,7 +3,7 @@ import { applyEdition, checkReplacementDays, editionDates, type WorkbookEdition 
 import { runQuery } from '../query';
 import { readTiny } from './tinyBook';
 import type { WorkbookProfile } from '../read';
-import { recordedDays } from '../recordedDays';
+import { coverageFields, recordedDays } from '../recordedDays';
 import { CHUNK, chunkKey, Kind, MemoryStore, packChunk } from '../store';
 
 const datesOnly = (days: number[]) => new Map(days.map(d => [d, new Set<string>()]));
@@ -152,6 +152,40 @@ describe('production keys within one day', () => {
     }
     return {store,p};
   }
+
+  it('checks the same plant and production line even with the same dates and shifts', async () => {
+    const before = await delivery('before', [['North',1,'Late'], ['North',2,'Late'], ['South',2,'Late']]);
+    const filtered = await delivery('filtered', [['North',1,'Late'], ['South',2,'Late']]);
+    const full = await delivery('full', [['South',2,'Late'], ['North',2,'Late'], ['North',1,'Late']]);
+    for (const {p} of [before, filtered, full]) {
+      const columns = p.sheets[0].columns;
+      columns[1].name = 'Plant';
+      columns[2].name = 'Production Line';
+    }
+    const check = (after: typeof before) => checkReplacementDays(
+      [original], after.p, ['Output'], async () => before.p,
+      (id, name, fields) => {
+        const {store, p} = id === 'before' ? before : after;
+        return recordedDays(store, p, name, fields);
+      },
+    );
+    await expect(check(filtered)).rejects.toThrow(/plant North, production line 2, shift Late on 2022-01-01/);
+    await expect(check(full)).resolves.toBeUndefined();
+  });
+
+  it('ignores ambiguous aliases and unrelated columns without losing a literal key', async () => {
+    const {p} = await delivery('keys', [['North',1,'Late']]);
+    const sheet = p.sheets[0];
+    const line = sheet.columns[2];
+    sheet.columns.push({...line, name:'Line speed'}, {...line, name:'Packing Line'});
+    expect(coverageFields(sheet)).toEqual(['site','line','shift']);
+    line.name = 'Line ID';
+    expect(coverageFields(sheet)).toEqual(['site','shift']);
+    sheet.columns.pop();
+    expect(coverageFields(sheet)).toEqual(['site','line id','shift']);
+    line.counts.number = 0;
+    expect(coverageFields(sheet)).toEqual(['site','shift']);
+  });
 
   it('protects the combination even when each site, line and shift still appears', async () => {
     const before = await delivery('before',[['North',1,'Late'],['South',1,'Early']]);

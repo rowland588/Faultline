@@ -92,6 +92,18 @@ async function readStreams(owner:string,client:string,collections:boolean|'works
   if(error || !data) throw Error('Could not load My Work. Check your connection and retry.');
   return (data as Stream[]).filter(s=>s.owner_id===owner && s.customer===customerKey(client) && (collections==='workspace'?(!s.plan.collection||s.plan.collection.type==='studio'):!!s.plan.collection===collections)).map(s=>({...s,plan:separate(s.plan)}));
 }
+// A name change alone can be reviewed without replacing the branch draft.
+// Do not infer that two versions are equivalent from their visible nodes.
+export function renamedTree(base:Stream, title:string, rows:Stream[]):Stream|undefined {
+  const matches=rows.filter(s=>s.id===base.id);
+  const latest=matches[0];
+  if(matches.length!==1 || latest.owner_id!==base.owner_id || latest.customer!==base.customer ||
+    !(latest.revision>base.revision) || title!==base.title || latest.title===base.title ||
+    !hasLiveTree(base.plan) || !hasLiveTree(latest.plan))return;
+  const content=(plan:Plan)=>JSON.stringify({...plan,history:undefined});
+  return content(base.plan)===content(latest.plan)?latest:undefined;
+}
+
 export class WorkRevisionConflict extends Error {}
 export async function saveWork(owner:string,client:string,title:string,plan:Plan,previous?:Stream) {
   const db=await guard(owner,client);

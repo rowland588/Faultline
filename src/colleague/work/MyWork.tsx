@@ -7,7 +7,7 @@ import {discussionOnly} from './impactReview';
 import {saveDraft} from './workspaceDraft';
 import {FieldWriter} from '../../ui/FieldWriter';
 import {nextStage,checkPredecessor,levelText,openBlocks} from './treeProgress';
-import {hasLiveTree,loadWork} from './tracker';
+import {hasLiveTree,loadWork,renamedTree,WorkRevisionConflict} from './tracker';
 import {Objectives} from './Objectives';
 import {WorkFocus} from './WorkFocus';
 import {TreeWriter} from './TreeWriter';
@@ -417,14 +417,31 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
       if(plan.status==='Complete' && plan.actions.some(a=>!a.done)) throw Error('Finish outstanding actions before completing this workstream.');
       if(!current&&plan.predecessor)checkPredecessor(plan,await loadWork(owner,client));
       const links=validLinks(plan);
-      const saved=await saveWork(owner,client,title,record({...plan,dependencies:links.length?links:undefined,discussion:keep?history.slice(-8).map(s=>s.slice(0,2000)):undefined},entry.trim() || (current?'Plan updated':'Workstream created')),current);
+      const saved=await saveWork(owner,client,title,record({...plan,history:visual&&current?current.plan.history:plan.history,dependencies:links.length?links:undefined,discussion:keep?history.slice(-8).map(s=>s.slice(0,2000)):undefined},entry.trim() || (current?'Plan updated':'Workstream created')),current);
       if(n!==generation.current) return;
       setRows([saved,...rows.filter(r=>r.id!==saved.id)]);
       if(forReview){prepareTree(saved);return;}
       setVisual(false);setTab(saved.plan.kind==='tree'&&!saved.plan.objective?'plans':'work');if(saved.plan.objective)setView('Workstreams');setPage('list');
       setFilter(saved.plan.status==='Complete'?'Complete':'Open');
-    }catch(e){if(n===generation.current)setError(message(e));}
-    finally{setBusy(false);}
+    }catch(e){
+      if(n!==generation.current)return;
+      if(e instanceof WorkRevisionConflict && visual && current){
+        const fresh=await loadWork(owner,client).catch(()=>[]);
+        if(n!==generation.current)return;
+        const renamed=renamedTree(current,title,fresh);
+        if(renamed){
+          setCurrent(renamed);
+          setTitle(renamed.title);
+          setRows(all=>all.map(row=>row.id===renamed.id?renamed:row));
+          setError('Renamed elsewhere to “'+renamed.title+'”. Your edits are still here. Review them, then choose Save tree.');
+          return;
+        }
+        setError('Tree changed elsewhere. Your edits are still here, unsaved. Copy them before reopening My work.');
+        return;
+      }
+      setError(message(e));
+    }
+    finally{if(n===generation.current)setBusy(false);}
   };
   const connect=async(source:Stream,target:Stream,node:string,task?:string)=>{
     if(busy)return false;
