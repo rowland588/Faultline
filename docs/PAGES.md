@@ -2,9 +2,9 @@
 
 ## Retry after folding a branch
 
-In My work → Edit tree, a lost upload confirmation can leave Retry upload beside the file. Fold and expand the condition or its parent step. The same Evidence panel reopens with the pending file. Choose Retry upload, check the returned file and Save tree. After a successful retry the button clears. Leaving the editor ends the retry. Check Evidence before uploading again. No retry state goes into the saved tree, A3 or approved presentation.
+In My work → Edit tree, a lost upload confirmation can leave Retry upload beside the file. Fold and expand the condition or its parent step. The same Evidence panel reopens with the pending file. Choose Retry upload, check the returned file and Save tree. If Choose another file rejects an empty file, Retry upload still checks the previous file, even when the names match. After a successful retry the button clears. Leaving the editor ends the retry. Check Evidence before uploading again. No retry state goes into the saved tree, A3 or approved presentation.
 
-Update dashboard identifies a missing shift on the original line and date when a complete, unambiguous shift heading is available. The saved board and its printout keep their previous figures until a valid correction.
+Update dashboard identifies a missing shift on the original line and date when a complete, unambiguous shift heading is available. With Shift Code and Shift ID, check that the original pair remains on that line and date. The saved board and its printout keep their previous figures until a valid correction.
 
 ## Reopening a changed tree
 

@@ -1,5 +1,7 @@
 # Faultline — how work gets delivered here
 
+**22 Dec · Choosing another file.** In luna-manual-study lose the filing reply, choose an empty namesake and fold the branch. Verify that the previous file can still be checked. In luna-weekly-dashboard correct a sheet with two shift columns and compare each recorded pairing. Exercise “Show my objectives” and “Show the kiln dashboard”. See #221.
+
 **22 Dec · Folded branches and shift codes.** Run the manual study and weekly dashboard journeys. Fold and reopen the interrupted step, verify one upload, and repeat on a nested branch. Check a coded shift missing on one line when every date and total still agrees. Exercise “Show my objectives” and “Show the kiln dashboard”. See #221 for release evidence.
 
 **22 Dec · Moved branch and pending readings.** In luna-manual-study, lose the filing response, move a nested step from another visit and reopen through My work without a reload. Verify the exact original after relinking. Exercise luna-weekly-dashboard with a blank in the second workbook and a recorded zero. Run “Show my objectives” and “Show the kiln dashboard”. See #221 for release evidence.

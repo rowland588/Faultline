@@ -1,5 +1,11 @@
 # Can Luna reconcile a factory's operating data?
 
+## Staking.xlsx · 22 December 2026
+
+On edbb233, 0/1 new scripted workflows passed. Open two same-name workbooks on Posting, 10,752 records each. Ask for weekly accepted pieces and halt minutes with every shift and roster pairing present. Request an HTML dashboard, then correct both files together. For 14–20 September there are 7 × 384 postings per line and shift. Totals are 2,688 × (21 + 3 + 11 + 5) = 107,520 pieces and 2,688 × (2 + 4 + 3 + 1) = 26,880 minutes.
+
+Correct East day to 19 pieces and one minute. In the stops file alone change East night on 16 September from Shift Code N with Shift ID 2 to N with ID 1. The dashboard incorrectly published 102,144 pieces and 24,192 minutes, the same totals as the clean pair. Require no change to either saved file list or the board until the pair returns. Reopen the original dashboard and verify both retired bindings, active files and unchanged query results. Coating.xlsx is a correlated neighbour with Shift Name and Shift Number, West day at ten pieces and East night at zero minutes. Expect 104,832 / 16,128 then 99,456 / 13,440. [Release ledger](https://github.com/rowland588/Faultline/issues/221) distinguishes synthetic browser tests from real colleague replies.
+
 ## Broaching.xlsx · 22 December 2026
 
 On 210c845, 0/1 new workflows passed in an isolated browser with published assets and scripted colleague replies. Open two identically named workbooks, 14,336 rows each on Posting. Ask for pieces accepted and minutes stopped with both shifts reporting on both lines, then an HTML dashboard. 7–13 September, 512 postings for each line and shift each day. The independent totals are 3,584 × (17 + 3 + 11 + 5) = 129,024 pieces and 3,584 × (2 + 4 + 3 + 1) = 35,840 minutes.

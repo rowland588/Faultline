@@ -94,20 +94,27 @@ export function Upload({owner,client,done,label='Upload file',pending,retryable,
   },[]);
   const send=async(transfer:Transfer)=>{
     if(busy)return;
-    setBusy(true);pending?.(true);fail('');setRetry(undefined);slot?.remember();
+    // A rejected replacement must leave the last unconfirmed write recoverable.
+    setBusy(true);pending?.(true);fail('');
     const account={owner,client};
     let sent=transfer.sent;
     try{
       const item=await fileEvidence(account,transfer,undefined,()=>{sent=true;});
       await storage(account);
       if(mounted.current)await done(item);
+      setRetry(undefined);slot?.remember();
     }catch(error){
       if(retryable&&sent){
         const message=error instanceof AttachmentCheckError?error.message:'Could not confirm the attachment for “'+transfer.file.name+'”. Retry here to check the saved copy.';
         const pendingTransfer={...transfer,sent};
         setRetry(pendingTransfer);fail(message);
         if(mounted.current)slot?.remember({transfer:pendingTransfer,message});
-      }else fail(error instanceof Error?error.message:'Upload not confirmed.');
+      }else{
+        const reason=error instanceof Error?error.message:'Upload not confirmed.';
+        const message=retry?reason+' Retry upload checks the previous file “'+retry.file.name+'”.':reason;
+        fail(message);
+        if(retry&&mounted.current)slot?.remember({transfer:retry,message});
+      }
     }finally{setBusy(false);pending?.(false);}
   };
   return <div className="mw-upload">
