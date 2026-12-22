@@ -1,4 +1,4 @@
-import {compareWording,forgetWording,keepWording,readWording} from '../TreeWording';
+import {compareWording,settleWording,forgetWording,keepWording,readWording} from '../TreeWording';
 import {expect,it,vi} from 'vitest';
 import {objectiveMessage} from '../objectives';
 import {renamedTree,type Stream} from '../tracker';
@@ -43,6 +43,40 @@ it('keeps changed wording in this tab and matches stable branches independently 
     expect(readWording(latest)).toBeUndefined();
     vi.stubGlobal('sessionStorage',undefined);
     expect(keepWording(base,base.title,draft,[latest])).toBeUndefined();
+  }finally{vi.unstubAllGlobals();}
+});
+
+it('settles only the confirmed wording and never reapplies text to a moved ancestor',()=>{
+  const storage=new Map<string,string>();
+  vi.stubGlobal('sessionStorage',{
+    setItem:(k:string,v:string)=>storage.set(k,v),getItem:(k:string)=>storage.get(k),removeItem:(k:string)=>storage.delete(k),
+  });
+  try{
+    const base=shiftTree(2),latest=shiftTree(2),draft=shiftTree(2).plan;
+    latest.revision++;
+    draft.outcome='New purpose';
+    draft.steps![draft.steps!.length-1].what='Report to the operator';
+    expect(keepWording(base,base.title,draft,[latest])).toBe(latest);
+    const prior=readWording(latest)!;
+    const match=()=>compareWording(prior,latest.title,latest.plan)[1].now;
+    expect(match()?.text).toBe('Read the decision back to the operator');
+    const steps=latest.plan.steps!;
+    steps[0].parent='c0s1';
+    expect(match()).toBeUndefined();
+    steps[0].parent='readback';
+    expect(match()).toBeUndefined();
+    delete steps[0].parent;
+    steps.push({...steps[0]});
+    expect(match()).toBeUndefined();
+    steps.pop();
+    settleWording(latest);
+    expect(readWording(latest)?.fields).toEqual(prior.fields);
+    latest.plan.outcome=draft.outcome;
+    settleWording(latest);
+    expect(readWording(latest)?.fields).toEqual([prior.fields[1]]);
+    steps[steps.length-1].what=draft.steps![draft.steps!.length-1].what;
+    settleWording(latest);
+    expect(readWording(latest)).toBeUndefined();
   }finally{vi.unstubAllGlobals();}
 });
 

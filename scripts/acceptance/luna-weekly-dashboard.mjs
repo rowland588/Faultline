@@ -126,6 +126,12 @@ try {
   await addFiles([corrected[0],wrongColumn],'correct',/missing|Minutes|column/i);
   await value('Good units','100');await value('Minutes','35');
   assert.deepEqual(await savedBatch(),previous,'Rejected correction changed the conversation or dashboard');
+
+  // The dates still match but this report tracks shipments, not production.
+  const dispatch=fixtures('Production 8.xlsx',[['Dispatch date','Line','Good units','Planned units'],[day(8),'P1',16,20]]);
+  await addFiles([dispatch,corrected[1]],'correct',/Dispatch date.*Day.*unchanged/i);
+  assert.deepEqual(await savedBatch(),previous,'Changed date definition published a partial correction');
+  await value('Good units','100');await value('Minutes','35');
   await addFiles(corrected,'correct');
   await value('Good units','106');await value('Minutes','35');
   const batch=await savedBatch();

@@ -66,26 +66,37 @@ export function applyEdition(source: ManualSource, incoming: WorkbookEdition, mo
     retired:[...source.retired,...retire]};
 }
 
-// Check the specific sheets being replaced, independent of dashboard filters.
+// Swapping production for dispatch dates changes what the figures mean
+// even when every date and line is still present.
+const dateHeading = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase();
+
+// Check the specific sheets being updated, independent of dashboard filters.
 // An event-free Sunday is fine. Removing a day that previously held data is not.
 export async function checkReplacementDays(
-  retired: WorkbookEdition[], incoming: WorkbookProfile, names: string[],
+  prior: WorkbookEdition[], incoming: WorkbookProfile, names: string[],
   profileFor: (edition: WorkbookEdition) => Promise<WorkbookProfile>,
   daysFor: (fileId: string, sheet: string, fields: string[]) => Promise<DayCoverage>,
+  mode: UpdateKind = 'replace',
 ) {
   const checked = new Map<string, DayCoverage>();
-  for (const edition of retired) {
+  for (const edition of prior) {
     const previous = await profileFor(edition);
     for (const name of names) {
       const sheet = previous.sheets.find(s => s.name === name);
-      if (!sheet || !sheet.read || (edition.from && !reportingDate(sheet))) {
+      const before = sheet && reportingDate(sheet);
+      if (!sheet || !sheet.read || (edition.from && !before)) {
         throw new Error('I could not verify the original dates in ' + edition.name + '. The dashboard is unchanged.');
       }
-      if (!reportingDate(sheet)) continue; // An undated source can still be explicitly replaced.
+      if (!before) continue; // An undated source can still be explicitly replaced.
       const next = incoming.sheets.find(s => s.name === name);
-      if (!next || !reportingDate(next)) {
+      const after = next && reportingDate(next);
+      if (!next || !after) {
         throw new Error('I need one complete date column on “' + name + '” in ' + incoming.name + '. The dashboard is unchanged.');
       }
+      if (dateHeading(before.name) !== dateHeading(after.name)) {
+        throw new Error(incoming.name + ' uses “' + after.name + '” on “' + name + '”. Choose the export that uses “' + before.name + '”. The dashboard is unchanged.');
+      }
+      if (mode === 'append') continue; // New weeks need not repeat the previous days.
       const fields = coverageFields(sheet);
       const available = coverageFields(next);
       const lost = fields.find(field => !available.includes(field));

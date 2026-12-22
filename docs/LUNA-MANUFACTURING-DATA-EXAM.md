@@ -1,5 +1,11 @@
 # Can Luna reconcile a factory's operating data?
 
+## Forming.xlsx · 22 December 2026
+
+One failed synthetic workflow on 818d7890. Two Forming.xlsx uploads with Daily and Notes sheets, each Daily containing 14,336 rows. Asked for weekly good units and stop minutes together with both files open, then for an HTML dashboard. Scripted colleague. Rf3a8b8 and Rda67f4 on 7ac72d8a-212f-48da-8974-302d67586956. An earlier fixture setup failure before upload is incomplete.
+
+18–24 November, 1,024 entries per day for each of A and B. Expect 7 × 1,024 × (13+9) = 157,696 units and 7 × 1,024 × (2+1) = 21,504 minutes. The correction changes A to 11, giving 143,360 units. An overlapping append was refused but the correction accepted Dispatch date in place of Production date, showing 143,360 against the wrong definition. Require the original board unchanged until the correct heading arrives. Both replacements reverse sheet order and move the date column. Reopen and verify original query totals, the same board ID and only one retired edition. Run a correlated variant with Run date. See #221 for release evidence.
+
 ## Lamination.xlsx · 22 December 2026
 
 One new synthetic workflow failed on d1f81bd0. Uploaded two files called Lamination.xlsx, both with 21,504 Daily rows. Asked for total good units and stop minutes across all production and packing combinations with both workbooks open, then requested an HTML dashboard. Scripted provider. Results Rd12120 and R414238 on dashboard 3a85b7f2-7a52-4d48-bc6a-fd1df3b363bc. The first harness attempt stopped at a string sort assertion before correction and is incomplete.

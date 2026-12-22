@@ -1,5 +1,7 @@
 # Faultline — how work gets delivered here
 
+**22 Dec · Repeated conflicts and date definitions.** Exercise “Show my objectives” and “Show the kiln dashboard”. Check the moved step, photo and the remaining wording in luna-manual-study.mjs. Check the rejected Dispatch date correction and subsequent valid batch in luna-weekly-dashboard.mjs. Published results belong in #221.
+
 **22 December · Recovering wording.** Exercise “Show my objectives” and “Show the kiln dashboard”. In luna-manual-study.mjs cause a real conflict, reload, select only the purpose and check the newer condition and exact file. Test Lamination.xlsx with every individual line present but a pairing missing. Record published outcomes in #221.
 
 **22 Dec · Returning to a renamed tree.** Exercise “Show my objectives” and “Show the kiln dashboard” in the room demo. Test two editors in luna-manual-study.mjs and the partial Cutting.xlsx correction in the data exam. Keep manual edits under Rowland’s control. #376 remains held.

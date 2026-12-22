@@ -2,7 +2,7 @@
 
 ## Reviewing conflicting words
 
-If **Save tree** reports a content conflict and confirms that this tab kept your words, reopen the same tree in this tab. Choose **Review my wording**. Select only the edits you want and choose **Apply selected wording**. Check the tree, then **Save tree**. The review starts with nothing selected. The saved tree and its files stay unchanged until you save.
+If **Save tree** reports a content conflict and confirms that this tab kept your words, reopen the same tree in this tab. Choose **Review my wording**. Select only the edits you want and choose **Apply selected wording**. Check the tree, then **Save tree**. The review starts with nothing selected. Saving clears the wording confirmed on the same branch. Other wording stays in this tab until you choose **Forget this local copy**. The saved tree and its files stay unchanged until you save.
 
 This is a copy of the name, purpose, conditions and step descriptions changed at the failed save. Structural edits, unsent chat, attachment changes and further typing are outside that copy. Copy text manually for a missing or moved branch. Closing the tab can lose the copy. If the app cannot keep it, stay in the editor and copy your changes before leaving.
 

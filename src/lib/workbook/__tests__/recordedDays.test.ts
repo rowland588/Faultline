@@ -114,6 +114,24 @@ describe('dashboard replacement coverage', () => {
     expect(issued.retired).toEqual([]);
   });
 
+  it('checks the meaning of the date on the bound sheet even after a reorder', async () => {
+    const before = profile('before', 2);
+    const next = profile('after', 2);
+    before.sheets[0].columns[0].name = 'Production date';
+    next.sheets.reverse();
+    const date = next.sheets[1].columns[0];
+    date.name = 'Dispatch date';
+    const check = (mode: 'append' | 'correct' | 'replace') => checkReplacementDays(
+      [original], next, ['Output'], async () => before,
+      async id => datesOnly([id === 'after' && mode === 'append' ? first + 7*day : first]), mode,
+    );
+    for (const mode of ['append','correct','replace'] as const)
+      await expect(check(mode)).rejects.toThrow(/Dispatch date.*Output.*Production date.*unchanged/);
+    date.name = ' PRODUCTION   Date ';
+    await expect(check('correct')).resolves.toBeUndefined();
+    await expect(check('append')).resolves.toBeUndefined();
+  });
+
   it('allows a scheduled gap but refuses to lose the previously dated field', async () => {
     const after = profile('after', 2);
     const check = () =>

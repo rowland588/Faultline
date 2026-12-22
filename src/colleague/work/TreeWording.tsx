@@ -8,13 +8,32 @@ type Draft={revision:number;fields:Field[]};
 // structure always come from the latest saved record.
 const storageKey=(row:Stream)=>'luna.treeWording.v1.'+JSON.stringify([row.owner_id,row.customer,row.id]);
 const conditionKey=(id:string)=>JSON.stringify(['condition',id]);
-const stepKey=(s:Step)=>JSON.stringify(['step',s.condition,s.parent||'',s.id]);
+// A move higher up the branch can leave the immediate parent unchanged.
+// A missing, ambiguous or cyclic path is only safe to copy by hand.
+function stepKey(step:Step,plan:Plan){
+  const path:string[]=[];
+  const invalid=()=>JSON.stringify(['unmatched',step.id,step.condition,step.parent]);
+  const steps=plan.steps||[],conditions=plan.conditions||[];
+  if(!step.condition||conditions.filter(c=>c.id===step.condition).length!==1)return invalid();
+  let node=step;
+  for(;;){
+    if(!node.id||path.includes(node.id)||node.condition!==step.condition||
+      steps.filter(s=>s.id===node.id).length!==1||conditions.some(c=>c.id===node.id))return invalid();
+    path.push(node.id);
+    if(node.parent===undefined)break;
+    const parent=steps.find(s=>s.id===node.parent);
+    if(!parent)return invalid();
+    node=parent;
+  }
+  // Root steps retain the original key. Older nested drafts lack the full path.
+  return JSON.stringify(path.length===1?['step',step.condition,'',step.id]:['path',step.condition,...path.reverse()]);
+}
 function fields(title:string,plan:Plan):Field[]{
   return [
     {key:'title',label:'Tree name',text:title},
     {key:'purpose',label:'Purpose',text:plan.outcome||''},
     ...(plan.conditions||[]).map((c,i)=>({key:conditionKey(c.id),label:'Condition '+(i+1),text:c.text})),
-    ...(plan.steps||[]).map(s=>({key:stepKey(s),label:'Step',text:s.what})),
+    ...(plan.steps||[]).map(s=>({key:stepKey(s,plan),label:'Step',text:s.what})),
   ];
 }
 
@@ -50,10 +69,23 @@ export function compareWording(draft:Draft,title:string,plan:Plan){
   const current=fields(title,plan);
   return draft.fields.map(mine=>{
     const matches=current.filter(c=>c.key===mine.key);
-    const unique=matches.length===1&&draft.fields.filter(c=>c.key===mine.key).length===1;
+    const unique=!mine.key.startsWith('["unmatched",')&&matches.length===1&&draft.fields.filter(c=>c.key===mine.key).length===1;
     return {mine,now:unique?matches[0]:undefined};
   });
 }
+
+// Save confirms only the text actually written. Keep unselected, undone
+// and copy-only changes until the writer chooses to forget them.
+export function settleWording(saved:Stream){
+  const draft=readWording(saved);
+  if(!draft)return;
+  const remaining=compareWording(draft,saved.title,saved.plan)
+    .filter(({mine,now})=>!now||now.text!==mine.text).map(c=>c.mine);
+  if(!remaining.length){forgetWording(saved);return;}
+  try{sessionStorage.setItem(storageKey(saved),JSON.stringify({revision:saved.revision,fields:remaining}));}
+  catch{/* Leave the earlier copy intact if storage is unavailable. */}
+}
+
 export function WordingReview({row,title,plan,apply}:{
   row:Stream;title:string;plan:Plan;apply:(title:string,changes:Partial<Plan>)=>void;
 }){
@@ -68,7 +100,7 @@ export function WordingReview({row,title,plan,apply}:{
     const changes:Partial<Plan>={};
     if(edits.has('purpose'))changes.outcome=edits.get('purpose');
     if(plan.conditions)changes.conditions=plan.conditions.map(c=>({...c,text:edits.get(conditionKey(c.id))??c.text}));
-    if(plan.steps)changes.steps=plan.steps.map(s=>({...s,what:edits.get(stepKey(s))??s.what}));
+    if(plan.steps)changes.steps=plan.steps.map(s=>({...s,what:edits.get(stepKey(s,plan))??s.what}));
     apply(edits.get('title')??title,changes);
     dialog.current?.close();
   };
@@ -76,7 +108,7 @@ export function WordingReview({row,title,plan,apply}:{
     <button type="button" onClick={()=>{choose([]);dialog.current?.showModal();}}>Review my wording</button>
     <dialog className="vt-confirm vt-wording" ref={dialog} aria-label="Review my wording" onCancel={e=>e.stopPropagation()}>
       <h3>Review my wording</h3>
-      <p>Select the words to bring back. Everything else stays as it is. Save tree to confirm your choices and clear this copy.</p>
+      <p>Select the words to bring back. Everything else stays as it is. Save tree to confirm. Other wording stays in this tab until you forget the copy.</p>
       {choices.map(({mine,now},i)=><section key={i}>
         <strong>{now?.label||mine.label}</strong>
         {now?<p>In the tree · {now.text}</p>:<p>Branch changed or missing. Copy your words by hand.</p>}
