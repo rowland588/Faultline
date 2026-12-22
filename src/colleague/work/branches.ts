@@ -29,3 +29,19 @@ export function outline(p:Plan){
   });
   return nodes;
 }
+
+// Append a whole branch to the destination. The node IDs also identify its
+// evidence, dependencies and unconfirmed uploads, regardless of numbering.
+export function moveBranch(steps:Step[],id:string,destination:string):Step[]{
+  const root=steps.find(s=>s.id===id);
+  if(!root||root.condition===destination)return steps;
+  const moved=new Set([id]);
+  // branchRows visits parents before their children, even after an insertion.
+  for(const {node} of branchRows(steps,root.condition)){
+    if(node.parent&&moved.has(node.parent))moved.add(node.id);
+  }
+  const branch=steps.filter(s=>moved.has(s.id)).map(s=>({
+    ...s,condition:destination,parent:s.id===id?undefined:s.parent,
+  }));
+  return [...steps.filter(s=>!moved.has(s.id)),...branch];
+}

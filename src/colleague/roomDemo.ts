@@ -95,13 +95,16 @@ const exampleConnection: DemoConnection = {
 const cancelTrees = /^(?:luna[, ]+)?(?:please )?cancel (?:that|the) connection$/i;
 const treeReview = 'Example · Review connection';
 const treeDiscussion = 'Example · Engineering and Packaging reliability';
+const strategyExample = /^(?:please )?show (?:me )?(?:a |the )?strategy discussion$/i;
+const oneConsultant = /^(?:actually,? )?(?:we (?:only )?have )?(?:just |only )?one consultant$/i;
+const strategyTitle = 'Example · Which department goes first?';
 const showObjectives = /^(?:luna[, ]+)?(?:please )?show (?:me )?my objectives$/i;
 const pressBoardRequest = /^(?:luna[, ]+)?(?:please )?simplify (?:the |our )?busy press[ -]shop white ?board$/i;
 const boardRequest = /\b(?:build|show|make|create|design|draw|sketch) (?:me |us )?(?:a |the )?(?:(?:tier[ -]?(?:1|one)|shift) )?white ?board\b/i;
 const packRequest = /^(?:luna[, ]+)?(?:show|make|create|build) (?:me )?(?:the |an? )?(?:A3 )?investigation pack$/i;
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|kiln dashboard|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || discussTrees.test(s) || joinTrees.test(s) || reverseTrees.test(s) || moveBranch.test(s) || cancelTrees.test(s) || showObjectives.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|kiln dashboard|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || discussTrees.test(s) || joinTrees.test(s) || reverseTrees.test(s) || moveBranch.test(s) || cancelTrees.test(s) || strategyExample.test(s) || oneConsultant.test(s) || showObjectives.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
@@ -335,6 +338,20 @@ export async function demoAnswer(
         current ? 'Try “Actually use branch 1.2 instead” or “Cancel that connection”.' :
         'A merge creates a separate draft and leaves both originals intact. Try “Actually, the other way round”.') };
   }
+  if (strategyExample.test(s)) {
+    return {...state, playing:false, view:'analysis', analysis:{question:strategyTitle,rows:[
+      {label:'Decision',value:'How to introduce shift handovers'},
+      {label:'Parallel pilots',value:'Learn together, more coaching needed'},
+      {label:'One pilot',value:'Test first, watch for gaps between teams'},
+    ]},words:'Production and Engineering keep losing decisions at handover. Running two pilots could help the teams agree what a good handover looks like. Starting with one gives the team more coaching. How many people can support the change?'};
+  }
+  if (oneConsultant.test(s) && state.view === 'analysis' && state.analysis?.question === strategyTitle) {
+    return {...state, playing:false, analysis:{question:strategyTitle,rows:[
+      {label:'Constraint',value:'One consultant'},
+      {label:'Proposed pilot',value:'Production, one shift at a time'},
+      {label:'Decision to expand',value:'Can the next shift trace each decision?'},
+    ]},words:'With one consultant, I would start in Production. I would still bring Engineering into the design now. Otherwise the first team may agree a handover that the second cannot use. Try one shared issue and check whether the next shift can name the decision and its owner. Does that fit your team?'};
+  }
   if (showObjectives.test(s)) {
     const question = 'Who tells the line what we decided?';
     return { ...state, playing: false, view: 'analysis', analysis: { question: 'Example · My objectives', rows: [
@@ -342,7 +359,7 @@ export async function demoAnswer(
       { label: 'Use an existing tree', value: 'Tier meeting design' },
       { label: 'Work with Luna', value: question },
     ] }, words: 'In My work, choose + Add objective if the form is closed. Under Use an existing tree, choose Tier meeting design. ' +
-      'Choose Edit tree to make changes or View tree to follow linked trees. Evidence by branch opens the attached files. If a connection drops, stay in the editor. You can unfold the branch and choose Retry upload, then Save tree when the filename appears. If a replacement file is empty, Retry upload still checks the previous file. Already closed the tree? Use Link existing evidence. If names repeat, open the file to check it, choose Link this file and save the tree. If a file has changed, close and reopen Evidence to check the latest copy. If only the tree name changed elsewhere, review the new name and choose Save tree again. If the branch changed too, reopen the tree in the same tab and choose Review my wording. Bring back only the words you want, then save. Other wording stays in this tab. Check the current step number and condition. Undo a link and the file stays in Evidence. If the branch moved during upload, reopen the tree and check the step before linking the saved file. Copy moved steps by hand. For a new objective enter the purpose and choose Start manually. ' +
+      'Choose Edit tree to make changes or View tree to follow linked trees. Select a step, open Tree options, choose another condition and press Move. The branch keeps its files. Undo returns it to its previous position. Evidence by branch opens the attached files. If a connection drops, stay in the editor. You can unfold the branch and choose Retry upload, then Save tree when the filename appears. If a replacement file is empty, Retry upload still checks the previous file. Already closed the tree? Use Link existing evidence. If names repeat, open the file to check it, choose Link this file and save the tree. If a file has changed, close and reopen Evidence to check the latest copy. If only the tree name changed elsewhere, review the new name and choose Save tree again. If the branch changed too, reopen the tree in the same tab and choose Review my wording. Bring back only the words you want, then save. Other wording stays in this tab. Check the current step number and condition. Undo a link and the file stays in Evidence. If the branch moved during upload, reopen the tree and check the step before linking the saved file. If another editor moved a step, check its new position before copying any unsaved wording. For a new objective enter the purpose and choose Start manually. ' +
       `Select Work with Luna and ask “${question}”` };
   }
   if (/\b(?:my work|gantt|action calendar|grade progress)\b/.test(s)) {
@@ -453,7 +470,7 @@ export async function demoAnswer(
       {label:'Site reinspections',value:'3 distinct batches · separate register'},
       {label:'Full analysis',value:'12,800 numeric readings across 9,600 batch codes, including codes with missing readings'},
       {label:'Next week',value:kwh(initial+45-2)+' before correction · '+kwh(initial+22-2)+' after correction'}
-    ]},words:'Cedar recorded '+kwh(initial)+'. Check the missing readings before comparing furnaces. Full analysis shows batch coverage. Reinspections have their own headline because they answer a separate site question. If both workbooks have the same name, check the sheet names under Data sources before replacing a file. A ready notice can arrive while your question is waiting for an answer. If a correction leaves out a production line, a shift code on that line or a production and packing line pairing on a recorded day, check the export filters and supply the complete week. When the sheet has both Shift Code and Shift ID, check the pair on each line and date. Keep the same date heading so dispatch dates cannot replace production dates. If a summed column changes to percentages or text, check the export. Fix Excel errors and save recalculated formulas before retrying both files. Check new blanks in a corrected week. Only enter zero if the shift recorded zero.'};
+    ]},words:'Cedar recorded '+kwh(initial)+'. Check the missing readings before comparing furnaces. Full analysis shows batch coverage. Reinspections have their own headline because they answer a separate site question. If both workbooks have the same name, check the sheet names under Data sources before replacing a file. A ready notice can arrive while your question is waiting for an answer. If a correction leaves out a production line, a shift code on that line or a production and packing line pairing on a recorded day, check the export filters and supply the complete week. Check both Shift Code and Shift ID together, even if the sheet also has Shift. A missing roster pairing can leave the total unchanged. If both production and dispatch dates appear, choose the reporting date for each sheet. Keep the same date heading in the next file. If a summed column changes to percentages or text, check the export. Fix Excel errors and save recalculated formulas before retrying both files. Check new blanks in a corrected week. Only enter zero if the shift recorded zero.'};
   }
   if (/\breturned waste sheet\b/.test(s)) {
     const rows=[['Packing','Bread','2.4'],['Sealer','Dough','1.1'],['Infeed','Bread','0']].map((cells,i)=>({run:i+1,cells}));

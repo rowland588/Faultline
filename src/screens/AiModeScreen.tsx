@@ -1,5 +1,5 @@
 import {MarkPhoto} from '../ui/PhotoTool';
-import { photoDraft, keepQuestion, recoverQuestion } from '../lib/photoDraft';
+import { photoDraft, followupDraft, keepQuestion, recoverQuestion } from '../lib/photoDraft';
 import {showProof} from '../colleague/work/reviewFiles';
 import {filingRequest,fileFromChat,filedProof} from '../colleague/work/collection';
 import {manufacturingBrief} from '../colleague/manufacturing';
@@ -913,7 +913,13 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
   const typedQuestion = useRef(false);
   const draftRevision = useRef(0);
   const photoQuestion = useRef<ReturnType<typeof photoDraft>>();
+  const tabQuestion = useRef<ReturnType<typeof followupDraft>>();
+  const [resumeText, offerText] = useState('');
   const setBox = (text: string, typed = false) => {
+    if (tabQuestion.current && (typed || (!text && typedQuestion.current))) {
+      keepQuestion(tabQuestion.current, text);
+      offerText('');
+    }
     if (typed) draftRevision.current++;
     if (typed || (!text && typedQuestion.current)) handoff.write(text);
     typedQuestion.current = typed && !!text.trim();
@@ -930,6 +936,24 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
   const folder = (study && folderIdOf(study)) || '';
   const canResume = viewer && study && lastTurn && !lastTurn.struck &&
     photoDraft(viewer, study, customer, folder, cur?.id || '', lastTurn);
+  useLayoutEffect(() => {
+    const before = tabQuestion.current;
+    const next = !takingDown && !storedWalk ? followupDraft(canResume || undefined, customer, lastTurn) : undefined;
+    if (before?.key === next?.key && before?.scope === next?.scope && before?.reply === next?.reply) return;
+    tabQuestion.current = next;
+    if (before) {
+      keepQuestion(before, '');
+      // A reply may arrive while the next question is already being typed.
+      // Never carry that typing into another conversation or scope.
+      if (typedQuestion.current && (!canResume || before.key !== canResume.key + '.followup' || before.scope !== canResume.scope)) {
+        typedQuestion.current = false;
+        typingRef.current = '';
+        setTyping('');
+      }
+    }
+    if (next && typedQuestion.current) keepQuestion(next, typingRef.current);
+    offerText(next && !typingRef.current ? recoverQuestion(next) : '');
+  }, [canResume, customer, lastTurn, storedWalk, takingDown]);
   const handoff = useChatHandoff(canResume ? viewer : '', customer, canResume ? study.id + ':' + lastTurn.id : '',
     JSON.stringify([folder,cur?.id || '',lastTurn?.id]));
   useLayoutEffect(() => {
@@ -3995,6 +4019,13 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
             )}
             {attachAbilities && !wb?.p && <ConnectionAbilities kind={attachAbilities} />}
             {imported && <p className="ai-imported" data-imported role="status">{imported} <button type="button" className="b ghost" aria-label="Close" onClick={() => setImported(null)}>×</button></p>}
+            {resumeText && !customer && !typing && !listening && !voice && !roomOn && !takingDown &&
+              <button type="button" className="linkish" onClick={() => {
+                if (tabQuestion.current && !typingRef.current && !voiceOn.current) {
+                  setBox(recoverQuestion(tabQuestion.current), true);
+                  box.current?.focus();
+                }
+              }}>Continue typing</button>}
             {handoff.saved && !typing && !listening && !roomOn &&
               <button type="button" className="linkish" onClick={() => { setBox(handoff.saved, true); box.current?.focus(); }}>Continue typing · {handoff.saved.slice(0,48)}</button>}
             {handoff.error ? <small role="alert">Check other tabs and storage before leaving this draft.</small> :

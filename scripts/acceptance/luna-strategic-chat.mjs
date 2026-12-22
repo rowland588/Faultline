@@ -36,9 +36,16 @@ for (const width of [390, 1440]) {
     await send(correction,'Proposed rollout');
     assert.match(JSON.stringify(requests[1].turns), /Start with a shared purpose/);
     assert.match(JSON.stringify(requests[1].turns), /Departments must work sequentially/);
+    const box = page.locator('.ai-box:visible').first();
+    await box.fill(followup);
     await page.reload();
     await page.locator('.ai-turns:visible').getByText('Proposed rollout',{exact:false}).first().waitFor({timeout:30000});
-    await send(followup,last);
+    assert.equal(await box.inputValue(),'');
+    await page.getByRole('button',{name:'Continue typing',exact:true}).click();
+    assert.equal(await box.inputValue(),followup);
+    assert.equal(requests.length,2);
+    await page.getByRole('button',{name:'Send',exact:true}).click();
+    await page.locator('.ai-turns:visible').getByText(last,{exact:false}).first().waitFor({timeout:30000});
     assert.match(JSON.stringify(requests[2].turns), /Departments must work sequentially/);
     assert.match(JSON.stringify(requests[2].turns), /Pilot Production and review the evidence/);
     const facts = await page.evaluate(async id => (await (await import('/src/db.ts')).getStudy(id)).facts,id);
@@ -46,6 +53,11 @@ for (const width of [390, 1440]) {
     assert.equal(facts.turns.filter(t=>t.kind==='reply').length,3);
     assert.ok(facts.turns.some(t=>t.text===correction));
     assert.ok(facts.turns.some(t=>t.text===last));
+    assert.equal(requests.length,3);
+    await page.reload();
+    await page.locator('.ai-turns:visible').getByText(last,{exact:false}).first().waitFor({timeout:30000});
+    assert.equal(await page.getByRole('button',{name:'Continue typing',exact:true}).count(),0);
+    assert.equal(await box.inputValue(),'');
     assert.equal(requests.length,3);
     console.log(`PASS ${width}px: no-upload strategic chat, correction, readable draft, reload and follow-up with no confirmed action`);
   } finally { await t.browser.close(); }

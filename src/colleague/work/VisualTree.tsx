@@ -1,7 +1,7 @@
 import {WordingReview} from './TreeWording';
 import {Obstacles} from './TreeProgress';
 import {openBlocks} from './treeProgress';
-import {outline} from './branches';
+import {moveBranch,outline} from './branches';
 import {createPortal} from 'react-dom';
 import {FieldWriter} from '../../ui/FieldWriter';
 import type {BranchSave} from './BranchWork';
@@ -75,6 +75,8 @@ export function VisualTree({base,wordingKept,reviewed,fromForm,saveBranch,return
   // branch beneath the pointer or move the user's next tap target.
   const [host,mount]=useState<HTMLDivElement|null>(null);
   const [selected,select]=useState(initialNode||'');
+  const current=steps.find(s=>s.id===selected);
+  const [destination,setDestination]=useState('');
   useLayoutEffect(()=>{
     if(!dependencies||!selected)return;
     const node=Array.from(inner.current?.querySelectorAll<HTMLElement>('[data-vt-node]')||[]).find(el=>el.dataset.vtNode===selected);
@@ -162,6 +164,13 @@ export function VisualTree({base,wordingKept,reviewed,fromForm,saveBranch,return
   const options=useRef<HTMLDetailsElement>(null);
   const confirm=useRef<HTMLDialogElement>(null);
   const closeTools=()=>{if(options.current)options.current.open=false;};
+  const move=()=>{
+    if(!current||current.condition===destination||!conditions.some(c=>c.id===destination))return;
+    closeTools();
+    setFold(f=>f.filter(id=>id!==destination));
+    focus(current.id);
+    change({steps:moveBranch(steps,current.id,destination)});
+  };
   // The selected field renders its writer into Tree options through a portal.
   const outsideTools=(e:React.SyntheticEvent<HTMLDivElement>)=>{
     if(e.currentTarget.contains(e.target as Node))closeTools();
@@ -195,9 +204,18 @@ export function VisualTree({base,wordingKept,reviewed,fromForm,saveBranch,return
       <button className="vt-undo" disabled={!undo.length || busy} onClick={revert}>Undo</button>
       <button onClick={fit}>Fit tree</button>
       {chat&&<button onClick={()=>setChat(false)}>Hide Luna</button>}
-      <details className="vt-options" ref={options}>
+      <details className="vt-options" ref={options} onToggle={e=>{if(!e.currentTarget.open)setDestination('');}}>
         <summary>Tree options</summary>
         <div className="vt-shelf">
+          {current&&conditions.length>1&&<div className="vt-move">
+            <label>Move step {outline(plan).find(n=>n.id===selected)?.key}{steps.some(s=>s.parent===selected)?' and its branches':''} to
+              <select aria-label="Move step to condition" value={destination} onChange={e=>setDestination(e.target.value)}>
+                <option value="">Choose a condition</option>
+                {conditions.map((c,i)=>c.id!==current.condition&&<option key={c.id} value={c.id}>{i+1} · {c.text||'Untitled condition'}</option>)}
+              </select>
+            </label>
+            <button type="button" disabled={!destination} onClick={move}>Move</button>
+          </div>}
           <div>
             <button aria-label="Zoom out" onClick={()=>setZoom(clamp(zoom-.12))}>−</button>
             <button title="Reset zoom" onClick={()=>setZoom(1)}>{Math.round(zoom*100)}%</button>

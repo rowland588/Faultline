@@ -1,9 +1,17 @@
 # Strategic consulting first · 22 December 2026
 
-Rowland's actual daily work is strategy, client projects, collaborative decision-making and professional visual documents. A workbook or production study is not the price of entry. The existing manufacturing tools remain available when the conversation calls for them.
+Rowland starts with a decision, a conversation or a piece of client work. Offer alternatives and a reasoned recommendation, develop practical wording and revise it when facts change. Ask for the information that would change the decision. A proposal still needs Rowland’s agreement before it becomes work. Keep the existing manufacturing tools available on demand.
 
-First candidate: remove the general chat's restrictive two-to-five-sentence style and the private workspace discussion's 110-word preference. Provide substantive strategic alternatives, decision trade-offs and practical draft wording when warranted, and preserve the consultant's latest corrections. Keep the same provider, model tiers, configured effort, approval and customer boundaries. Brief floor voice and simple reads remain brief. No unsolicited project/action/business write.
+## First release check
 
-Proof: two new request regressions failed on 3bc79e5, and 50 related tests passed after changing the shared gateway policy and synchronising its deployed source copy. A synthetic strategic-chat browser replay is included for continued conversation and recovery; simulated replies cannot establish the quality of live model responses. No provider dispatch. A demonstration of independently verified strategy reasoning must be added to the integrated room demo before claiming the capability proven. See #221 for browser and release status.
+On 3bc79e5 two request regressions exposed a general two-to-five-sentence rule and a private workspace preference for 110 words. The shared gateway policy and its synced copy now match the depth to the decision while keeping voice and simple replies brief. Provider settings, budgets and write permissions are unchanged.
 
-Next: complete real conversational journeys and project continuity; then build editable, rendered and inspected client deliverables, collaborative transformation programme design, implementation planning, and underlying manufacturing investigation. Preserve version and client scope. See the 22 December direction comment in #221. This candidate is separate from the active release and must be integrated only after that release is complete.
+On aa7eabb the ordinary chat retained sent turns, but an unsent follow-up in an unassigned conversation disappeared on refresh at 390 and 1440 px. Restore those words only through Continue typing in the same tab, user, conversation, subject, folder and saved reply. Do not copy the text to customer handoff or offer it to the microphone. Keep the existing expiry and sign-out behaviour.
+
+Run luna-strategic-chat at both widths. Compare approaches, correct the available coaching capacity, reopen, resume the unsent follow-up, send explicitly, check the next request and stored turns and confirm no action was created. In the integrated room demo, ask “Show a strategy discussion”, then “We only have one consultant”. Check the proposed production pilot, early Engineering involvement and condition for expansion.
+
+The demonstration is scripted. Browser replies are simulated. These checks establish request context and saved behaviour. They cannot establish live consulting judgement. See [release evidence](https://github.com/rowland588/Faultline/issues/221).
+
+## Next journeys
+
+Continue client project context across visits, then create and revise professional visual deliverables with preview and export. After that, design departmental programmes, agree implementation actions and bring in manufacturing investigation and financial proof on demand. Preserve original editions, approvals and customer boundaries throughout.

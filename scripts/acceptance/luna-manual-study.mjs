@@ -166,6 +166,26 @@ try{
     assert.equal(await button(branch,'Retry upload').count(),1);
     await branch.getByRole('alert').filter({hasText:doc}).waitFor();
     assert.equal(posts,1);assert.equal(uploads.size,1);
+    // Move the pending step into a folded condition. Undo must bring its
+    // original retry back with it, before any network request is allowed.
+    const target=panel.locator('.vt-condition').nth(1);
+    const destination=await target.getAttribute('data-vt-node');
+    await button(target,'Fold').click();
+    await pendingBox.getByLabel('Step 1.1',{exact:true}).click();
+    await panel.locator('.vt-options > summary').click();
+    const picker=panel.getByLabel('Move step to condition',{exact:true});
+    await picker.selectOption(destination);
+    await button(panel.locator('.vt-move'),'Move').click();
+    const moved=pendingBox.getByLabel('Step 2.2',{exact:true});
+    await moved.waitFor();
+    assert.ok(await moved.evaluate(el=>el===document.activeElement));
+    await button(pendingBox,'Retry upload').waitFor();
+    assert.equal(await button(panel,'Retry upload').count(),1);
+    await click('Undo');
+    await pendingBox.getByLabel('Step 1.1',{exact:true}).waitFor();
+    await button(branch,'Retry upload').waitFor();
+    assert.equal(posts,1);assert.equal(uploads.size,1);
+    console.log('PASS moved a pending attachment into a folded condition and undid the move');
   }
   offline=false;
   check=step?'denied':'different';
@@ -964,7 +984,28 @@ try{
     await gauge.locator('summary').click();await button(shiftRow,'Open file').click();
     assert.equal(await download(shiftRow).evaluate(async a=>(await fetch(a.href)).text()),replacement);
     console.log('PASS moved nested attachment recovered without duplicate upload',nestedId,myFile.key);
+    // Move an existing branch locally and persist it, including its children
+    // and the original photo. Identical wording on another step must not move.
+    const beforeLocalMove=structuredClone(saved.plan);
+    const newHome=beforeLocalMove.steps.find(s=>s.id===attached).condition;
+    const children=beforeLocalMove.steps.filter(s=>s.parent===movedId);
+    assert.ok(children.length>0);
+    await stepText.click();
+    await panel.locator('.vt-options > summary').click();
+    await panel.getByLabel('Move step to condition',{exact:true}).selectOption(newHome);
+    await button(panel.locator('.vt-move'),'Move').click();
+    await click('Save tree');await button(updated,'Edit tree').waitFor();
+    assert.equal(saved.plan.steps.find(s=>s.id===movedId).condition,newHome);
+    for(const c of children)assert.deepEqual(saved.plan.steps.find(s=>s.id===c.id),{...c,condition:newHome});
+    assert.deepEqual(saved.plan.evidenceLinks,beforeLocalMove.evidenceLinks);
+    assert.deepEqual(saved.plan.actions,beforeLocalMove.actions);
+    assert.deepEqual(collections,filedOnce);assert.equal(posts,4);
+    await page.reload();await open();await button(updated,'Edit tree').click();
+    assert.match(await stepText.getAttribute('aria-label'),/^Step 2[.]/);
+    await added.locator('summary').click();await button(added,'Open file').click();
+    assert.deepEqual(await readBytes(added),[...uploads.get(single.file.id)]);
     assert.equal(calls.length,0);
+    console.log('PASS moved branch retains children and photo after save',movedId,newHome);
     console.log('PASS renamed tree, moved file, retained draft and divergent edit protected',saved.id,second);
   }
 }catch(e){console.log(page.url(),(await page.locator('body').innerText()).slice(-830));throw e}finally{await t.browser.close();}

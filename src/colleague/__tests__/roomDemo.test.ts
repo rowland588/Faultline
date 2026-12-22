@@ -11,6 +11,19 @@ vi.mock('../htmlArtifacts', () => ({ saveRoomArtifact: vi.fn() }));
 vi.mock('../colleagueAsk', () => ({ invokeColleague: vi.fn() }));
 
 describe('Luna audience demonstration', () => {
+  it('revises the rollout when coaching capacity changes without writing a plan',async()=>{
+    const start = 'Show a strategy discussion';
+    expect(demoVoiceChoice(start)).toBe(true);
+    const options = await demoAnswer(startDemo(),start);
+    expect(options?.analysis?.rows.map(r=>r.label)).toEqual(['Decision','Parallel pilots','One pilot']);
+    const correction = 'We only have one consultant';
+    expect(demoVoiceChoice(correction)).toBe(true);
+    const revised = await demoAnswer(options!,correction);
+    expect(revised?.words).toContain('bring Engineering into the design now');
+    expect(revised?.analysis?.rows[2].value).toContain('trace each decision');
+    expect(saveRoomArtifact).not.toHaveBeenCalled();
+    expect(invokeColleague).not.toHaveBeenCalled();
+  });
   it('recalculates the trial decision in the room',async()=>{
     const words='Check trial impact';
     expect(demoVoiceChoice(words)).toBe(true);
@@ -105,6 +118,8 @@ describe('Luna audience demonstration', () => {
     expect(result?.words).toContain('production and packing line pairing');
     expect(result?.words).toContain('a shift code on that line');
     expect(result?.words).toContain('both Shift Code and Shift ID');
+    expect(result?.words).toContain('missing roster pairing');
+    expect(result?.words).toContain('choose the reporting date for each sheet');
     expect(result?.words).toContain('Keep the same date heading');
     expect(result?.words).toContain('changes to percentages or text');
     expect(result?.words).toContain('Fix Excel errors and save recalculated formulas');
@@ -274,6 +289,7 @@ describe('Luna audience demonstration', () => {
     expect(demo?.words).toContain('Retry upload, then Save tree');
     expect(demo?.words).toContain('unfold the branch');
     expect(demo?.words).toContain('checks the previous file');
+    expect(demo?.words).toContain('choose another condition and press Move');
     expect(demo?.words).toContain('Link existing evidence');
     expect(demo?.words).toContain('Link this file');
     expect(demo?.words).toContain('close and reopen Evidence');

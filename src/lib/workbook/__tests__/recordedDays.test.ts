@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyEdition, checkReplacementDays, editionDates, type WorkbookEdition } from '../../../colleague/dashboardEditions';
+import { chooseDates, ChooseReportingDate, applyEdition, checkReplacementDays, editionDates, type WorkbookEdition } from '../../../colleague/dashboardEditions';
 import { runQuery } from '../query';
 import { readTiny } from './tinyBook';
 import type { WorkbookProfile } from '../read';
@@ -32,6 +32,37 @@ function profile(id: string, rows: number) {
 }
 
 describe('dashboard replacement coverage', () => {
+  it('holds full history for competing dates, then checks the selected day after columns change order', async () => {
+    const make = (missing = false, reorder = false) => readTiny({Output:[
+      reorder ? ['Dispatch date','Line','Production date'] : ['Production date','Line','Dispatch date'],
+      ...[0,1,2].map(n => {
+        const run = {at:first + day * (missing && n === 1 ? 0 : n)};
+        const delivery = {at:first + 4 * day};
+        return reorder ? [delivery,'A',run] : [run,'A',delivery];
+      }),
+    ]}, 'Annealing.xlsx');
+    const before = await make(), gap = await make(true,true), full = await make(false,true);
+    const names = ['Output'];
+    const original = {sourceId:'old',name:'Annealing.xlsx'};
+    const choice = [{sheet:'Output',heading:'Production date'}];
+    expect(() => chooseDates('old',before.p,names,[])).toThrow(ChooseReportingDate);
+    expect(() => chooseDates('old',before.p,names,[{sheet:'Other',heading:'Production date'}])).toThrow(ChooseReportingDate);
+    expect(chooseDates('old',before.p,names,choice)).toEqual(choice);
+    const check = (file: typeof before, chosen = choice) => checkReplacementDays(
+      [original], file.p, names, async () => before.p,
+      (id,name,fields,heading) => {
+        const {store,p} = id === before.p.id ? before : file;
+        return recordedDays(store,p,name,fields,heading);
+      }, 'replace', [], chosen);
+    before.p.id = 'original';
+    expect(editionDates(before.p,names)).toEqual({});
+    expect(editionDates(gap.p,names,choice)).toEqual({from:'2022-01-01',to:'2022-01-03'});
+    await expect(check(gap,[])).rejects.toThrow(/original reporting date.*unchanged/);
+    await expect(check(gap)).rejects.toThrow(/missing.*2022-01-02.*unchanged/);
+    await expect(check(full)).resolves.toBeUndefined();
+    full.p.sheets[0].columns[2].name = 'Posting date';
+    await expect(check(full)).rejects.toThrow(/complete date column.*unchanged/);
+  });
   it('distinguishes an explicit zero from an unrecorded posting at the same total', async () => {
     const make = (second: number | null) => readTiny({Output:[
       ['Day','Line','Units'], [{at:first},'A',12], [{at:first},'B',second],
@@ -256,21 +287,21 @@ describe('production keys within one day', () => {
     expect(coverageFields(sheet)).toEqual(['site','line','shift name']);
   });
 
-  it('checks shift pairs by heading when both columns still contain all labels', async () => {
+  it.each(['Shift Code','Shift'])('checks %s and ID pairs when both columns still contain all labels', async heading => {
     const date = {at:first};
     const before = await readTiny({Output:[
-      ['Date','Shift Code','Shift ID','Units'],[date,'D',1,12],[date,'N',2,0],
+      ['Date',heading,'Shift ID','Units'],[date,'D',1,12],[date,'N',2,0],
     ]},'Before.xlsx');
     before.p.id='before';
     const next = (swap:boolean) => readTiny({Output:[
-      ['Date','Shift ID','Shift Code','Units'],[date,swap?1:2,'N',0],[date,swap?2:1,'D',12],
+      ['Date','Shift ID',heading,'Units'],[date,swap?1:2,'N',0],[date,swap?2:1,'D',12],
     ]},'After.xlsx');
     const check = (after:typeof before) => checkReplacementDays([original],after.p,['Output'],async()=>before.p,
       (id,name,fields)=>{
         const {store,p}=id==='before'?before:after;
         return recordedDays(store,p,name,fields);
       },'correct');
-    await expect(check(await next(true))).rejects.toThrow(/shift code D, shift id 1 on 2022-01-01.*unchanged/i);
+    await expect(check(await next(true))).rejects.toThrow(new RegExp(heading+' D, shift id 1 on 2022-01-01.*unchanged','i'));
     const reordered=await next(false);
     await expect(check(reordered)).resolves.toBeUndefined();
     reordered.p.sheets[0].columns.splice(1,1);
