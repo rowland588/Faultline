@@ -1,5 +1,11 @@
 # Can Luna reconcile a factory's operating data?
 
+## Deburring.xlsx · 22 December 2026
+
+On fe1a8ce, 0/1 new scripted workflows passed. An earlier local setup attempt lacked the pinned workbook reader and stopped before upload. Two same-name Posting sheets in isolated Chromium using published assets, 2–8 November, 14,336 records each. Ask across the open workbooks for both cells’ accepted pieces and halt minutes, specifying that every shift reports and blanks mean pending. Follow up for an HTML dashboard. Independent key 7 × 1,024 × (13 + 6) = 136,192 pieces and 7 × 1,024 × (3 + 1) = 28,672 minutes. Correct East to 14 pieces and two minutes, West to zero minutes. With West blank the app saved 143,360 and 14,336 with a partial warning. With West posting zero it reopened at the same totals with complete coverage. Partial publication failed the stated requirement.
+
+Require the gap to leave the board and both files unchanged, then submit zeros, reopen the same board and check both retired source bindings, active files, original queries and full coverage. Trimming.xlsx is a correlated neighbour with West at eight pieces, one missing reading and a cached zero from 5−5. Expect 150,528 → 157,696 pieces, same minute totals. See [#221](https://github.com/rowland588/Faultline/issues/221) for replay results. No paid checks.
+
 ## Slitting.xlsx · 22 December 2026
 
 9786fdc failed one of one new scripted workflows on published assets in isolated Chromium. Two same-name uploads, sheet Counters, 4–10 May. Each has 14,336 records. Ask for both lines’ good units and stop minutes and then an HTML dashboard. Hand key 7 × 1,024 × (17 + 8) = 179,200 and 7 × 1,024 × (2 + 5) = 50,176. Correct both together. A makes 16, B records four minutes. When B instead supplies #DIV/0! or a formula with no cached value, the app saved 172,032 and 14,336 with a partial warning. Two correlated failures in that same workflow. Preserve both original files and the entire saved board until both files are valid.

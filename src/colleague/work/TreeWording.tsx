@@ -1,5 +1,5 @@
 import {useRef,useState} from 'react';
-import {hasLiveTree,type Plan,type Stream,type Step} from './tracker';
+import {hasLiveTree,newerTree,type Plan,type Stream,type Step} from './tracker';
 
 type Field={key:string;label:string;text:string};
 type Draft={revision:number;fields:Field[]};
@@ -57,10 +57,8 @@ export function readWording(row:Stream):Draft|undefined {
 }
 
 export function keepWording(base:Stream,title:string,plan:Plan,rows:Stream[]){
-  const matches=rows.filter(s=>s.id===base.id);
-  const latest=matches[0];
-  if(matches.length!==1||latest.owner_id!==base.owner_id||latest.customer!==base.customer||
-    latest.revision<=base.revision||!hasLiveTree(latest.plan)||!hasLiveTree(base.plan))return;
+  const latest=newerTree(base,rows);
+  if(!latest)return;
   const was=new Map(fields(base.title,base.plan).map(f=>[f.key,f.text]));
   const changed=fields(title,plan).filter(f=>was.get(f.key)!==f.text);
   if(!changed.length)return;

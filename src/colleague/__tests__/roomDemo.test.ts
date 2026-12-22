@@ -106,6 +106,7 @@ describe('Luna audience demonstration', () => {
     expect(result?.words).toContain('Keep the same date heading');
     expect(result?.words).toContain('changes to percentages or text');
     expect(result?.words).toContain('Fix Excel errors and save recalculated formulas');
+    expect(result?.words).toContain('Only enter zero if the shift recorded zero');
     expect(result?.words).toContain('leaves out a production line');
     expect(result?.analysis?.rows.map(row=>row.value)).toEqual([
       '96,000 kWh recorded · 3,200 missing readings','3 distinct batches · separate register',
@@ -276,6 +277,7 @@ describe('Luna audience demonstration', () => {
     expect(demo?.words).toContain('Other wording stays in this tab');
     expect(demo?.words).toContain('current step number and condition');
     expect(demo?.words).toContain('Undo a link and the file stays in Evidence');
+    expect(demo?.words).toContain('If the branch moved during upload');
     expect(demo?.words).toContain('review the new name and choose Save tree again');
     expect(demo?.words).toContain('Start manually');
     expect(invokeColleague).not.toHaveBeenCalled();

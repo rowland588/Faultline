@@ -1,5 +1,9 @@
 # Luna dashboards from the business’s own files
 
+## Previously complete weekly sums · 22 December 2026
+
+For Correct a week, compare the physical columns used in sums with the edition being corrected. Where every row had a numeric posting, new blanks stop the batch. A numeric zero, including a cached formula result of zero, counts as a posting. A blank can produce the same total with one fewer observation. Existing sparse columns, standalone counts, appended periods and cumulative replacements keep their own coverage rules. The guard cannot establish why an entry was left blank.
+
 ## Partial totals from Excel · 22 December 2026
 
 For each physical column being summed, compare Excel error counts and counts of formulas with no result saved in the workbook against the existing numeric source. An increase in either stops the manual batch before publication. A valid cached result is read as saved. Luna does not evaluate the formula. Counts and other columns remain separate. Equal error counts do not prove equal coverage or correct formulas. A cached zero is a result.

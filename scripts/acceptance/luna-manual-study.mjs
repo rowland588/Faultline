@@ -888,6 +888,45 @@ try{
     await gauge.locator('summary').click();await button(gauge,'Open file').click();
     assert.deepEqual(await readBytes(gauge),[...uploads.get(blue.file.id)]);
     console.log('PASS nested sibling shifted, retained exact Gauge.png',nestedId,blue.file.id);
+    // The evidence collection committed before the acknowledgement was lost.
+    // Another visit moves this step before we reconnect.
+    const shiftName='Shift sign-off.txt';
+    committed=false;
+    await gauge.locator('input[type=file]').setInputFiles({name:shiftName,mimeType:'text/plain',buffer:Buffer.from(replacement)});
+    await gauge.getByRole('alert').filter({hasText:shiftName}).waitFor();
+    assert.ok(offline&&committed);assert.equal(posts,4);
+    const myFile=mine.plan.collection.entries.find(f=>f.name===shiftName);
+    assert.equal(uploads.get(myFile.file.id),replacement);
+    const filedOnce=structuredClone(collections);
+    const remoteChild=saved.plan.steps.find(s=>s.id===nestedId);
+    remoteChild.parent=attached;
+    remoteChild.condition=saved.plan.steps.find(s=>s.id===attached).condition;
+    saved.revision++;
+    const afterMove=structuredClone(saved);
+    offline=false;
+    await button(gauge,'Retry upload').click();
+    const shiftRow=gauge.locator('b').filter({hasText:shiftName}).locator('..');
+    await button(shiftRow,'Unlink').waitFor();
+    await click('Save tree');
+    const warning=panel.getByRole('alert').filter({hasText:'Tree changed elsewhere'});
+    await warning.waitFor();
+    const advice=await warning.innerText();
+    assert.deepEqual(saved,afterMove);assert.deepEqual(collections,filedOnce);
+    await click('Back');await click('Discard changes');await button(updated,'Edit tree').click();
+    console.log('Reopened after move',advice,await childText.getAttribute('aria-label'));
+    assert.equal(await childText.getAttribute('aria-label'),'Step 2.1.1');
+    assert.match(advice,/Link existing evidence/i);
+    await gauge.locator('summary').click();
+    await gauge.getByLabel('Link existing evidence').selectOption(myFile.key);
+    await button(shiftRow,'Unlink').waitFor();
+    await click('Save tree');await button(updated,'Edit tree').waitFor();
+    assert.deepEqual(saved.plan.steps,afterMove.plan.steps);
+    assert.deepEqual(saved.plan.evidenceLinks,{...afterMove.plan.evidenceLinks,[nestedId]:[blue.key,myFile.key]});
+    assert.deepEqual(collections,filedOnce);assert.deepEqual(sameName,untouched);assert.equal(posts,4);
+    await page.reload();await open();await button(updated,'Edit tree').click();
+    await gauge.locator('summary').click();await button(shiftRow,'Open file').click();
+    assert.equal(await download(shiftRow).evaluate(async a=>(await fetch(a.href)).text()),replacement);
+    console.log('PASS moved nested attachment recovered without duplicate upload',nestedId,myFile.key);
     assert.equal(calls.length,0);
     console.log('PASS renamed tree, moved file, retained draft and divergent edit protected',saved.id,second);
   }

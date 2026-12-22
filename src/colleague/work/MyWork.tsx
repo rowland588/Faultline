@@ -8,7 +8,7 @@ import {discussionOnly} from './impactReview';
 import {saveDraft} from './workspaceDraft';
 import {FieldWriter} from '../../ui/FieldWriter';
 import {nextStage,checkPredecessor,levelText,openBlocks} from './treeProgress';
-import {hasLiveTree,loadWork,renamedTree,WorkRevisionConflict} from './tracker';
+import {hasLiveTree,loadWork,newerTree,renamedTree,WorkRevisionConflict} from './tracker';
 import {Objectives} from './Objectives';
 import {WorkFocus} from './WorkFocus';
 import {TreeWriter} from './TreeWriter';
@@ -442,14 +442,23 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
           setError('Renamed elsewhere to “'+renamed.title+'”. Your edits are still here. Review them, then choose Save tree.');
           return;
         }
-        const latest=keepWording(current,title,plan,fresh);
-        if(latest){
-          markKept(true);
-          setRows(all=>all.map(row=>row.id===latest.id?latest:row));
+        const latest=newerTree(current,fresh);
+        // Refresh the list, never the revision behind the open draft. A second
+        // Save must not overwrite a branch moved during a file transfer.
+        if(latest)setRows(all=>all.map(row=>row.id===latest.id&&row.revision<latest.revision?latest:row));
+        const kept=keepWording(current,title,plan,fresh);
+        markKept(!!kept);
+        const linksChanged=JSON.stringify(plan.evidenceLinks??{})!==JSON.stringify(current.plan.evidenceLinks??{});
+        if(latest&&linksChanged){
+          const advice=kept?' Use Review my wording for your text.':' Copy any other unsaved edits first.';
+          setError('Tree changed elsewhere. Your link changes were not saved. Files stay in Evidence.'+advice+
+            ' Reopen the tree and check the branch. Choose Link existing evidence to attach a file again.');
+          return;
+        }
+        if(kept){
           setError('Tree changed elsewhere. Only your edited wording is kept in this tab. Reopen the tree and choose Review my wording.');
           return;
         }
-        markKept(false);
         setError('Tree changed elsewhere. Your edits are still here, unsaved. Copy them before reopening My work.');
         return;
       }
