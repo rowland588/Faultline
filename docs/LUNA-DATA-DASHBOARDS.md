@@ -1,5 +1,9 @@
 # Luna dashboards from the business’s own files
 
+## Reporting dates on weekly uploads · 22 December 2026
+
+When the saved sheet contains multiple date columns, ask for a complete, uniquely named reporting column per source and sheet on update. Check both editions against the choice, even when replacing all history. Never assume the first date wins. The saved choice determines which days are checked for coverage. It does not edit any original query or change a chart's grouping.
+
 ## Shift coverage · 22 December 2026
 
 For manual corrections and cumulative replacements, compare distinct production groups on each recorded date. Compare each combination of distinct complete Shift, Shift Code, Shift ID, Shift Name and Shift Number columns by heading. A Shift column can coexist with an independent roster ID. For example, if East recorded N with ID 2, a correction containing only N with ID 1 on that line and day needs checking even if another line still reports ID 2. This checks recorded coverage without deciding which column defines a shift for analysis. Duration fields such as Shift minutes do not identify shifts. Totals and row counts alone cannot show that every line reported both shifts.

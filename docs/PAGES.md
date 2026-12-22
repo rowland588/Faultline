@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Which reporting date to use · 22 December 2026
+
+In Data sources, pick the files and choose how to update. If the saved sheet has several dates, choose the reporting column in each highlighted source and press Update dashboard again. The chosen heading stays with that source when the update succeeds. Check that heading and the active delivery dates after reopening.
+
 ## Moving a step between conditions
 
 In Edit tree select the step and open Tree options. Choose the destination by condition number and wording, then press Move. The step becomes the last top-level step there. Its children move with it and retain their own attachments. A folded destination opens and focus follows the moved step. Undo reverses the move. Save tree to keep it. The existing A3 preview uses the new order. Moving a step does not select its private evidence for presentation.

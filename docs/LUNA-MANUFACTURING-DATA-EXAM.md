@@ -1,5 +1,11 @@
 # Can Luna reconcile a factory's operating data?
 
+## Annealing.xlsx · 22 December 2026
+
+For both Swaging sources add a Dispatch date in October alongside Production date in September. Retain the same independent key of 73,920 pieces and 24,640 minutes before, 78,400 and 22,400 after correction. Recode East night on 23 September in the second replacement to lose a shift pairing.
+
+On published 3bc79e5, correction held the prior totals but offered no reporting-date selection. Full replacement silently published the partial delivery on 775eacfe-0e06-4de3-89b1-8548e26d607c. Score 0/1 scripted replacement workflows. The correction attempt is a correlated incomplete case. Require both identical file names to get their own unselected date control. Choose Production date, verify the rejected batch against the saved record, restore the roster, then check both stored headings, periods, retired sources, queries and reloaded cards. The neighbour uses a corrected week and Shift Number. See [#221](https://github.com/rowland588/Faultline/issues/221) for versioned replays. No provider accuracy inference.
+
 ## Swaging.xlsx · 22 December 2026
 
 On 3bc79e5, 0/1 new scripted workflows passed. Open two identically named Excel workbooks, Posting sheets, 8,960 rows each. Ask across both in chat for accepted pieces and minutes stopped, specifying that every shift and roster ID pairing must remain on each line and date. Then request an HTML dashboard. For 21–27 September there are 7 × 320 = 2,240 postings per line and shift. Expect 2,240 × (13 + 7 + 8 + 5) = 73,920 pieces and 2,240 × (2 + 5 + 3 + 1) = 24,640 minutes.

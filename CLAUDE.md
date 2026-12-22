@@ -1,5 +1,7 @@
 # Faultline — how work gets delivered here
 
+**22 Dec · Reporting date on uploaded dashboards.** Run luna-reporting-date with both repeated source names. Choose Production date explicitly for each sheet, protect the previous dashboard from a missing shift pairing and reopen the corrected version. Run “Show the kiln dashboard” in the room demo. See #221.
+
 **22 Dec · Moving an existing step.** Run luna-manual-study for a move to a folded condition with an unconfirmed file and Undo. Check the saved destination and its original download in the published replay. In luna-weekly-dashboard keep the roster check after a Shift column appears. Run “Show my objectives” and “Show the kiln dashboard”. See #221.
 
 **22 Dec · Choosing another file.** In luna-manual-study lose the filing reply, choose an empty namesake and fold the branch. Verify that the previous file can still be checked. In luna-weekly-dashboard correct a sheet with two shift columns and compare each recorded pairing. Exercise “Show my objectives” and “Show the kiln dashboard”. See #221.
@@ -893,6 +895,7 @@ node scripts/acceptance/luna-film.mjs            # Selected reply, pinned chart 
 node scripts/acceptance/luna-operations-review.mjs  # Actual vs plan, scoped chat, correction, approved HTML, print privacy and reopening.
 node scripts/acceptance/luna-dashboard-sources.mjs  # Open Dashboards from home, build from uploads, extend by link and reopen with Luna.
 node scripts/acceptance/luna-weekly-dashboard.mjs  # Mouse and keyboard during backup changes, touch drill-through, all-or-none weekly Excel corrections, filter coverage and an in-place design revision.
+node scripts/acceptance/luna-reporting-date.mjs  # Choose reporting dates before replacing both workbooks and retain the last complete dashboard if a pairing disappears
 node scripts/acceptance/luna-live-dashboard.mjs  # Opt-in tracking, two revisions of a real Excel fixture, change on screen, live HTML download and freeze.
 node scripts/acceptance/luna-knowledge-documents.mjs  # Full 5S curriculum, visual exercise, site evidence request, named-source boundaries and document exports.
 node scripts/acceptance/line-recovery.mjs  # Faultline line recovery (25 November, docs/LINE-RECOVERY.md): start one DMAIC project for several lines, carry context into capacity and Problems, place line tools under DMAIC phases, open Actions/report; desktop and phone fit

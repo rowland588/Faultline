@@ -106,6 +106,7 @@ describe('Luna audience demonstration', () => {
     expect(result?.words).toContain('a shift code on that line');
     expect(result?.words).toContain('both Shift Code and Shift ID');
     expect(result?.words).toContain('missing roster pairing');
+    expect(result?.words).toContain('choose the reporting date for each sheet');
     expect(result?.words).toContain('Keep the same date heading');
     expect(result?.words).toContain('changes to percentages or text');
     expect(result?.words).toContain('Fix Excel errors and save recalculated formulas');
