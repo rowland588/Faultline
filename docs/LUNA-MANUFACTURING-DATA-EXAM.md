@@ -1,5 +1,11 @@
 # Can Luna reconcile a factory's operating data?
 
+## Lamination.xlsx · 22 December 2026
+
+One new synthetic workflow failed on d1f81bd0. Uploaded two files called Lamination.xlsx, both with 21,504 Daily rows. Asked for total good units and stop minutes across all production and packing combinations with both workbooks open, then requested an HTML dashboard. Scripted provider. Results Rd12120 and R414238 on dashboard 3a85b7f2-7a52-4d48-bc6a-fd1df3b363bc. The first harness attempt stopped at a string sort assertion before correction and is incomplete.
+
+Independent answer key for 11–17 November. Each day has 1,024 rows per pairing AX, AY and BY, contributing 13, 12 and 8 units and separately 1, 2 and 3 stop minutes. Original totals 236,544 and 43,008. Correct AX to 11 and expect 222,208 units. Removing AY on 13 November leaves all lines visible but loses 12,288 units. The app refused an overlapping append then accepted that incomplete correction at 209,920. Require the original to stay untouched until the complete week arrives. Reopen the same saved dashboard and audit the original queries, current and retired sources. Repeat with Line ID as a correlated variant. See #221 for release results.
+
 ## Cutting.xlsx · 22 December 2026
 
 On ac9e35de one new synthetic workflow failed. Two uploads called Cutting.xlsx with sheets called Daily, each 14,336 rows. Asked in chat for weekly good units and stop minutes with both files open, then asked for an HTML dashboard. Scripted provider calls. Results Rd1f298 and R6e172f and dashboard 8530639c-36bb-4f68-830a-c1b7529a9b76 showed the expected 250,880 units and 21,504 minutes. Both controls were identifiable by their question titles. Append correctly refused the overlapping delivery. Correct accepted an incomplete week, showing 228,352 units.

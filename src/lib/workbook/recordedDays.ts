@@ -16,12 +16,17 @@ export type DayCoverage = Map<number, Set<string>>;
 export function coverageFields(sheet: SheetProfile): string[] {
   const axes = [['site', siteAxis], ['line', lineAxis], ['shift', /^shift$/i]] as const;
   return axes.flatMap(([name, axis]) => {
-    // Keep existing literal keys. Only infer a different heading when it is unique.
+    // Each complete line heading is a separate key. A product can move from
+    // one production line to several packing lines on the same day.
     const literal = sheet.columns.filter(c => c.name.trim().toLowerCase() === name);
-    const matches = literal.length ? literal : sheet.columns.filter(c => axis.test(c.name.trim()));
-    if (matches.length !== 1) return [];
-    const { counts, name: heading } = matches[0];
-    return (counts.text ?? 0) + (counts.number ?? 0) === sheet.rows ? [heading.trim().toLowerCase()] : [];
+    const matches = name !== 'line' && literal.length ? literal : sheet.columns.filter(c => axis.test(c.name.trim()));
+    if (name !== 'line' && matches.length !== 1) return [];
+    const headings = matches.map(c => c.name.trim().toLowerCase());
+    return headings.filter((heading, i) => {
+      if (headings.indexOf(heading) !== headings.lastIndexOf(heading)) return false;
+      const { counts } = matches[i];
+      return (counts.text ?? 0) + (counts.number ?? 0) === sheet.rows;
+    });
   });
 }
 

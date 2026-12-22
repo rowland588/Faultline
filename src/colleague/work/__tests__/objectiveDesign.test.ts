@@ -1,4 +1,5 @@
-import {expect,it} from 'vitest';
+import {compareWording,forgetWording,keepWording,readWording} from '../TreeWording';
+import {expect,it,vi} from 'vitest';
 import {objectiveMessage} from '../objectives';
 import {renamedTree,type Stream} from '../tracker';
 
@@ -11,6 +12,39 @@ function shiftTree(count:number):Stream{
         id:c.id+'s'+i,condition:c.id,what:'Agree the authority and response for stop type '+(i+1)
       }))),{condition:'c0',parent:'c0s0',id:'readback',what:'Read the decision back to the operator'}]}};
 }
+
+it('keeps changed wording in this tab and matches stable branches independently of order',()=>{
+  const storage=new Map<string,string>();
+  vi.stubGlobal('sessionStorage',{
+    setItem:(k:string,v:string)=>storage.set(k,v),getItem:(k:string)=>storage.get(k),removeItem:(k:string)=>storage.delete(k),
+  });
+  try{
+    const base=shiftTree(2),latest=shiftTree(2),draft=shiftTree(2).plan;
+    latest.revision++;
+    latest.plan.conditions!.reverse();
+    latest.plan.steps![0].condition='c1';
+    draft.conditions![0].text='Local condition';
+    draft.steps![0].what='Local step';
+    draft.evidenceLinks={c0:['private upload']};
+    expect(keepWording(base,base.title,draft,[latest])).toBe(latest);
+    expect([...storage.values()].join()).not.toMatch(/private upload|Private diagnosis|Get a decision/);
+    const copy=readWording(latest)!;
+    expect(copy.fields.map(f=>f.text)).toEqual(['Local condition','Local step']);
+    const comparison=compareWording(copy,latest.title,latest.plan);
+    expect(comparison[0].now?.label).toBe('Condition 2');
+    expect(comparison[1].now).toBeUndefined();
+    expect(readWording(base)).toBeUndefined();
+    for(const change of [{customer:'other'},{owner_id:'another'},{id:'other'},{plan:{...latest.plan,deletedOn:'today'}}]){
+      const other={...latest,...change};
+      expect(readWording(other)).toBeUndefined();
+      expect(keepWording(base,base.title,draft,[other])).toBeUndefined();
+    }
+    expect(forgetWording(latest)).toBe(true);
+    expect(readWording(latest)).toBeUndefined();
+    vi.stubGlobal('sessionStorage',undefined);
+    expect(keepWording(base,base.title,draft,[latest])).toBeUndefined();
+  }finally{vi.unstubAllGlobals();}
+});
 
 it('only adopts a newer name for the same unchanged tree, retaining the saved history',()=>{
   const old=shiftTree(2);

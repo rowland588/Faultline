@@ -173,14 +173,40 @@ describe('production keys within one day', () => {
     await expect(check(full)).resolves.toBeUndefined();
   });
 
-  it('ignores ambiguous aliases and unrelated columns without losing a literal key', async () => {
+  it('protects production and packing pairs even when each line remains', async () => {
+    const before = await delivery('before', [['North',1,'A'], ['North',1,'B'], ['North',2,'B']]);
+    const filtered = await delivery('filtered', [['North',1,'A'], ['North',2,'B']]);
+    const full = await delivery('full', [['North',2,'B'], ['North',1,'B'], ['North',1,'A']]);
+    for (const {p} of [before, filtered, full]) {
+      const columns = p.sheets[0].columns;
+      columns[2].name = 'Production Line';
+      columns[3].name = 'Packing Line';
+    }
+    const check = (after: typeof before) => checkReplacementDays(
+      [original], after.p, ['Output'], async () => before.p,
+      (id, name, fields) => {
+        const {store, p} = id === 'before' ? before : after;
+        return recordedDays(store, p, name, fields);
+      },
+    );
+    await expect(check(filtered)).rejects.toThrow(/production line 1, packing line B on 2022-01-01/);
+    full.p.sheets[0].columns.reverse();
+    await expect(check(full)).resolves.toBeUndefined();
+    full.p.sheets[0].columns[0].counts.text = 0;
+    await expect(check(full)).rejects.toThrow(/missing a complete packing line column/);
+  });
+
+  it('keeps distinct keys but ignores duplicate headings and unrelated columns', async () => {
     const {p} = await delivery('keys', [['North',1,'Late']]);
     const sheet = p.sheets[0];
     const line = sheet.columns[2];
     sheet.columns.push({...line, name:'Line speed'}, {...line, name:'Packing Line'});
-    expect(coverageFields(sheet)).toEqual(['site','line','shift']);
+    expect(coverageFields(sheet)).toEqual(['site','line','packing line','shift']);
     line.name = 'Line ID';
-    expect(coverageFields(sheet)).toEqual(['site','shift']);
+    expect(coverageFields(sheet)).toEqual(['site','line id','packing line','shift']);
+    sheet.columns.push({...line, name:' PACKING LINE '});
+    expect(coverageFields(sheet)).toEqual(['site','line id','shift']);
+    sheet.columns.pop();
     sheet.columns.pop();
     expect(coverageFields(sheet)).toEqual(['site','line id','shift']);
     line.counts.number = 0;

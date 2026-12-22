@@ -1,8 +1,14 @@
 # Faultline — page contracts
 
+## Reviewing conflicting words
+
+If **Save tree** reports a content conflict and confirms that this tab kept your words, reopen the same tree in this tab. Choose **Review my wording**. Select only the edits you want and choose **Apply selected wording**. Check the tree, then **Save tree**. The review starts with nothing selected. The saved tree and its files stay unchanged until you save.
+
+This is a copy of the name, purpose, conditions and step descriptions changed at the failed save. Structural edits, unsent chat, attachment changes and further typing are outside that copy. Copy text manually for a missing or moved branch. Closing the tab can lose the copy. If the app cannot keep it, stay in the editor and copy your changes before leaving.
+
 ## Returning to an objective after a rename
 
-If another visit renamed the tree while you edited a branch, **Save tree** shows the new name and keeps your edits open. Check the name and your changes, then choose **Save tree** again. If the saved content also changed or you chose another name, copy your unsaved edits before reopening My work. Reopen the branch’s **Evidence** to refresh a moved file. No change to the A3 layout or customer selection.
+If another visit only renamed the tree while you edited a branch, **Save tree** shows the new name and keeps your edits open. Check the name and your changes, then choose **Save tree** again. If the saved content also changed or you chose another name, follow the wording review above or copy your edits before leaving if the tab cannot keep them. Reopen the branch’s **Evidence** to refresh a moved file. No change to the A3 layout or customer selection.
 
 In **Data sources**, a weekly correction that drops a previously recorded production line can now identify the missing day and line under headings such as Production Line or Line ID.
 
