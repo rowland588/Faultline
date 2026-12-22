@@ -32,6 +32,32 @@ function profile(id: string, rows: number) {
 }
 
 describe('dashboard replacement coverage', () => {
+  it('checks summed fields even without dates and leaves counts and other sheets alone', async () => {
+    const old = await readTiny({ Output: [['Good units', 'Line'], [12, 'A'], [14, 'B']] }, 'Prior.xlsx');
+    const incoming = structuredClone(old.p);
+    const units = incoming.sheets[0].columns[0];
+    expect(units.name).toBe('Good units');
+    expect(units.counts.number).toBe(2);
+    const check = (op = 'sum', sheet = 'Output', column = 'Good units') => checkReplacementDays(
+      [{sourceId:'a', name:'Prior.xlsx'}], incoming, ['Output'], async () => old.p, async () => datesOnly([]),
+      'replace', [{source:{kind:'workbook', id:'a', name:'Prior.xlsx', sheet}, query:{measures:[{op,column}]}}],
+    );
+    await expect(check()).resolves.toBeUndefined();
+    units.percent = true;
+    await expect(check()).rejects.toThrow(/percentage.*Good units.*unchanged/);
+    await expect(check('sum','Output','A')).rejects.toThrow(/percentage.*Good units/);
+    await expect(check('sum','Output','Line')).resolves.toBeUndefined();
+    await expect(check('count')).resolves.toBeUndefined();
+    await expect(check('sum','Waste')).resolves.toBeUndefined();
+    units.percent = false;
+    units.mixedPercent = true;
+    await expect(check()).rejects.toThrow(/percentage/);
+    units.mixedPercent = false;
+    units.counts.text = 1;
+    units.counts.number = 1;
+    await expect(check()).rejects.toThrow(/text.*Good units.*unchanged/);
+  });
+
   it('reads unsorted shifts across chunks without clipping years of distinct days to a chart limit', async () => {
     const rows = 500_000;
     const store = new MemoryStore();

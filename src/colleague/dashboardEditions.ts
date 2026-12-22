@@ -1,5 +1,5 @@
 import { coverageFields, reportingDate, type DayCoverage } from '../lib/workbook/recordedDays';
-import type { WorkbookProfile } from '../lib/workbook/read';
+import type { SheetProfile, WorkbookProfile } from '../lib/workbook/read';
 
 import type { DataResult } from '../lib/data/outputs';
 
@@ -68,7 +68,38 @@ export function applyEdition(source: ManualSource, incoming: WorkbookEdition, mo
 
 // Swapping production for dispatch dates changes what the figures mean
 // even when every date and line is still present.
-const dateHeading = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase();
+const columnHeading = (text: string) => text.trim().replace(/\s+/g, ' ').toLowerCase();
+
+type WorkbookBinding = Pick<DataResult, 'source' | 'query'>;
+
+// Same precedence as columnOf in workbook/query. Calculated fields may
+// have no physical column. Their validation stays with the query engine.
+function physicalColumn(sheet: SheetProfile, name: string) {
+  const key = columnHeading(name);
+  return sheet.columns.find(c => c.name === name)
+    ?? sheet.columns.find(c => columnHeading(c.name) === key)
+    ?? sheet.columns.find(c => c.letter === name.toUpperCase());
+}
+
+// Keep a correction from silently adding fractions to unit counts or dropping
+// part of a numeric total. Counts and unrelated columns can legitimately be text.
+function checkSums(sheet: SheetProfile, next: SheetProfile, file: string, bindings: readonly WorkbookBinding[]) {
+  for (const { query, source } of bindings) {
+    if (String(query.sheet ?? source.sheet ?? '') !== sheet.name || !Array.isArray(query.measures)) continue;
+    for (const measure of query.measures) {
+      if (measure?.op !== 'sum' || typeof measure.column !== 'string') continue;
+      const old = physicalColumn(sheet, measure.column);
+      const current = physicalColumn(next, measure.column);
+      if (!old?.counts.number || !current) continue;
+      const changedPercent = !!old.percent !== !!current.percent || (!old.mixedPercent && current.mixedPercent);
+      const problem = !old.counts.text && current.counts.text ? 'text instead of numbers'
+        : current.counts.number && changedPercent ? 'a different percentage format' : '';
+      if (problem) {
+        throw new Error(file + ' has ' + problem + ' in “' + current.name + '” on “' + sheet.name + '”. Check the export. The dashboard is unchanged.');
+      }
+    }
+  }
+}
 
 // Check the specific sheets being updated, independent of dashboard filters.
 // An event-free Sunday is fine. Removing a day that previously held data is not.
@@ -77,6 +108,7 @@ export async function checkReplacementDays(
   profileFor: (edition: WorkbookEdition) => Promise<WorkbookProfile>,
   daysFor: (fileId: string, sheet: string, fields: string[]) => Promise<DayCoverage>,
   mode: UpdateKind = 'replace',
+  bindings: readonly WorkbookBinding[] = [],
 ) {
   const checked = new Map<string, DayCoverage>();
   for (const edition of prior) {
@@ -87,13 +119,14 @@ export async function checkReplacementDays(
       if (!sheet || !sheet.read || (edition.from && !before)) {
         throw new Error('I could not verify the original dates in ' + edition.name + '. The dashboard is unchanged.');
       }
-      if (!before) continue; // An undated source can still be explicitly replaced.
       const next = incoming.sheets.find(s => s.name === name);
+      if (next) checkSums(sheet, next, incoming.name, bindings);
+      if (!before) continue; // An undated source can still be explicitly replaced.
       const after = next && reportingDate(next);
       if (!next || !after) {
         throw new Error('I need one complete date column on “' + name + '” in ' + incoming.name + '. The dashboard is unchanged.');
       }
-      if (dateHeading(before.name) !== dateHeading(after.name)) {
+      if (columnHeading(before.name) !== columnHeading(after.name)) {
         throw new Error(incoming.name + ' uses “' + after.name + '” on “' + name + '”. Choose the export that uses “' + before.name + '”. The dashboard is unchanged.');
       }
       if (mode === 'append') continue; // New weeks need not repeat the previous days.

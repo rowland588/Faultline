@@ -1,5 +1,7 @@
 # Faultline — how work gets delivered here
 
+**22 Dec · Reviewing changes.** Exercise “Show my objectives” and “Show the kiln dashboard”. Match duplicate steps by the current condition and number, save one and reopen the evidence. Check mixed percentage and text corrections against the unchanged dashboard and conversation before submitting the clean pair. Use existing manual study and weekly dashboard acceptance paths. See #221 for release evidence.
+
 **22 Dec · Repeated conflicts and date definitions.** Exercise “Show my objectives” and “Show the kiln dashboard”. Check the moved step, photo and the remaining wording in luna-manual-study.mjs. Check the rejected Dispatch date correction and subsequent valid batch in luna-weekly-dashboard.mjs. Published results belong in #221.
 
 **22 December · Recovering wording.** Exercise “Show my objectives” and “Show the kiln dashboard”. In luna-manual-study.mjs cause a real conflict, reload, select only the purpose and check the newer condition and exact file. Test Lamination.xlsx with every individual line present but a pairing missing. Record published outcomes in #221.

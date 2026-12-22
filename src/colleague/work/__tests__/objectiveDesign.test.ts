@@ -60,6 +60,10 @@ it('settles only the confirmed wording and never reapplies text to a moved ances
     const prior=readWording(latest)!;
     const match=()=>compareWording(prior,latest.title,latest.plan)[1].now;
     expect(match()?.text).toBe('Read the decision back to the operator');
+    expect(match()?.label).toBe('Step 1.1.1 · The shift can resolve a stop in area 1');
+    latest.plan.conditions!.reverse();
+    expect(match()?.label).toBe('Step 2.1.1 · The shift can resolve a stop in area 1');
+    expect(JSON.stringify(prior)).not.toContain('The shift can resolve');
     const steps=latest.plan.steps!;
     steps[0].parent='c0s1';
     expect(match()).toBeUndefined();

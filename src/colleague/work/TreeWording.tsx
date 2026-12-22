@@ -10,9 +10,10 @@ const storageKey=(row:Stream)=>'luna.treeWording.v1.'+JSON.stringify([row.owner_
 const conditionKey=(id:string)=>JSON.stringify(['condition',id]);
 // A move higher up the branch can leave the immediate parent unchanged.
 // A missing, ambiguous or cyclic path is only safe to copy by hand.
-function stepKey(step:Step,plan:Plan){
+function stepField(step:Step,plan:Plan,review=false):Field{
   const path:string[]=[];
-  const invalid=()=>JSON.stringify(['unmatched',step.id,step.condition,step.parent]);
+  const positions:number[]=[];
+  const invalid=()=>({key:JSON.stringify(['unmatched',step.id,step.condition,step.parent]),label:'Step',text:step.what});
   const steps=plan.steps||[],conditions=plan.conditions||[];
   if(!step.condition||conditions.filter(c=>c.id===step.condition).length!==1)return invalid();
   let node=step;
@@ -20,20 +21,29 @@ function stepKey(step:Step,plan:Plan){
     if(!node.id||path.includes(node.id)||node.condition!==step.condition||
       steps.filter(s=>s.id===node.id).length!==1||conditions.some(c=>c.id===node.id))return invalid();
     path.push(node.id);
+    // Match VisualTree's numbering, including nested siblings. Never persist
+    // condition text or use the current display number to apply an edit.
+    if(review){
+      const siblings=steps.filter(s=>s.condition===node.condition&&s.parent===node.parent);
+      positions.unshift(siblings.indexOf(node)+1);
+    }
     if(node.parent===undefined)break;
     const parent=steps.find(s=>s.id===node.parent);
     if(!parent)return invalid();
     node=parent;
   }
   // Root steps retain the original key. Older nested drafts lack the full path.
-  return JSON.stringify(path.length===1?['step',step.condition,'',step.id]:['path',step.condition,...path.reverse()]);
+  const key=JSON.stringify(path.length===1?['step',step.condition,'',step.id]:['path',step.condition,...path.reverse()]);
+  const index=conditions.findIndex(c=>c.id===step.condition);
+  const label=review?'Step '+[index+1,...positions].join('.')+' · '+conditions[index].text:'Step';
+  return {key,label,text:step.what};
 }
-function fields(title:string,plan:Plan):Field[]{
+function fields(title:string,plan:Plan,review=false):Field[]{
   return [
     {key:'title',label:'Tree name',text:title},
     {key:'purpose',label:'Purpose',text:plan.outcome||''},
     ...(plan.conditions||[]).map((c,i)=>({key:conditionKey(c.id),label:'Condition '+(i+1),text:c.text})),
-    ...(plan.steps||[]).map(s=>({key:stepKey(s,plan),label:'Step',text:s.what})),
+    ...(plan.steps||[]).map(s=>stepField(s,plan,review)),
   ];
 }
 
@@ -66,7 +76,7 @@ export function forgetWording(row:Stream){
 }
 
 export function compareWording(draft:Draft,title:string,plan:Plan){
-  const current=fields(title,plan);
+  const current=fields(title,plan,true);
   return draft.fields.map(mine=>{
     const matches=current.filter(c=>c.key===mine.key);
     const unique=!mine.key.startsWith('["unmatched",')&&matches.length===1&&draft.fields.filter(c=>c.key===mine.key).length===1;
@@ -100,7 +110,7 @@ export function WordingReview({row,title,plan,apply}:{
     const changes:Partial<Plan>={};
     if(edits.has('purpose'))changes.outcome=edits.get('purpose');
     if(plan.conditions)changes.conditions=plan.conditions.map(c=>({...c,text:edits.get(conditionKey(c.id))??c.text}));
-    if(plan.steps)changes.steps=plan.steps.map(s=>({...s,what:edits.get(stepKey(s,plan))??s.what}));
+    if(plan.steps)changes.steps=plan.steps.map(s=>({...s,what:edits.get(stepField(s,plan).key)??s.what}));
     apply(edits.get('title')??title,changes);
     dialog.current?.close();
   };
@@ -113,9 +123,9 @@ export function WordingReview({row,title,plan,apply}:{
         <strong>{now?.label||mine.label}</strong>
         {now?<p>In the tree · {now.text}</p>:<p>Branch changed or missing. Copy your words by hand.</p>}
         <p>My edit · {mine.text}</p>
-        {now&&<label><input type="checkbox" checked={selected.includes(mine.key)}
+        {now&&<label><input type="checkbox" aria-label={'Use my wording for '+now.label} checked={selected.includes(mine.key)}
           onChange={e=>choose(e.target.checked?[...selected,mine.key]:selected.filter(k=>k!==mine.key))}/>
-          Use my wording for {now.label}</label>}
+          Use my wording</label>}
       </section>)}
       <button type="button" className="mw-main" disabled={!selected.length} onClick={useSelected}>Apply selected wording</button>
       <button type="button" onClick={()=>dialog.current?.close()}>Close</button>

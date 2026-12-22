@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Identical steps and corrections to numeric totals · 22 December 2026
+
+07ab2ba showed identical choices for two handover steps after their conditions traded places. Review my wording now uses the live tree numbering and condition. The draft keeps the original path keys. Run luna-manual-study at 390 to save only the photo step, reopen both files and check the other draft and customer. Recovery remains in the same tab.
+
+Pressing.xlsx exposed changed units and missing figures in manual replacements. Check the columns behind sums before publishing any part of the batch. See LUNA-MANUFACTURING-DATA-EXAM and #221 for before and after evidence. Screen changes leave A3 content alone. Next try a nested step after inserting another sibling and a weekly correction where numeric cells become Excel errors. Keep automated AI expansion on hold.
+
 ## Saving part of a recovered tree and correcting production dates · 22 December 2026
 
 Review recovered wording against the full path to each step. Keep unapplied text and moved steps in the same tab after a partial save. The manual test adds a second conflict with a moved step, a new photograph and a same-name objective elsewhere. Check the published evidence in #221. Forming.xlsx exercises weekly corrections with reordered sheets and a changed date definition. Continue to hold #376.
