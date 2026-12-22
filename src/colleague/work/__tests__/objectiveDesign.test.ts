@@ -1,7 +1,7 @@
 import {compareWording,settleWording,forgetWording,keepWording,readWording} from '../TreeWording';
 import {expect,it,vi} from 'vitest';
 import {objectiveMessage} from '../objectives';
-import {renamedTree,type Stream} from '../tracker';
+import {newerTree,renamedTree,type Stream} from '../tracker';
 
 function shiftTree(count:number):Stream{
   const conditions=Array.from({length:count},(_,i)=>({id:'c'+i,text:'The shift can resolve a stop in area '+(i+1)}));
@@ -23,6 +23,13 @@ it('keeps changed wording in this tab and matches stable branches independently 
     latest.revision++;
     latest.plan.conditions!.reverse();
     latest.plan.steps![0].condition='c1';
+    const linkOnly=structuredClone(base.plan);
+    linkOnly.evidenceLinks={c0:['private upload']};
+    expect(newerTree(base,[latest])).toBe(latest);
+    expect(newerTree(base,[latest,latest])).toBeUndefined();
+    expect(newerTree(base,[base])).toBeUndefined();
+    expect(keepWording(base,base.title,linkOnly,[latest])).toBeUndefined();
+    expect(storage.size).toBe(0);
     draft.conditions![0].text='Local condition';
     draft.steps![0].what='Local step';
     draft.evidenceLinks={c0:['private upload']};
@@ -36,6 +43,7 @@ it('keeps changed wording in this tab and matches stable branches independently 
     expect(readWording(base)).toBeUndefined();
     for(const change of [{customer:'other'},{owner_id:'another'},{id:'other'},{plan:{...latest.plan,deletedOn:'today'}}]){
       const other={...latest,...change};
+      expect(newerTree(base,[other])).toBeUndefined();
       expect(readWording(other)).toBeUndefined();
       expect(keepWording(base,base.title,draft,[other])).toBeUndefined();
     }

@@ -32,6 +32,27 @@ function profile(id: string, rows: number) {
 }
 
 describe('dashboard replacement coverage', () => {
+  it('distinguishes an explicit zero from an unrecorded posting at the same total', async () => {
+    const make = (second: number | null) => readTiny({Output:[
+      ['Day','Line','Units'], [{at:first},'A',12], [{at:first},'B',second],
+    ]},'Run.xlsx');
+    const zero = await make(0), missing = await make(null);
+    for (const [book, recorded] of [[zero,2],[missing,1]] as const) {
+      const result = await runQuery(book.store,book.p,{sheet:'Output',measures:[
+        {op:'sum',column:'Units'},{op:'count',column:'Units'},
+      ]});
+      expect(result.totals).toEqual([12,recorded]);
+    }
+    const check = (prior:typeof zero, next:typeof zero, op='sum') => checkReplacementDays(
+      [original], next.p, ['Output'], async () => prior.p, async () => datesOnly([first]), 'correct',
+      [{source:{kind:'workbook', id:'a', name:'Run.xlsx', sheet:'Output'},query:{measures:[{op,column:'Units'}]}}],
+    );
+    await expect(check(zero,missing)).rejects.toThrow(/blank.*Units.*unchanged/i);
+    await expect(check(zero,zero)).resolves.toBeUndefined();
+    await expect(check(missing,missing)).resolves.toBeUndefined();
+    await expect(check(zero,missing,'count')).resolves.toBeUndefined();
+  });
+
   it('checks summed fields even without dates and leaves counts and other sheets alone', async () => {
     const old = await readTiny({ Output: [['Good units', 'Line'], [12, 'A'], [14, 'B']] }, 'Prior.xlsx');
     const incoming = structuredClone(old.p);

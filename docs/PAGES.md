@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Reopening a changed tree
+
+In My work, if a file was filed while another visit moved the step, a Save tree conflict keeps the open draft separate and refreshes the saved tree in the list. Copy other unsaved edits before leaving. Reopen the tree, check the new parent and use Link existing evidence. The app never transfers a link across a changed branch on its own. The private warning stays out of the approved A3.
+
+Update dashboard stops a same-week correction if a previously complete summed column now has blanks. Check the named sheet and column. Only enter zero if the shift actually recorded zero. The saved dashboard and printed figures stand until the correction succeeds.
+
 ## Undoing an evidence link
 
 In My work → Edit tree, Undo after the first attachment returns the branch to Evidence (0). The original stays in Evidence. Choose Link existing evidence to attach it again. Undo after Unlink restores the association. A new sibling can change a step number while the linked document follows the original step. Saving the tree does not approve documents for a client. The A3 still includes only selected content.

@@ -122,7 +122,7 @@ try {
   },{cid,dashboardId});
   const previous=await savedBatch();
   const wrongColumn=fixtures('Downtime 8.xlsx',[['Day','Line','Reason','Duration'],[day(8),'P1','Feed',7]]);
-  const corrected=[production(8,16,20),stops(8,[['Feed',2],['Feed',{t:'n',f:'1+2',v:3}]])];
+  const corrected=[production(8,16,20),stops(8,[['Feed',2],['Feed',{t:'n',f:'1+2',v:3}],['Feed',0]])];
   await addFiles([corrected[0],wrongColumn],'correct',/missing|Minutes|column/i);
   await value('Good units','100');await value('Minutes','35');
   assert.deepEqual(await savedBatch(),previous,'Rejected correction changed the conversation or dashboard');
@@ -144,6 +144,7 @@ try {
   }
   // A complete first workbook must wait for a usable second one.
   for(const [cell,expected] of [
+    [null,/blank.*Minutes.*unchanged/i],
     [{t:'e',v:7},/Excel errors.*Minutes.*unchanged/i],
     [{t:'n',f:'1+2'},/formulas without saved results.*Minutes.*unchanged/i],
   ]){

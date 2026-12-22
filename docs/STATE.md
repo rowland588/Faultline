@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Reopen after a moved step and verify zeros · 22 December 2026
+
+fe1a8ce reopened step 1.1.3 after an interrupted attachment and a concurrent move to 2.1.1. Refresh the matching live tree in the list even when there is no text to recover. Keep the existing editor revision until the user reopens. Check the branch and deliberately relink the filed original. A3 selection stays separate.
+
+A complete weekly sum could lose half its postings without changing the total versus recorded zeros. The manual correction guard now checks blanks in previously complete sums. See the Deburring.xlsx ledger and #221. Next test folding a branch while Retry upload is available and a same-day Excel correction that loses one of several complete shifts. Keep manual reliability first.
+
 ## Undo and weekly corrections · 22 December 2026
 
 9786fdc left the first file attached after Undo because the prior tree had no evidenceLinks key. VisualTree now explicitly clears missing links when restoring a snapshot. Test both initial upload recovery and unlinking a nested step after inserting a sibling with the same wording. Check the exact original after save and reload. The A3 approval boundary stays unchanged.
