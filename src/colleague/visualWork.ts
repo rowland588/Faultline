@@ -81,6 +81,33 @@ export function dashboardRequest(text: string) {
 export function galleryRef(id: string, label = 'Visuals'): WorkRef { return { kind: 'visuals', id, label, href: '' }; }
 export function artifactRef(id: string, label: string): WorkRef { return { kind: 'artifact', id, label, href: '' }; }
 
+// Only pass a late upload acknowledgement when the immediately preceding
+// answer already used every one of its files. Never search older analyses by name.
+export function dashboardReply(turns: readonly ColleagueTurn[], results: ReadonlyMap<string, Pick<DataResult,'source'>>) {
+  let index = turns.length-1;
+  while (index>=0 && turns[index].kind!=='reply') index--;
+  const latest = turns[index];
+  if (!latest?.uploadReceipt || latest.answering) return latest;
+  const receipts = [];
+  while (index>=0) {
+    const t = turns[index];
+    if (t.kind!=='reply' || !t.workbookReceipt || !t.uploadReceipt?.fileIds.length) break;
+    receipts.push(t.uploadReceipt);
+    index--;
+  }
+  const prior = turns[index];
+  if (prior?.kind!=='reply' || prior.answering || prior.struck || prior.artifactId) return latest;
+  const used = new Set<string>();
+  for (const step of prior.used ?? []) {
+    if (step.status!=='done') continue;
+    for (const ref of step.refs) {
+      const src = ref.kind==='result' && results.get(ref.id)?.source;
+      if (src && src.kind==='workbook') used.add(src.id);
+    }
+  }
+  return receipts.every(r=>r.started<=prior.at && r.fileIds.every(id=>used.has(id))) ? prior : latest;
+}
+
 export class MissingVisualEvidence extends Error {}
 
 export async function makeVisualDashboard(study: ToolStudy, sourceTurn?: string, briefing = false) {
@@ -88,7 +115,7 @@ export async function makeVisualDashboard(study: ToolStudy, sourceTurn?: string,
   const requests = requestByReply(turns);
   const outputs = outputsOfConversation(study);
   const outs = { results: new Map(outputs.results.map(r => [r.id, r])), charts: new Map(outputs.charts.map(c => [c.id, c])), reports: outputs.reports };
-  let turn = [...turns].reverse().find(t => t.kind === 'reply' && (!sourceTurn || t.id === sourceTurn));
+  let turn = sourceTurn ? turns.find(t=>t.kind==='reply' && t.id===sourceTurn) : dashboardReply(turns,outs.results);
   if (!turn || (turn.answering && turn.id !== sourceTurn)) return null;
   // A saved-file receipt refers to the reply used to build that file, even if the
   // person chose an older reply. Do not borrow figures from another analysis.

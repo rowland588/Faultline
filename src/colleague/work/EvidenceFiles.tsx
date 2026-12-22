@@ -115,28 +115,37 @@ export function Upload({owner,client,done,label='Upload file',pending,retryable}
     {error&&<p role="alert">{error}</p>}
   </div>;
 }
-export async function downloadEvidence(owner:string,client:string,item:Finding){
+export async function downloadEvidence(owner:string,client:string,item:Finding,checkDetails=false){
   const file=item.file;
   const mime=file&&fileType(file.name);
   if(!file||!mime||!/^[0-9a-f-]{36}$/.test(file.id)||item.key!=='upload|'+file.id)throw Error('File unavailable.');
   const db=await storage({owner,client});
   const {data,error}=await db.download(owner+'/'+file.id);
   if(!data||error||data.size!==file.size)throw Error('File unavailable.');
-  await storage({owner,client});
+  await checkFiling({owner,client},item,checkDetails);
   return new Blob([data],{type:mime});
 }
 const fileSize=(bytes:number)=>bytes<1024?bytes+' bytes':bytes<1048576?Math.ceil(bytes/1024)+' KB':(bytes/1048576).toFixed(2)+' MB';
 
-async function checkFiling(account:Account,item:Finding){
+// Presentations can have their own wording. Always match the original identity and edition.
+async function checkFiling(account:Account,item:Finding,checkDetails=true){
   const rows=await loadCollections(account.owner,account.client);
-  const matches=findCollection(rows,evidence)?.plan.collection?.entries.filter(f=>f.key===item.key);
-  if(matches?.length!==1||matches[0].at!==item.at||matches[0].name!==item.name||
+  const row=findCollection(rows,evidence);
+  const matches=row?.plan.collection?.entries.filter(f=>f.key===item.key);
+  if(row?.plan.deletedOn||matches?.length!==1||matches[0].at!==item.at||
+    (checkDetails&&(matches[0].name!==item.name||matches[0].folder!==item.folder||matches[0].excerpt!==item.excerpt))||
     !item.file||matches[0].file?.id!==item.file.id||matches[0].file.name!==item.file.name||
     matches[0].file.size!==item.file.size)throw Error();
   await storage(account);
 }
 
-export function Original({owner,client,item,link}:Account & {item:Finding;link?:()=>void}){
+type OriginalProps=Account & {item:Finding;link?:()=>void;presentation?:boolean};
+export function Original(props:OriginalProps){
+  const {owner,client,item}=props;
+  // A late read or a previously opened blob belongs only to this displayed filing.
+  return <OriginalFile key={JSON.stringify([owner,client,item.key,item.at,item.file,item.name,item.folder,item.excerpt])} {...props}/>;
+}
+function OriginalFile({owner,client,item,link,presentation}:OriginalProps){
   const [sample,preview]=useState('');
   const [url,set]=useState('');
   const [error,fail]=useState('');
@@ -144,7 +153,7 @@ export function Original({owner,client,item,link}:Account & {item:Finding;link?:
   const file=item.file;
   const mime=fileType(file?.name||'');
   const live=useRef(true);
-  useEffect(()=>{live.current=true;return ()=>{live.current=false;};},[]);
+  useLayoutEffect(()=>{live.current=true;return ()=>{live.current=false;};},[]);
   useEffect(()=>()=>{if(url)URL.revokeObjectURL(url);},[url]);
   if(!file||!mime)return null;
   return <div className="mw-original">
@@ -161,14 +170,13 @@ export function Original({owner,client,item,link}:Account & {item:Finding;link?:
     </>:<button type="button" disabled={busy} onClick={async()=>{
       wait(true);fail('');
       try{
-        const data=await downloadEvidence(owner,client,item);
+        const data=await downloadEvidence(owner,client,item,!presentation);
         const text=link&&mime.startsWith('text/')?await data.slice(0,2048).text():'';
-        if(link)await checkFiling({owner,client},item);
         if(live.current){
           preview(text&&data.size>2048?text+'…':text);
           set(URL.createObjectURL(data));
         }
-      }catch{fail('File unavailable. Check your connection and reopen Evidence.');}
+      }catch{fail('File unavailable or changed. Reopen Evidence to check the original.');}
       finally{wait(false);}
     }}>{busy?'Opening…':'Open file'}</button>}
     {error&&<p role="alert">{error}</p>}
@@ -227,7 +235,7 @@ function BranchEvidence({owner,client,plan,patch,node,openSource,attaching}:Bran
   const confirm=useRef<((item:Finding)=>void)|null>(null);
   useLayoutEffect(()=>{
     confirm.current=item=>{
-      if(item!==candidate)return;
+      if(!files.includes(item)||ids.includes(item.key))return;
       update([...ids,item.key]);
       choose('');
     };
@@ -235,12 +243,13 @@ function BranchEvidence({owner,client,plan,patch,node,openSource,attaching}:Bran
   });
   const link=async(item:Finding)=>{
     if(busy)return;
+    const request=loadId.current;
     wait(true);attaching?.(true);fail('');
     try{
       await checkFiling({owner,client},item);
-      confirm.current?.(item);
+      if(request===loadId.current)confirm.current?.(item);
     }catch{
-      choose('');fail('Could not confirm this file. Reopen Evidence and check the original.');
+      if(request===loadId.current){choose('');set([]);fail('Could not confirm this file. Reopen Evidence and check the original.');}
     }finally{wait(false);attaching?.(false);}
   };
   const load=async()=>{
@@ -251,9 +260,16 @@ function BranchEvidence({owner,client,plan,patch,node,openSource,attaching}:Bran
       if(request!==loadId.current)return;
       const available=new Set(items.filter(i=>i.href).map(keyOf));
       set((findCollection(rows,evidence)?.plan.collection?.entries||[]).filter(f=>f.file||available.has(f.key)||!!filedMaterial(f)));fail('');
-    }catch{if(request===loadId.current)fail('Could not load saved evidence. Reopen to retry.');}
+    }catch{if(request===loadId.current){set([]);choose('');fail('Could not load saved evidence. Reopen to retry.');}}
   };
-  return <details className="mw-tree-evidence" onToggle={e=>{choose('');if(e.currentTarget.open)void load();}}>
+  return <details className="mw-tree-evidence" onToggle={e=>{
+    // Opening a nested filed edition or reading must keep this branch open.
+    if(e.target!==e.currentTarget)return;
+    choose('');
+    set([]);
+    if(e.currentTarget.open)void load();
+    else loadId.current++;
+  }}>
     <summary>Evidence ({ids.length})</summary>
     <small>Private. Save the {node==='work'?'workstream':'tree'} to keep links. Files stay in Evidence.</small>
     <Upload retryable owner={owner} client={client} pending={active=>{if(active)choose('');wait(active);attaching?.(active);}} done={item=>{
@@ -284,7 +300,8 @@ function BranchEvidence({owner,client,plan,patch,node,openSource,attaching}:Bran
       const item=files.find(f=>f.key===e.target.value);
       if(item?.file&&ambiguous(item)){choose(item.key);return;}
       choose('');
-      if(item)update([...ids,item.key]);
+      if(item?.file)void link(item);
+      else if(item)update([...ids,item.key]);
     }}><option value="">Link existing evidence</option>{files.filter(f=>!ids.includes(f.key)).map(f=><option key={f.key} value={f.key}>{label(f)}</option>)}</select>}
     {candidate&&<fieldset className="mw-check-file" disabled={busy}>
       <legend>Check before linking</legend>

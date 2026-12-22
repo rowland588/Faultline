@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { invokeColleague } from '../../colleagueAsk';
 import { emptyPlan, type Plan, type Stream } from '../tracker';
 import { compose, type WorkspaceDraft } from '../workspaceDraft';
@@ -50,7 +50,13 @@ function session(overrides: Partial<Plan> = {}) {
 }
 
 describe('An objective on an existing workstream', () => {
-  beforeEach(() => { ask.mockReset(); });
+  beforeEach(() => {
+    ask.mockReset();
+    // Keep the legitimate "today" field distinct from the private action deadline.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-15T12:00:00Z'));
+  });
+  afterEach(() => { vi.useRealTimers(); });
 
   it('drafts on the requested step and saves once on the original workstream after approval', async () => {
     const s = session();

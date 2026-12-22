@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { captureWork, pendingRequest, prepareWork, recoveredDocument, sameFiles, workChanged, workRef } from '../workBrief';
 import { factsOfConversation, newConversation, type ColleagueTurn } from '../conversation';
-import { requestByReply } from '../visualWork';
+import { dashboardReply, requestByReply } from '../visualWork';
 import type { ConvReport } from '../../lib/data/outputs';
 
 const facts = factsOfConversation(newConversation({id:'c',name:'Work',at:0,client:'A',folderId:'p',
@@ -19,6 +19,19 @@ const retry: ColleagueTurn = {id:'again',kind:'typed',at:4,text:'Luna, try that 
 const source = {...request,workBrief:brief};
 
 describe('one request across chat, retries and outputs',()=>{
+  it('keeps the current analysis through a delayed receipt only for its own uploaded files',()=>{
+    const results=new Map([['R1',{source:{kind:'workbook' as const,id:'f',name:'Finishing'}}]]);
+    const answer:ColleagueTurn={id:'r',at:3,kind:'reply',used:[{at:3,name:'query_data',callId:'c',kind:'read',status:'done',says:'',title:'kg',refs:[{kind:'result',id:'R1',label:'kg',href:''}]}]};
+    const receipt:ColleagueTurn={id:'ready',at:4,kind:'reply',workbookReceipt:true,uploadReceipt:{started:1,fileIds:['f']}};
+    expect(dashboardReply([request,answer,receipt],results)).toBe(answer);
+    for (const uploadReceipt of [undefined,{started:4,fileIds:['f']},{started:1,fileIds:['f','other']},{started:1,fileIds:[]}]){
+      const last={...receipt,uploadReceipt};
+      expect(dashboardReply([answer,last],results)).toBe(last);
+    }
+    expect(dashboardReply([answer,retry,receipt],results)).toBe(receipt);
+    expect(dashboardReply([answer,failed,receipt],results)).toBe(receipt);
+    expect(dashboardReply([answer,receipt],new Map())).toBe(receipt);
+  });
   it('keeps the spoken location through the same planner without copying a transcript',()=>{
     expect(prepared.text).toMatch(/Unit Two/);
     expect(brief.output).toBe('study');
