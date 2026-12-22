@@ -1,5 +1,7 @@
 # Faultline — how work gets delivered here
 
+**22 Dec · Returning to a renamed tree.** Exercise “Show my objectives” and “Show the kiln dashboard” in the room demo. Test two editors in luna-manual-study.mjs and the partial Cutting.xlsx correction in the data exam. Keep manual edits under Rowland’s control. #376 remains held.
+
 **22 Dec · Questions during upload.** Exercise “Show the kiln dashboard” and the Finishing.xlsx follow-up. A ready notice for files captured with the request must not displace the question. See #221 for timing cases.
 
 **22 December · Reopen Evidence.** In “Show my objectives” check how to reload a changed file. Exercise luna-manual-study.mjs with a delayed read and a changed filing. Confirm the intended Gauge.png, refused stale link, failed refresh and the unchanged original from Evidence. Keep #376 held.

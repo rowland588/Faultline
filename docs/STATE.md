@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Concurrent tree rename and weekly correction · 22 December 2026
+
+Two consecutive Save tree attempts on ac9e35de failed after another visit renamed the objective. For a name-only change to the same record, show the latest name and retain the local edit for explicit review. Keep other conflicts blocked. Exercise the phone and desktop visits in luna-manual-study.mjs. Reopen the moved file and verify history, links, customer isolation and a divergent branch edit. Excel coverage now recognises production line and plant headings used by the operations review. See Cutting.xlsx in the data exam and #221 for the release evidence.
+
 ## Questions during upload · 22 December 2026
 
 Follow-up to #389. A ready receipt could arrive between saving an instruction and starting the answer. Keep it in the transcript but leave the original request last in the input to the existing checks and provider. Match the brief by file ID, never display name. Verify the Finishing.xlsx timings in #221. Keep #376 held.

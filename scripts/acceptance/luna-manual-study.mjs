@@ -61,7 +61,8 @@ async function setup(t){
     const scope=[...rows,...collections].filter(s=>matches(s,'owner_id')&&matches(s,'customer'));
     if(req.method()==='GET')return r.fulfill({json:scope});
     const row=scope.find(s=>matches(s,'id')&&matches(s,'revision'));
-    if(req.method()!=='PATCH'||!row)return r.abort();
+    if(req.method()!=='PATCH')return r.abort();
+    if(!row)return r.fulfill({json:[]});
     Object.assign(row,req.postDataJSON());
     if(recovering&&!committed&&row.plan.collection?.type==='evidence'){
       committed=offline=true;
@@ -645,5 +646,75 @@ try{
   assert.deepEqual(await readBytes(row),[...uploads.get(single.file.id)]);
   assert.deepEqual(collections,originals);assert.equal(calls.length,0);
   console.log('PASS delayed namesake, changed folder, single selection and exact PNG from Evidence',width,single.file.id);
+  if(step){
+    const renamed='Daily control and escalation';
+    const draft='Verify the receiving lead has accepted the issue';
+    const foreign=structuredClone(collections.find(r=>r.plan.collection.type==='evidence'));
+    foreign.id=randomUUID();foreign.customer='sample produce';
+    const otherId=randomUUID();
+    foreign.plan.collection.entries=[{...linked,key:'upload|'+otherId,file:{...linked.file,id:otherId}}];
+    uploads.set(otherId,content);
+    collections.push(foreign);
+    const otherBefore=structuredClone(foreign);
+    await page.reload();await open();
+    await button(card(panel),'Edit tree').click();
+    const input=panel.getByLabel('Condition 1',{exact:true});
+    await input.fill(draft);
+    await summary.click();await button(source,'Open file').waitFor();
+
+    const secondVisit=await openApp({width:1360,height:900});
+    try{
+      await setup(secondVisit);
+      const p=secondVisit.page,desk=p.locator('dialog.mw');
+      await workspaceDoor(p,client);await button(desk,'My work').click();
+      await button(card(desk),'Edit tree').click();
+      await desk.getByLabel('Tree name',{exact:true}).fill(renamed);
+      await button(desk,'Save tree').click();
+      await button(desk.getByRole('article',{name:renamed,exact:true}),'Edit tree').waitFor();
+      await button(desk,'Evidence').click();
+      const filed=desk.getByRole('heading',{name:linked.name,exact:true}).last().locator('xpath=ancestor::section[1]');
+      await button(filed,'Open file').click();
+      assert.equal(await download(filed).evaluate(async a=>(await fetch(a.href)).text()),replacement);
+      await button(filed,'Write finding').click();
+      await desk.getByLabel('Folder (optional)').fill('Night review');
+      await button(desk,'Save finding').click();
+      await filed.getByText(/Night review/).first().waitFor();
+    }finally{await secondVisit.browser.close();}
+    const revisedTitle=structuredClone(saved);
+    assert.equal(revisedTitle.title,renamed);
+    assert.equal(revisedTitle.revision,baseline.revision+1);
+    assert.deepEqual(revisedTitle.plan.evidenceLinks,baseline.plan.evidenceLinks);
+    const mine=collections.find(r=>r.customer===saved.customer&&r.plan.collection.type==='evidence');
+    assert.equal(mine.plan.collection.entries.find(f=>f.key===second).folder,'Night review');
+    await button(source,'Open file').click();
+    await source.getByRole('alert').waitFor();
+    assert.equal(await download(source).count(),0);
+    await summary.click();await summary.click();
+    await button(source,'Open file').click();
+    assert.equal(await download(source).evaluate(async a=>(await fetch(a.href)).text()),replacement);
+    await button(panel,'Save tree').click();
+    await panel.getByRole('alert').filter({hasText:'Renamed elsewhere'}).waitFor();
+    assert.deepEqual(saved,revisedTitle);
+    assert.equal(await panel.getByLabel('Tree name',{exact:true}).inputValue(),renamed);
+    assert.equal(await input.inputValue(),draft);
+    await button(panel,'Save tree').click();
+    const updated=panel.getByRole('article',{name:renamed,exact:true});
+    await button(updated,'Edit tree').waitFor();
+    assert.equal(saved.revision,revisedTitle.revision+1);
+    assert.equal(saved.plan.conditions[0].text,draft);
+    assert.deepEqual(saved.plan.history.slice(1),revisedTitle.plan.history);
+    assert.deepEqual(saved.plan.evidenceLinks,baseline.plan.evidenceLinks);
+    assert.deepEqual(foreign,otherBefore);
+    await page.reload();await open();await button(updated,'Edit tree').click();
+    assert.equal(await input.inputValue(),draft);
+    await input.fill('Keep the open draft');
+    saved.plan.conditions[0].text='Independent change';saved.revision++;
+    await button(panel,'Save tree').click();
+    await panel.getByRole('alert').filter({hasText:'Tree changed elsewhere'}).waitFor();
+    assert.equal(await input.inputValue(),'Keep the open draft');
+    assert.equal(saved.plan.conditions[0].text,'Independent change');
+    assert.equal(calls.length,0);
+    console.log('PASS renamed tree, moved file, retained draft and divergent edit protected',saved.id,second);
+  }
 }catch(e){console.log(page.url(),(await page.locator('body').innerText()).slice(-830));throw e}finally{await t.browser.close();}
 }

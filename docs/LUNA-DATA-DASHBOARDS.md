@@ -1,5 +1,9 @@
 # Luna dashboards from the business’s own files
 
+## Coverage under production headings · 22 December 2026
+
+A correction can retain every date and still omit a line on one day. Use the same site and line headings as the operations review when checking complete recorded combinations. Prefer the literal column where present. A unique alias must have data on every row. This check requires one complete date column and cannot prove completeness for ambiguous headings, unrecorded events or omitted individual rows in a retained group.
+
 ## Linked changes while the response is pending · 20 December 2026
 
 Keep the original workbook identity across the request and the new register write. A moved, unavailable or replaced source invalidates that response even if another file uses the same URL. Each quiet reading has its own workbook storage key so a rejected file cannot overwrite a same-name edition of the same size and timestamp. An explicit retry after access returns may record the new reading. Keep the customer’s original baseline.

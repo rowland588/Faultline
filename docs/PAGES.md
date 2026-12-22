@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Returning to an objective after a rename
+
+If another visit renamed the tree while you edited a branch, **Save tree** shows the new name and keeps your edits open. Check the name and your changes, then choose **Save tree** again. If the saved content also changed or you chose another name, copy your unsaved edits before reopening My work. Reopen the branch’s **Evidence** to refresh a moved file. No change to the A3 layout or customer selection.
+
+In **Data sources**, a weekly correction that drops a previously recorded production line can now identify the missing day and line under headings such as Production Line or Line ID.
+
 ## Questions during upload
 
 A ready notice can appear after you press Send. Your question stays visible. When it already includes those workbooks, Luna still answers it. Wait for confirmation before uploading another copy.

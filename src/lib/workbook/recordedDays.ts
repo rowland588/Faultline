@@ -1,3 +1,4 @@
+import { lineAxis, siteAxis } from '../data/operationsReview';
 import type { SheetProfile, WorkbookProfile } from './read';
 import { chunkKey, Kind, unpackChunk, type WorkbookStore } from './store';
 
@@ -13,11 +14,14 @@ export function reportingDate(sheet: SheetProfile) {
 export type DayCoverage = Map<number, Set<string>>;
 
 export function coverageFields(sheet: SheetProfile): string[] {
-  return ['site', 'line', 'shift'].filter(name => {
-    const matches = sheet.columns.filter(c => c.name.trim().toLowerCase() === name);
-    if (matches.length !== 1) return false;
-    const { counts } = matches[0];
-    return (counts.text ?? 0) + (counts.number ?? 0) === sheet.rows;
+  const axes = [['site', siteAxis], ['line', lineAxis], ['shift', /^shift$/i]] as const;
+  return axes.flatMap(([name, axis]) => {
+    // Keep existing literal keys. Only infer a different heading when it is unique.
+    const literal = sheet.columns.filter(c => c.name.trim().toLowerCase() === name);
+    const matches = literal.length ? literal : sheet.columns.filter(c => axis.test(c.name.trim()));
+    if (matches.length !== 1) return [];
+    const { counts, name: heading } = matches[0];
+    return (counts.text ?? 0) + (counts.number ?? 0) === sheet.rows ? [heading.trim().toLowerCase()] : [];
   });
 }
 

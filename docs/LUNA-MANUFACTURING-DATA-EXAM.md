@@ -1,5 +1,11 @@
 # Can Luna reconcile a factory's operating data?
 
+## Cutting.xlsx · 22 December 2026
+
+On ac9e35de one new synthetic workflow failed. Two uploads called Cutting.xlsx with sheets called Daily, each 14,336 rows. Asked in chat for weekly good units and stop minutes with both files open, then asked for an HTML dashboard. Scripted provider calls. Results Rd1f298 and R6e172f and dashboard 8530639c-36bb-4f68-830a-c1b7529a9b76 showed the expected 250,880 units and 21,504 minutes. Both controls were identifiable by their question titles. Append correctly refused the overlapping delivery. Correct accepted an incomplete week, showing 228,352 units.
+
+Independent check for 1–7 November 2026. Each day has 1,024 entries per production line. A and B contribute 20 and 15 units respectively and record one and two minutes separately. The full correction changes A to 19, giving 7 × 1,024 × 34 = 243,712 units. Dropping B on 3 November loses 15,360 units. Reject the partial file without altering the saved dashboard. Reopen the same dashboard after correction with the original results unchanged. Repeat using Line ID. Correlated retests and deployment evidence in #221.
+
 ## Finishing follow-up · 22 December 2026
 
 On 708c0b53 both receipts first passed on 9def827a-1873-45cd-baaa-e1210b7262c0. A late receipt following an answer also passed on e6e2c4c8-e927-4947-8acd-cd8c4956223e. Both reopened at 115,218.5 kg and four complaints with the original results unchanged. Keep the two earlier failed attempts on this version, including the diagnostic with a logging error. A third controlled reproduction put the ready notice immediately after the saved question and before the answer began. No tool call followed. These timings belong to one synthetic workflow. See #221 for the corrected retest.
