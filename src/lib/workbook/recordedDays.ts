@@ -14,7 +14,7 @@ export function reportingDate(sheet: SheetProfile) {
 export type DayCoverage = Map<number, Set<string>>;
 
 export function coverageFields(sheet: SheetProfile): string[] {
-  const axes = [['site', siteAxis], ['line', lineAxis], ['shift', /^shift$/i]] as const;
+  const axes = [['site', siteAxis], ['line', lineAxis], ['shift', /^shift(?:\s+(?:code|id|name|number))?$/i]] as const;
   return axes.flatMap(([name, axis]) => {
     // Each complete line heading is a separate key. A product can move from
     // one production line to several packing lines on the same day.

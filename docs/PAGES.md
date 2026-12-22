@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Retry after folding a branch
+
+In My work → Edit tree, a lost upload confirmation can leave Retry upload beside the file. Fold and expand the condition or its parent step. The same Evidence panel reopens with the pending file. Choose Retry upload, check the returned file and Save tree. After a successful retry the button clears. Leaving the editor ends the retry. Check Evidence before uploading again. No retry state goes into the saved tree, A3 or approved presentation.
+
+Update dashboard identifies a missing shift on the original line and date when a complete, unambiguous shift heading is available. The saved board and its printout keep their previous figures until a valid correction.
+
 ## Reopening a changed tree
 
 In My work, if a file was filed while another visit moved the step, a Save tree conflict keeps the open draft separate and refreshes the saved tree in the list. Copy other unsaved edits before leaving. Reopen the tree, check the new parent and use Link existing evidence. The app never transfers a link across a changed branch on its own. The private warning stays out of the approved A3.

@@ -9,7 +9,7 @@ import {Dependencies} from './DependencyPanel';
 import {linkedWork,progress,supportingWork} from './dependencies';
 import type {Stream} from './tracker';
 import {GradeControl} from './GradeControl';
-import {TreeEvidence} from './EvidenceFiles';
+import {TreeEvidence,type UploadRetries} from './EvidenceFiles';
 import {branchContext} from './branchContext';
 import {TreeTalk,type TalkDraft} from './TreeTalk';
 import {useLayoutEffect,useRef,useState} from 'react';
@@ -54,6 +54,9 @@ export function VisualTree({base,wordingKept,reviewed,fromForm,saveBranch,return
   const [chat,setChat]=useState(!!plan.predecessor&&!self);
   const {input,connection,treePair,pendingBoard}=draft.current;
   const [attaching,setAttaching]=useState(false);
+  // Folding unmounts child controls. Keep their unconfirmed writes in this
+  // editor only, keyed by tree and node identity, never by display number.
+  const [retries]=useState<UploadRetries>(()=>new Map());
   const leave=saved&&!attaching&&!busy&&!chat&&!input.trim()&&!connection&&!treePair&&!pendingBoard?openSource:null;
   const [dependencies,showDependencies]=useState(!!initialNode);
   const links=linkedWork(plan,sources,self);
@@ -136,7 +139,7 @@ export function VisualTree({base,wordingKept,reviewed,fromForm,saveBranch,return
         <div className="vt-box vt-step" data-vt-node={a.id}>
           <small className="vt-number">Step {number}</small>
           <Words writer={selected===a.id?host:null} label={'Step '+number} value={a.what} placeholder="What needs doing?" change={what=>change({steps:steps.map(t=>t.id===a.id?{...t,what}:t)})} another={below}/>
-          <GradeControl plan={plan} node={a.id} label={"Step "+number} patch={change}/><TreeEvidence attaching={setAttaching} owner={owner} client={client} plan={plan} node={a.id} patch={change} openSource={leave}/>
+          <GradeControl plan={plan} node={a.id} label={"Step "+number} patch={change}/><TreeEvidence retries={retries} treeId={self} attaching={setAttaching} owner={owner} client={client} plan={plan} node={a.id} patch={change} openSource={leave}/>
           {!!openBlocks(plan,a.id).length&&<b className="tp-alert">Blocked</b>}
           {badge(a.id,'step '+number)}
           <button title="Add at the same level" aria-label={'Add below '+number} onClick={below}>+↓</button>
@@ -236,7 +239,7 @@ export function VisualTree({base,wordingKept,reviewed,fromForm,saveBranch,return
               <small>Purpose</small>
               <Words writer={!selected||selected==='purpose'?host:null} label="Purpose" value={plan.outcome||''} placeholder="What do we want to achieve?" change={outcome=>change({outcome})} another={addCondition}/>
               {!!openBlocks(plan,'purpose').length&&<b className="tp-alert">Blocked</b>}
-              <TreeEvidence attaching={setAttaching} owner={owner} client={client} plan={plan} node="purpose" patch={change} openSource={leave}/>
+              <TreeEvidence retries={retries} treeId={self} attaching={setAttaching} owner={owner} client={client} plan={plan} node="purpose" patch={change} openSource={leave}/>
             </div>
             {conditions.length>0 && <ul className="lt-kids">{conditions.map((c,i)=>{
               const kids=steps.filter(s=>s.condition===c.id);
@@ -244,7 +247,7 @@ export function VisualTree({base,wordingKept,reviewed,fromForm,saveBranch,return
                 <div className="vt-box vt-condition" data-vt-node={c.id}>
                   <small>{i+1} · What needs to be true</small>
                   <Words writer={selected===c.id?host:null} label={'Condition '+(i+1)} value={c.text} placeholder="Describe the condition" change={text=>change({conditions:conditions.map(x=>x.id===c.id?{...x,text}:x)})} another={()=>addStep(c.id)}/>
-                  <GradeControl plan={plan} node={c.id} label={"Condition "+(i+1)} patch={change}/><TreeEvidence attaching={setAttaching} owner={owner} client={client} plan={plan} node={c.id} patch={change} openSource={leave}/>
+                  <GradeControl plan={plan} node={c.id} label={"Condition "+(i+1)} patch={change}/><TreeEvidence retries={retries} treeId={self} attaching={setAttaching} owner={owner} client={client} plan={plan} node={c.id} patch={change} openSource={leave}/>
                   {!!openBlocks(plan,c.id).length&&<b className="tp-alert">Blocked</b>}
                   {badge(c.id,'condition '+(i+1))}
                   <div><button onClick={()=>addStep(c.id)}>+ Add step</button><button aria-label={'Add condition below '+(i+1)} onClick={()=>addCondition(i+1)}>+↓</button>

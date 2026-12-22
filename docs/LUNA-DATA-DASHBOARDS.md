@@ -1,5 +1,9 @@
 # Luna dashboards from the business’s own files
 
+## Shift coverage · 22 December 2026
+
+For manual corrections and cumulative replacements, compare distinct production groups on each recorded date. Alongside Shift, accept one complete Shift Code, Shift ID, Shift Name or Shift Number. Keep the original heading for comparison. Prefer an exact Shift and skip competing alternatives when no single heading identifies the shift. Duration fields such as Shift minutes do not identify shifts. Totals and row counts alone cannot show that every line reported both shifts.
+
 ## Previously complete weekly sums · 22 December 2026
 
 For Correct a week, compare the physical columns used in sums with the edition being corrected. Where every row had a numeric posting, new blanks stop the batch. A numeric zero, including a cached formula result of zero, counts as a posting. A blank can produce the same total with one fewer observation. Existing sparse columns, standalone counts, appended periods and cumulative replacements keep their own coverage rules. The guard cannot establish why an entry was left blank.

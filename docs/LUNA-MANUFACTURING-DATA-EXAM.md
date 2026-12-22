@@ -1,5 +1,11 @@
 # Can Luna reconcile a factory's operating data?
 
+## Broaching.xlsx · 22 December 2026
+
+On 210c845, 0/1 new workflows passed in an isolated browser with published assets and scripted colleague replies. Open two identically named workbooks, 14,336 rows each on Posting. Ask for pieces accepted and minutes stopped with both shifts reporting on both lines, then an HTML dashboard. 7–13 September, 512 postings for each line and shift each day. The independent totals are 3,584 × (17 + 3 + 11 + 5) = 129,024 pieces and 3,584 × (2 + 4 + 3 + 1) = 35,840 minutes.
+
+Correct East day to 14 pieces and one minute. In the second workbook recode East night as day on 9 September. Dates, lines, shift codes, row count and totals match the clean pair. The faulty files published 118,272 and 32,256 with no warning. Require the saved board and both file lists unchanged until the original shift returns. Reopen the same board with the clean pair and verify both active files, retired sources and original queries. In the correlated Forging.xlsx variant use Shift ID, West day at ten pieces and East night at zero minutes. Expect 125,440 / 21,504 then 114,688 / 17,920. See [#221](https://github.com/rowland588/Faultline/issues/221) for replay evidence. No paid runs.
+
 ## Deburring.xlsx · 22 December 2026
 
 On fe1a8ce, 0/1 new scripted workflows passed. An earlier local setup attempt lacked the pinned workbook reader and stopped before upload. Two same-name Posting sheets in isolated Chromium using published assets, 2–8 November, 14,336 records each. Ask across the open workbooks for both cells’ accepted pieces and halt minutes, specifying that every shift reports and blanks mean pending. Follow up for an HTML dashboard. Independent key 7 × 1,024 × (13 + 6) = 136,192 pieces and 7 × 1,024 × (3 + 1) = 28,672 minutes. Correct East to 14 pieces and two minutes, West to zero minutes. With West blank the app saved 143,360 and 14,336 with a partial warning. With West posting zero it reopened at the same totals with complete coverage. Partial publication failed the stated requirement.

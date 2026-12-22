@@ -135,6 +135,7 @@ try{
     await panel.getByRole('status').filter({hasText:'Attaching file'}).waitFor();
     assert.ok(await button(panel,'Save tree').isDisabled());
     assert.ok(await button(panel,'Back').isDisabled());
+    assert.ok(await panel.locator('.vt-body').evaluate(el=>el.inert));
     assert.equal(rows.length,0);
   }finally{releaseUpload.resolve();}
   // Storage or Evidence has committed, but the reply was lost while offline.
@@ -144,6 +145,21 @@ try{
   assert.equal(rows.length,0);
   assert.equal(uploads.size,1);
   assert.equal(collections.length,step?1:0);
+  if(step){
+    const condition=panel.locator('.vt-condition').first();
+    const pendingId=await branch.evaluate(el=>el.closest('[data-vt-node]').dataset.vtNode);
+    const pendingBox=panel.locator('[data-vt-node="'+pendingId+'"]');
+    await button(condition,'Fold').click();
+    assert.equal(await pendingBox.isVisible(),false);
+    assert.equal(await button(panel,'Retry upload').count(),0);
+    await button(condition,'Show 2').click();
+    await pendingBox.waitFor();
+    if(!await branch.evaluate(el=>el.open))await branch.locator('summary').click();
+    console.log('Retry after fold',pendingId,await button(branch,'Retry upload').count());
+    assert.equal(await button(branch,'Retry upload').count(),1);
+    await branch.getByRole('alert').filter({hasText:doc}).waitFor();
+    assert.equal(posts,1);assert.equal(uploads.size,1);
+  }
   offline=false;
   check=step?'denied':'different';
   await button(branch,'Retry upload').click();
@@ -154,6 +170,14 @@ try{
   check='original';
   await button(branch,'Retry upload').click();
   await branch.getByText(doc,{exact:true}).first().waitFor({timeout:18000});
+  if(step){
+    const condition=panel.locator('.vt-condition').first();
+    await button(condition,'Fold').click();await button(condition,'Show 2').click();
+    if(!await branch.evaluate(el=>el.open))await branch.locator('summary').click();
+    await branch.getByText(doc,{exact:true}).first().waitFor();
+    assert.equal(await button(branch,'Retry upload').count(),0);
+    console.log('PASS fold preserves an interrupted filing and clears the retry after success');
+  }
   // Undo the link only. The filed original must still be available without uploading again.
   await click('Undo');
   console.log('After first Undo',await branch.locator('summary').innerText());
@@ -895,6 +919,12 @@ try{
     await gauge.locator('input[type=file]').setInputFiles({name:shiftName,mimeType:'text/plain',buffer:Buffer.from(replacement)});
     await gauge.getByRole('alert').filter({hasText:shiftName}).waitFor();
     assert.ok(offline&&committed);assert.equal(posts,4);
+    await click('Toggle branch 1.1');assert.equal(await gauge.isVisible(),false);
+    await click('Toggle branch 1.1');await gauge.waitFor();
+    if(!await gauge.evaluate(el=>el.open))await gauge.locator('summary').click();
+    assert.equal(await button(gauge,'Retry upload').count(),1);
+    await gauge.getByRole('alert').filter({hasText:shiftName}).waitFor();
+    assert.equal(await button(panel,'Retry upload').count(),1);
     const myFile=mine.plan.collection.entries.find(f=>f.name===shiftName);
     assert.equal(uploads.get(myFile.file.id),replacement);
     const filedOnce=structuredClone(collections);

@@ -17,10 +17,13 @@ async function storage({client,owner}:Account){
     (await supabase.auth.getSession()).data.session?.user.id!==owner)throw Error('Reopen this customer to continue.');
   return supabase.storage.from(bucket);
 }
-// The file and its storage path live only in this mounted attachment control.
+// Pending files live only in the open editor, including across branch folds.
 // A retry must resolve the same write, even when only its acknowledgement was lost.
 class AttachmentCheckError extends Error {}
 type Transfer=Readonly<{file:File;id:string;sent:boolean}>;
+type FailedUpload={transfer:Transfer;message:string};
+export type UploadRetries=Map<string,FailedUpload>;
+type RetrySlot={initial?:FailedUpload;remember:(failure?:FailedUpload)=>void};
 function start(file:File):Transfer{
   return {file,id:crypto.randomUUID(),sent:false};
 }
@@ -76,14 +79,14 @@ async function fileEvidence(account:Account,transfer:Transfer,details?:Details,o
   }
   throw Error('Filing unavailable.');
 }
-export function Upload({owner,client,done,label='Upload file',pending,retryable}:Account & {
-  retryable?:boolean;
+export function Upload({owner,client,done,label='Upload file',pending,retryable,slot}:Account & {
+  retryable?:boolean;slot?:RetrySlot;
   done:(file:Finding)=>void|Promise<void>;label?:string;pending?:(b:boolean)=>void;
 }){
   const [busy,setBusy]=useState(false);
-  const [error,fail]=useState('');
+  const [error,fail]=useState(slot?.initial?.message??'');
   const input=useRef<HTMLInputElement>(null);
-  const [retry,setRetry]=useState<Transfer>();
+  const [retry,setRetry]=useState(slot?.initial?.transfer);
   const mounted=useRef(false);
   useLayoutEffect(()=>{
     mounted.current=true;
@@ -91,7 +94,7 @@ export function Upload({owner,client,done,label='Upload file',pending,retryable}
   },[]);
   const send=async(transfer:Transfer)=>{
     if(busy)return;
-    setBusy(true);pending?.(true);fail('');setRetry(undefined);
+    setBusy(true);pending?.(true);fail('');setRetry(undefined);slot?.remember();
     const account={owner,client};
     let sent=transfer.sent;
     try{
@@ -100,8 +103,10 @@ export function Upload({owner,client,done,label='Upload file',pending,retryable}
       if(mounted.current)await done(item);
     }catch(error){
       if(retryable&&sent){
-        setRetry({...transfer,sent});
-        fail(error instanceof AttachmentCheckError?error.message:'Could not confirm the attachment for “'+transfer.file.name+'”. Retry here to check the saved copy.');
+        const message=error instanceof AttachmentCheckError?error.message:'Could not confirm the attachment for “'+transfer.file.name+'”. Retry here to check the saved copy.';
+        const pendingTransfer={...transfer,sent};
+        setRetry(pendingTransfer);fail(message);
+        if(mounted.current)slot?.remember({transfer:pendingTransfer,message});
       }else fail(error instanceof Error?error.message:'Upload not confirmed.');
     }finally{setBusy(false);pending?.(false);}
   };
@@ -183,11 +188,18 @@ function OriginalFile({owner,client,item,link,presentation}:OriginalProps){
   </div>;
 }
 
-type BranchProps=Account & {attaching?:(active:boolean)=>void;openSource?:((href:string,node:string,key:string)=>void)|null;plan:Plan;patch:(p:Partial<Plan>)=>void;node:string};
+type BranchProps=Account & {retries?:UploadRetries;treeId?:string;attaching?:(active:boolean)=>void;openSource?:((href:string,node:string,key:string)=>void)|null;plan:Plan;patch:(p:Partial<Plan>)=>void;node:string};
 export function TreeEvidence(props:BranchProps){
-  return <BranchEvidence key={JSON.stringify([props.owner,props.client,props.node])} {...props}/>;
+  const key=JSON.stringify([props.owner,props.client,props.treeId,props.node]);
+  const cache=props.retries;
+  const slot:RetrySlot|undefined=cache&&{initial:cache.get(key),remember:failure=>{
+    if(failure)cache.set(key,failure);
+    else cache.delete(key);
+  }};
+  return <BranchEvidence key={key} {...props} slot={slot}/>;
 }
-function BranchEvidence({owner,client,plan,patch,node,openSource,attaching}:BranchProps){
+function BranchEvidence({owner,client,plan,patch,node,openSource,attaching,slot}:BranchProps & {slot?:RetrySlot}){
+  const [reopen]=useState(!!slot?.initial);
   const [choice,choose]=useState('');
   const [files,set]=useState<Finding[]>([]);
   const [error,fail]=useState('');
@@ -262,7 +274,7 @@ function BranchEvidence({owner,client,plan,patch,node,openSource,attaching}:Bran
       set((findCollection(rows,evidence)?.plan.collection?.entries||[]).filter(f=>f.file||available.has(f.key)||!!filedMaterial(f)));fail('');
     }catch{if(request===loadId.current){set([]);choose('');fail('Could not load saved evidence. Reopen to retry.');}}
   };
-  return <details className="mw-tree-evidence" onToggle={e=>{
+  return <details className="mw-tree-evidence" open={reopen||undefined} onToggle={e=>{
     // Opening a nested filed edition or reading must keep this branch open.
     if(e.target!==e.currentTarget)return;
     choose('');
@@ -272,7 +284,7 @@ function BranchEvidence({owner,client,plan,patch,node,openSource,attaching}:Bran
   }}>
     <summary>Evidence ({ids.length})</summary>
     <small>Private. Save the {node==='work'?'workstream':'tree'} to keep links. Files stay in Evidence.</small>
-    <Upload retryable owner={owner} client={client} pending={active=>{if(active)choose('');wait(active);attaching?.(active);}} done={item=>{
+    <Upload retryable slot={slot} owner={owner} client={client} pending={active=>{if(active)choose('');wait(active);attaching?.(active);}} done={item=>{
       fail('');
       set(old=>[...old.filter(f=>f.key!==item.key),item]);
       if(!ids.includes(item.key))update([...ids,item.key]);

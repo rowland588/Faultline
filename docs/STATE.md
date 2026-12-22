@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Retry on a folded step and check coded shifts · 22 December 2026
+
+210c845 lost Retry upload on a folded branch. VisualTree now keeps unconfirmed writes in the open editor by owner, customer, tree and node. Check the initial condition, denied access, successful retry, second fold and nested step during a concurrent move. No automatic retry or change to A3 approval.
+
+Broaching.xlsx let a line lose one shift without changing the totals. Check complete shift headings in manual weekly updates. See the dated exam and #221. Next try changing the pending file after a failed upload, then verify it across a fold. For Excel try two reporting definitions with competing shift columns and check whether the coverage limitation is visible. Continue manual reliability first.
+
 ## Reopen after a moved step and verify zeros · 22 December 2026
 
 fe1a8ce reopened step 1.1.3 after an interrupted attachment and a concurrent move to 2.1.1. Refresh the matching live tree in the list even when there is no text to recover. Keep the existing editor revision until the user reopens. Check the branch and deliberately relink the filed original. A3 selection stays separate.

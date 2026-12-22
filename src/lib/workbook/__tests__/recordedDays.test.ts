@@ -233,6 +233,27 @@ describe('production keys within one day', () => {
     return {store,p};
   }
 
+  it('protects each line and shift pairing even if both codes and lines remain', async () => {
+    const before = await delivery('before', [['North',1,'D'],['North',1,'N'],['North',2,'N']]);
+    const after = await delivery('after', [['North',1,'D'],['North',1,'D'],['North',2,'N']]);
+    const check = () => checkReplacementDays([original],after.p,['Output'],async()=>before.p,
+      (id,name,fields)=>{
+        const {store,p}=id==='before'?before:after;
+        return recordedDays(store,p,name,fields);
+      },'correct');
+    const sheet=after.p.sheets[0];
+    for(const name of ['Shift ID','Shift Number','Shift Name','Shift Code']){
+      before.p.sheets[0].columns[3].name=sheet.columns[3].name=name;
+      await expect(check()).rejects.toThrow('line 1, '+name.toLowerCase()+' N on 2022-01-01');
+    }
+    sheet.columns[3].name='Shift minutes';
+    expect(coverageFields(sheet)).toEqual(['site','line']);
+    await expect(check()).rejects.toThrow(/complete shift code/);
+    sheet.columns[3].name='Shift Code';
+    sheet.columns.push({...sheet.columns[3],name:'Shift Name'});
+    expect(coverageFields(sheet)).toEqual(['site','line']);
+  });
+
   it('checks the same plant and production line even with the same dates and shifts', async () => {
     const before = await delivery('before', [['North',1,'Late'], ['North',2,'Late'], ['South',2,'Late']]);
     const filtered = await delivery('filtered', [['North',1,'Late'], ['South',2,'Late']]);

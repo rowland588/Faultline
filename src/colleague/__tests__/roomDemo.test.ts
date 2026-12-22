@@ -103,6 +103,7 @@ describe('Luna audience demonstration', () => {
     expect(result?.words).toContain('check the sheet names under Data sources');
     expect(result?.words).toContain('while your question is waiting');
     expect(result?.words).toContain('production and packing line pairing');
+    expect(result?.words).toContain('a shift code on that line');
     expect(result?.words).toContain('Keep the same date heading');
     expect(result?.words).toContain('changes to percentages or text');
     expect(result?.words).toContain('Fix Excel errors and save recalculated formulas');
@@ -270,6 +271,7 @@ describe('Luna audience demonstration', () => {
     expect(demo?.words).toContain('Choose Edit tree');
     expect(demo?.words).toContain('Evidence by branch');
     expect(demo?.words).toContain('Retry upload, then Save tree');
+    expect(demo?.words).toContain('unfold the branch');
     expect(demo?.words).toContain('Link existing evidence');
     expect(demo?.words).toContain('Link this file');
     expect(demo?.words).toContain('close and reopen Evidence');
