@@ -274,8 +274,8 @@ try {
   console.log('PASS corrected production weeks, an unrelated inspection subject, filter refusal and full supporting counts on the original dashboard');
   // A cumulative export can have both endpoints and still lose a saved shift.
   const rollup = middle => fixtures('Production history.xlsx', [
-    ['Day','Line','Good units','Planned units'],
-    [day(1),'P1',90,100], ...middle, [day(15),'P1',30,40],
+    ['Day','Line','Good units','Planned units','Shift Code'],
+    [day(1),'P1',90,100,'D'], ...middle, [day(15),'P1',30,40,'D'],
   ]);
   const replace = async (file, mode = 'replace') => {
     const field = update.locator('fieldset').filter({has:page.locator('legend').getByText('Production',{exact:false})});
@@ -330,7 +330,7 @@ try {
   assert.deepEqual(await check(),before);
   await value('Good units','106');
   await value('Minutes','35');
-  const accepted = await replace(rollup([[day(8),'P1',2,3],[day(8),'P1',4,5],[day(8),'P2',10,12]]));
+  const accepted = await replace(rollup([[day(8),'P1',2,3,'D'],[day(8),'P1',4,5,'N'],[day(8),'P2',10,12,'N']]));
   assert.match(accepted,/Dashboard updated/);
   await value('Good units','136');
   await value('Planned units','160');
@@ -339,11 +339,17 @@ try {
   await value('Waste kg',wasteExpected);
   await checkCoverage();
   const complete = await check();
+  const fullBatch=await savedBatch();
+  // Every day, line, code, value and row count survives but P1 loses the night shift.
+  const lostNight=rollup([[day(8),'P1',2,3,'D'],[day(8),'P1',4,5,'D'],[day(8),'P2',10,12,'N']]);
+  assert.match(await replace(lostNight,'correct'),/missing.*P1.*shift code N.*2026-06-08/i);
+  assert.deepEqual(await savedBatch(),fullBatch);
+  await value('Good units','136');
   assert.match(await replace(rollup([]),'correct'),/2026-06-08/);
   assert.deepEqual(await check(),complete);
   await value('Good units','136');
   // A corrected download from a filtered view can omit a line even when every day remains.
-  const singleLine = rollup([[day(8),'P1',16,20]]);
+  const singleLine = rollup([[day(8),'P1',2,3,'D'],[day(8),'P1',14,17,'N']]);
   const lostLine = await replace(singleLine,'correct');
   assert.match(lostLine,/missing.*P2.*2026-06-08/i,'Same totals, but one line has disappeared. Received '+lostLine);
   assert.deepEqual(await check(),complete);
