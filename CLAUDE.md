@@ -1,5 +1,7 @@
 # Faultline — how work gets delivered here
 
+**22 Dec · Questions during upload.** Exercise “Show the kiln dashboard” and the Finishing.xlsx follow-up. A ready notice for files captured with the request must not displace the question. See #221 for timing cases.
+
 **22 December · Reopen Evidence.** In “Show my objectives” check how to reload a changed file. Exercise luna-manual-study.mjs with a delayed read and a changed filing. Confirm the intended Gauge.png, refused stale link, failed refresh and the unchanged original from Evidence. Keep #376 held.
 
 **21 December · Same-name evidence.** In the room demo ask “Show my objectives”. In luna-manual-study.mjs lose a request before storage, lose the Evidence reply on retry, then close the editor. In a fresh browser distinguish two identically named files, cancel, test refused access, link only the intended one and reopen its exact bytes. Keep AI expansion on hold. Check the mixed kiln energy and load count example in reportHtml.test.ts.

@@ -1,5 +1,9 @@
 # Can Luna reconcile a factory's operating data?
 
+## Finishing follow-up · 22 December 2026
+
+On 708c0b53 both receipts first passed on 9def827a-1873-45cd-baaa-e1210b7262c0. A late receipt following an answer also passed on e6e2c4c8-e927-4947-8acd-cd8c4956223e. Both reopened at 115,218.5 kg and four complaints with the original results unchanged. Keep the two earlier failed attempts on this version, including the diagnostic with a logging error. A third controlled reproduction put the ready notice immediately after the saved question and before the answer began. No tool call followed. These timings belong to one synthetic workflow. See #221 for the corrected retest.
+
 ## Finishing.xlsx · 22 December 2026
 
 Published e78f8550 failed one new synthetic workflow. Two uploads named Finishing.xlsx, one Issues and one Complaints. With the last upload receipt arriving after the analysis, “Turn these results into an HTML dashboard” reported no results. R65bb23 and Raa8e88 were saved correctly. Waiting for both receipts in the diagnostic retry produced dashboard 3f9ab23c-b608-4913-90d1-415a730b13ea with the right headlines but two identical Finishing controls. Neither attempt completed the replacement. Keep both failures with this version. Scripted tool responses, no provider score.

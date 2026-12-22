@@ -131,7 +131,7 @@ import { studyHref } from '../lib/studyLinks';
 import { can as canAt } from '../lib/access';
 import {
   HOW_WORD, MODE_WORD, WHO, workedInCode, appendAction, appendTurn, changeThreads, changeTurn, conversationTitle, currentThread, factsOfConversation, conversationInput,
-  isConversation, newConversation, parkedThreads, setCurrent, setSessionFocus, sourcesOf, turnsOfConversation, unansweredTurns, uniqueRefs,
+  isConversation, newConversation, parkedThreads, setCurrent, setSessionFocus, sourcesOf, turnsOfConversation, requestHistory, unansweredTurns, uniqueRefs,
   type ColleagueTurn, type Thread, type ThreadScope, type Used,
 } from '../colleague/conversation';
 import { isNote, noteDayBreak, noteDayLabel, noteKeeps, placeAlready, placeOffer, recordsRoom, startsNote, stopsRoom, wantsDocument } from '../colleague/note';
@@ -1573,7 +1573,7 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
     if (!chatBeforeAsk || sid.current !== cid) return;
     const factsBeforeAsk = factsOfConversation(chatBeforeAsk);
     const conversationRoom = factsBeforeAsk.room;
-    const before = turnsOfConversation(factsBeforeAsk);
+    const before = requestHistory(turnsOfConversation(factsBeforeAsk));
     const fresh = unansweredTurns(before);
     if (!fresh.length) return;
     const at = Math.max(Date.now(), fresh[fresh.length - 1].at + 1);
