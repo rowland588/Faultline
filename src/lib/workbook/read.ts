@@ -41,6 +41,8 @@ export interface ColumnProfile {
   duration?: boolean;
   /** Percentages, by the cells' own format — a rate, averaged and never added. */
   percent?: boolean;
+  /** Some numeric cells use Excel percentage formatting while others do not. */
+  mixedPercent?: boolean;
   /** Numbers or dates the workbook TYPED AS WORDS ("45 min", "12/04/2026"), read as what they say: the unit most of them carry, and how
    *  many cells did not read and stay words. */
   typed?: { as: 'number' | 'date'; unit?: string; left: number };
@@ -666,6 +668,7 @@ export class SheetBuilder {
         if (s.nums && !s.numRepeat && n >= 3 && !s.c.text && s.max - s.min + 1 === n) out.seq = true;
         if (s.dur >= n * 0.9) out.duration = true;
         if (s.pct >= n * 0.9) out.percent = true;
+        if (s.pct > 0 && s.pct < n) out.mixedPercent = true;
       }
       if (s.typed) out.typed = s.typed;
       const down = filledDown.get(s.col) ?? 0;

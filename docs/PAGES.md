@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Choosing a step after a conflict
+
+In My work → Edit tree → Review my wording, compare the current step number and condition above each pair of texts. Tick only the step to recover, apply and Save tree. Reordering keeps the link by identity. A different parent still needs manual review. The heading is private and adds nothing to the A3 or client view.
+
+In Update dashboard, a new percentage format or new text in a previously numeric sum identifies the sheet and column. Check the original export and resubmit. The saved figures and existing printout stand until a valid update.
+
 ## Reviewing conflicting words
 
 If **Save tree** reports a content conflict and confirms that this tab kept your words, reopen the same tree in this tab. Choose **Review my wording**. Select only the edits you want and choose **Apply selected wording**. Check the tree, then **Save tree**. The review starts with nothing selected. Saving clears the wording confirmed on the same branch. Other wording stays in this tab until you choose **Forget this local copy**. The saved tree and its files stay unchanged until you save.

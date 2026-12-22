@@ -1,5 +1,11 @@
 # Can Luna reconcile a factory's operating data?
 
+## Pressing.xlsx · 22 December 2026
+
+One synthetic workflow failed on 07ab2ba, zero of one passed. Two correlated corrections, one board. Published assets in isolated Chromium with scripted calls. Open two identically named Daily workbooks with 14,336 data rows each for 1–7 February. Ask for weekly output and stops across both lines, then an HTML dashboard. Independent key 7 × 1,024 × (16 + 12) = 200,704 good units and 7 × 1,024 × (1 + 3) = 28,672 stop minutes. Change A to 14. With B stored as 12% the board accepted 101,212.16 without warning. With B marked awaiting tally it accepted 100,352 with 7,168 exclusions. Both should leave the full saved record unchanged.
+
+Supply 12 units for B, reopen the same dashboard at 186,368 and 28,672 and check one active correction, one retired original and both unchanged query results. Repeat with all cells percentage formatted as a related check. The touch regression in luna-weekly-dashboard also pairs a bad production correction with valid downtime. See [#221](https://github.com/rowland588/Faultline/issues/221) for versioned results. No independent model score.
+
 ## Forming.xlsx · 22 December 2026
 
 One failed synthetic workflow on 818d7890. Two Forming.xlsx uploads with Daily and Notes sheets, each Daily containing 14,336 rows. Asked for weekly good units and stop minutes together with both files open, then for an HTML dashboard. Scripted colleague. Rf3a8b8 and Rda67f4 on 7ac72d8a-212f-48da-8974-302d67586956. An earlier fixture setup failure before upload is incomplete.

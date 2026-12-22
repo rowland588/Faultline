@@ -550,7 +550,7 @@ export async function updateDashboardFiles(ctx: CapCtx, cid: string, aid: string
           throw new Error('Source access changed. Reopen the dashboard and try again.');
         return profileHere(prior.fileId,e.name);
       },
-      (id, sheet, fields) => workbooks().recordedDays(id, sheet, fields), mode);
+      (id, sheet, fields) => workbooks().recordedDays(id, sheet, fields), mode, bound);
     staged.push({id:fileId,name:file.name,at:Date.now(),bytes:file.size,status:'ready',conversationOnly:true});
     manual[binding] = family;
   }

@@ -1,5 +1,9 @@
 # Luna dashboards from the business’s own files
 
+## Weekly numbers · 22 December 2026
+
+Manual Excel updates check the sum columns used on the selected source and sheet, including mixed Excel percentage styles below the normal column threshold. The first appearance of unconverted text in a numeric sum also stops the batch. Check the named export. Counts, separate sources and unrelated columns are independent. This does not establish that two identically formatted numbers share a business definition. Older profiles lack the mixed format flag.
+
 ## Reporting dates · 22 December 2026
 
 When adding weeks or correcting a dated delivery, keep the date heading on each dashboard sheet. Reordering sheets and columns or changing case and spacing is fine. A different heading can change the meaning of the measure even if the same days and lines are present. Check the export before proceeding. The heading check cannot detect a change of definition behind an unchanged label.

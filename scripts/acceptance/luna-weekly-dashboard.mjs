@@ -132,6 +132,16 @@ try {
   await addFiles([dispatch,corrected[1]],'correct',/Dispatch date.*Day.*unchanged/i);
   assert.deepEqual(await savedBatch(),previous,'Changed date definition published a partial correction');
   await value('Good units','100');await value('Minutes','35');
+  for(const [value,expected] of [
+    [{v:0.08,t:'n',z:'0.00%'},/percentage.*Good units.*unchanged/i],
+    ['awaiting tally',/text.*Good units.*unchanged/i],
+  ]){
+    const mixed=fixtures('Production 8.xlsx',[
+      ['Day','Line','Good units','Planned units'],[day(8),'P1',8,10],[day(8),'P2',value,10],
+    ]);
+    await addFiles([mixed,corrected[1]],'correct',expected);
+    assert.deepEqual(await savedBatch(),previous,'Changed units published a partial correction');
+  }
   await addFiles(corrected,'correct');
   await value('Good units','106');await value('Minutes','35');
   const batch=await savedBatch();
