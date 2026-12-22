@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Moving a step between conditions
+
+In Edit tree select the step and open Tree options. Choose the destination by condition number and wording, then press Move. The step becomes the last top-level step there. Its children move with it and retain their own attachments. A folded destination opens and focus follows the moved step. Undo reverses the move. Save tree to keep it. The existing A3 preview uses the new order. Moving a step does not select its private evidence for presentation.
+
+A weekly update checks recorded combinations of Shift and Shift ID together. A missing pairing leaves the saved dashboard and printed figures unchanged.
+
 ## Retry after folding a branch
 
 In My work → Edit tree, a lost upload confirmation can leave Retry upload beside the file. Fold and expand the condition or its parent step. The same Evidence panel reopens with the pending file. Choose Retry upload, check the returned file and Save tree. If Choose another file rejects an empty file, Retry upload still checks the previous file, even when the names match. After a successful retry the button clears. Leaving the editor ends the retry. Check Evidence before uploading again. No retry state goes into the saved tree, A3 or approved presentation.

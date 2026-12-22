@@ -256,21 +256,21 @@ describe('production keys within one day', () => {
     expect(coverageFields(sheet)).toEqual(['site','line','shift name']);
   });
 
-  it('checks shift pairs by heading when both columns still contain all labels', async () => {
+  it.each(['Shift Code','Shift'])('checks %s and ID pairs when both columns still contain all labels', async heading => {
     const date = {at:first};
     const before = await readTiny({Output:[
-      ['Date','Shift Code','Shift ID','Units'],[date,'D',1,12],[date,'N',2,0],
+      ['Date',heading,'Shift ID','Units'],[date,'D',1,12],[date,'N',2,0],
     ]},'Before.xlsx');
     before.p.id='before';
     const next = (swap:boolean) => readTiny({Output:[
-      ['Date','Shift ID','Shift Code','Units'],[date,swap?1:2,'N',0],[date,swap?2:1,'D',12],
+      ['Date','Shift ID',heading,'Units'],[date,swap?1:2,'N',0],[date,swap?2:1,'D',12],
     ]},'After.xlsx');
     const check = (after:typeof before) => checkReplacementDays([original],after.p,['Output'],async()=>before.p,
       (id,name,fields)=>{
         const {store,p}=id==='before'?before:after;
         return recordedDays(store,p,name,fields);
       },'correct');
-    await expect(check(await next(true))).rejects.toThrow(/shift code D, shift id 1 on 2022-01-01.*unchanged/i);
+    await expect(check(await next(true))).rejects.toThrow(new RegExp(heading+' D, shift id 1 on 2022-01-01.*unchanged','i'));
     const reordered=await next(false);
     await expect(check(reordered)).resolves.toBeUndefined();
     reordered.p.sheets[0].columns.splice(1,1);

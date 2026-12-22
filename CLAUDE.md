@@ -1,5 +1,7 @@
 # Faultline — how work gets delivered here
 
+**22 Dec · Moving an existing step.** Run luna-manual-study for a move to a folded condition with an unconfirmed file and Undo. Check the saved destination and its original download in the published replay. In luna-weekly-dashboard keep the roster check after a Shift column appears. Run “Show my objectives” and “Show the kiln dashboard”. See #221.
+
 **22 Dec · Choosing another file.** In luna-manual-study lose the filing reply, choose an empty namesake and fold the branch. Verify that the previous file can still be checked. In luna-weekly-dashboard correct a sheet with two shift columns and compare each recorded pairing. Exercise “Show my objectives” and “Show the kiln dashboard”. See #221.
 
 **22 Dec · Folded branches and shift codes.** Run the manual study and weekly dashboard journeys. Fold and reopen the interrupted step, verify one upload, and repeat on a nested branch. Check a coded shift missing on one line when every date and total still agrees. Exercise “Show my objectives” and “Show the kiln dashboard”. See #221 for release evidence.
