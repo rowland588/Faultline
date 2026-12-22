@@ -1,3 +1,4 @@
+import {WordingReview} from './TreeWording';
 import {Obstacles} from './TreeProgress';
 import {openBlocks} from './treeProgress';
 import {outline} from './branches';
@@ -37,7 +38,8 @@ function Words({writer,label,value,placeholder,change,another}:NodeProps){
 
 const arms=<><i className="lt-arm lt-arm-up"/><i className="lt-arm lt-arm-dn"/></>;
 const clamp=(n:number)=>Math.max(.15,Math.min(2,n));
-export function VisualTree({fromForm,saveBranch,returnNode,initialNode,sources,self,owner,history,setHistory,keep,setKeep,privateWork,reviewTree,openSource,saved,removal,client,title,setTitle,plan,patch,busy,save,back,error}:{
+export function VisualTree({base,wordingKept,reviewed,fromForm,saveBranch,returnNode,initialNode,sources,self,owner,history,setHistory,keep,setKeep,privateWork,reviewTree,openSource,saved,removal,client,title,setTitle,plan,patch,busy,save,back,error}:{
+  base?:Stream;wordingKept:boolean;reviewed:()=>void;
   saveBranch?:BranchSave;initialNode?:string;sources:Stream[];self?:string;
   openSource:(href:string,node:string,key:string)=>void;returnNode?:string;saved:boolean;removal?:React.ReactNode;
   reviewTree:React.ReactNode;history:string[];setHistory:React.Dispatch<React.SetStateAction<string[]>>;keep:boolean;setKeep:(v:boolean)=>void;
@@ -173,11 +175,13 @@ export function VisualTree({fromForm,saveBranch,returnNode,initialNode,sources,s
     </header>
     {attaching&&<small role="status">Attaching file… Wait for it to appear before saving.</small>}
     <dialog onCancel={e=>e.stopPropagation()} className="vt-confirm" ref={confirm} aria-label="Unsaved changes">
-      <p>{fromForm?'Your tree edits stay in the form. Leave your unsent Luna draft behind?':'Leave without saving your changes? Any unsent Luna draft will also be lost.'}</p>
+      <p>{wordingKept&&!fromForm?'This tab keeps only the wording from your last save attempt. Other unsaved changes will be lost.':fromForm?'Your tree edits stay in the form. Leave your unsent Luna draft behind?':'Leave without saving your changes? Any unsent Luna draft will also be lost.'}</p>
       <button className="mw-main" onClick={()=>confirm.current?.close()}>Keep editing</button>
-      <button onClick={()=>{confirm.current?.close();back();}}>{fromForm?'Discard draft':'Discard changes'}</button>
+      <button onClick={()=>{confirm.current?.close();back();}}>{fromForm?'Discard draft':wordingKept?'Leave with wording':'Discard changes'}</button>
     </dialog>
     {paper?<div className="vt-tools">{reviewTree}</div>:<div className="vt-tools" ref={el=>{if(el)el.inert=attaching;}} onClick={e=>{if((e.target as Element).parentElement===e.currentTarget)closeTools();}}>
+      {base&&<WordingReview key={JSON.stringify([base.owner_id,base.customer,base.id,base.revision])}
+        row={base} title={title} plan={plan} apply={(name,words)=>{setTitle(name);change(words);reviewed();}}/>}
       <button onClick={()=>addCondition()} disabled={busy}>+ Condition</button>
       <button className="vt-undo" disabled={!undo.length || busy} onClick={revert}>Undo</button>
       <button onClick={fit}>Fit tree</button>

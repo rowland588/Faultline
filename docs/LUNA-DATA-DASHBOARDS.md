@@ -2,7 +2,7 @@
 
 ## Coverage under production headings · 22 December 2026
 
-A correction can retain every date and still omit a line on one day. Use the same site and line headings as the operations review when checking complete recorded combinations. Prefer the literal column where present. A unique alias must have data on every row. This check requires one complete date column and cannot prove completeness for ambiguous headings, unrecorded events or omitted individual rows in a retained group.
+A correction can retain every date and still omit a line on one day. Use the same site and line headings as the operations review when checking complete recorded combinations. Prefer a literal site column when present. Each distinct line heading with data on every row is a separate key. If a production line feeds two packing lines, check both pairings for each recorded day. This check requires one complete date column and cannot prove completeness for ambiguous headings, unrecorded events or omitted individual rows in a retained group.
 
 ## Linked changes while the response is pending · 20 December 2026
 

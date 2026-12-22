@@ -1,3 +1,4 @@
+import {keepWording,forgetWording} from './TreeWording';
 import {MapWindow,type Destination as MapTarget} from './StrategyMap';
 import {WorkspaceOutputs} from './WorkspaceOutputs';
 import {boardReviewRequest,boardFollowUp} from './boardRequest';
@@ -345,8 +346,12 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
     void activeClientNow().then(s=>{if(current)setCustomers(s.clients);}).catch(()=>{if(current)setError('Could not load customers. Try again.');});
     return ()=>{current=false;};
   },[client,owner]);
+  const [wordingKept,markKept]=useState(false);
+  const reviewedWording=useRef(false);
   const visualOrigin=useRef<'form'|MapTarget|undefined>(undefined);
   const edit=(s?:Stream,asTree=false,talk=false)=>{
+    markKept(false);
+    reviewedWording.current=false;
     visualOrigin.current=undefined;
     setAssistant(undefined);resetDraft({input:''});focusBranch('');returnToEvidence('');setDiscuss(talk);setKeep(!!s?.plan.discussion);setHistory(s?.plan.discussion||[]);remember(undefined);
     setVisual(false);setError('');setTree(asTree);setCurrent(s);setTitle(s?.title||'');setPlan(s?.plan||{...emptyPlan(),kind:asTree?'tree':'work'});setEntry('');setPage('edit');
@@ -420,6 +425,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
       const saved=await saveWork(owner,client,title,record({...plan,history:visual&&current?current.plan.history:plan.history,dependencies:links.length?links:undefined,discussion:keep?history.slice(-8).map(s=>s.slice(0,2000)):undefined},entry.trim() || (current?'Plan updated':'Workstream created')),current);
       if(n!==generation.current) return;
       setRows([saved,...rows.filter(r=>r.id!==saved.id)]);
+      if(current&&reviewedWording.current)forgetWording(current);
       if(forReview){prepareTree(saved);return;}
       setVisual(false);setTab(saved.plan.kind==='tree'&&!saved.plan.objective?'plans':'work');if(saved.plan.objective)setView('Workstreams');setPage('list');
       setFilter(saved.plan.status==='Complete'?'Complete':'Open');
@@ -436,6 +442,14 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
           setError('Renamed elsewhere to “'+renamed.title+'”. Your edits are still here. Review them, then choose Save tree.');
           return;
         }
+        const latest=keepWording(current,title,plan,fresh);
+        if(latest){
+          markKept(true);
+          setRows(all=>all.map(row=>row.id===latest.id?latest:row));
+          setError('Tree changed elsewhere. Only your edited wording is kept in this tab. Reopen the tree and choose Review my wording.');
+          return;
+        }
+        markKept(false);
         setError('Tree changed elsewhere. Your edits are still here, unsaved. Copy them before reopening My work.');
         return;
       }
@@ -631,7 +645,7 @@ export function MyWork({fromChat,onReturn,designRef,workspaceRequest,owner,clien
 
   return <>
     {createPortal(<dialog className="mw mw-space" aria-label="Client workspace" onClose={onReturn} ref={dialog} onKeyDown={e=>e.stopPropagation()} onCancel={e=>{e.preventDefault();if(page!=='edit')back();}}>
-      {visual && page==='edit'?<VisualTree saveBranch={current&&current.plan===plan&&title===current.title?saveBranch:undefined} initialNode={initialNode} sources={personal} self={current?.id} reviewTree={reviewTree}
+      {visual && page==='edit'?<VisualTree base={current} wordingKept={wordingKept} reviewed={()=>{reviewedWording.current=true;}} saveBranch={current&&current.plan===plan&&title===current.title?saveBranch:undefined} initialNode={initialNode} sources={personal} self={current?.id} reviewTree={reviewTree}
         returnNode={returnNode} openSource={(href,node,key)=>{
           if(current&&cleanTree&&launch)rememberTreeSource({owner,client,id:current.id,node,key,fromWork:tab==='work'},href);
           openPrivateSource(href);

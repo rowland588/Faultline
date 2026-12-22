@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Recovering wording and checking paired lines · 22 December 2026
+
+When Save tree meets a newer live record with content changes, keep the changed wording for this tab only. Reopen the same tree and select what to apply to the latest revision. Verify the unchanged attachment and independent edit before and after saving. Check the two line columns in the Lamination delivery. See #221 for dated results. The AI merge proposal in #376 remains on hold.
+
 ## Concurrent tree rename and weekly correction · 22 December 2026
 
 Two consecutive Save tree attempts on ac9e35de failed after another visit renamed the objective. For a name-only change to the same record, show the latest name and retain the local edit for explicit review. Keep other conflicts blocked. Exercise the phone and desktop visits in luna-manual-study.mjs. Reopen the moved file and verify history, links, customer isolation and a divergent branch edit. Excel coverage now recognises production line and plant headings used by the operations review. See Cutting.xlsx in the data exam and #221 for the release evidence.
