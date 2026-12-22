@@ -11,7 +11,7 @@ import type { ToolStudy } from '../lib/study';
 import { useClientScope, type ClientScope } from '../lib/activeClient';
 import { customerKey } from '../lib/customers';
 import { currentThread, factsOfConversation } from './conversation';
-import { customerOfChat, folderIdOf, standingOfNamed } from './lunaFolder';
+import { customerOfChat, customerOfFolder, folderIdOf, standingOfNamed, type LunaFolderFacts } from './lunaFolder';
 import { continueLabel, type WalkRef } from './walks';
 
 // Access to personal work does not make it a customer's history. Only an
@@ -29,6 +29,27 @@ export function customerHistory(all: ToolStudy[] | null, cs: ClientScope & {read
     if (!name && ac.client) return !!project;
     return standingOfNamed(name,ac,customerKey).in;
   });
+}
+
+/** A link may already name the next customer's chat when another tab's storage event
+ * arrives. Only keep a link we can identify in the drawer, including its project. */
+export function incomingChat(id: string, next: string, state: {
+  openId?: string; viewer?: string; cs: ClientScope & { ready: boolean };
+  all: ToolStudy[] | null; folders: ToolStudy[] | null;
+}): ToolStudy | undefined {
+  const { openId, viewer, cs, all, folders } = state;
+  if (!id || id === openId || !viewer || !next || !cs.clients.includes(next)) return;
+  const visible = (s: ToolStudy) => !s.deletedAt && (!s.ownerId || s.ownerId === viewer);
+  const chat = all?.find(s => s.id === id);
+  if (!chat || !visible(chat) || (chat.facts as { archivedChat?: boolean }).archivedChat) return;
+  if (!customerHistory([chat], { ...cs, client: next, filtering: true, all: false }).length) return;
+  const project = folderIdOf(chat);
+  if (project) {
+    const folder = folders?.find(s => s.id === project);
+    if (!folder || !visible(folder) || (folder.facts as LunaFolderFacts).projectArchivedAt ||
+        customerKey(customerOfFolder(folder)) !== customerKey(next)) return;
+  }
+  return chat;
 }
 
 export function useConversationsInHand(all: ToolStudy[] | null, project?:string): ToolStudy[] {

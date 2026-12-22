@@ -1,7 +1,8 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { customerHistory } from '../WalkButtons';
+import { customerHistory, incomingChat } from '../WalkButtons';
+import { newLunaFolder } from '../lunaFolder';
 import { walksIn, planWalk } from '../walks';
 import { clientScope } from '../../lib/activeClient';
 import { LunaDrawer } from '../LunaDrawer';
@@ -51,6 +52,29 @@ describe('the Notes drawer on a customer with nothing yet', () => {
       all: [note], folders: [], onOverview: none, onReports: none, onTools: none, onPick: none, onNewNote: none, onStartWalk: none, onResumeWalk: none, onArtifact: none, onOpenFolder: none, onGone: none,
     }));
     expect(pending).not.toContain('data-walk-continue-last');
+  });
+});
+
+describe('Following a chat link during a customer switch', () => {
+  const cs = { ...clientScope([], [], ''), ready: true, client: 'Wye', clients: ['Wye', 'Vale'] };
+  const chat = newConversation({ id: 'other', at: 1, client: 'Vale', folderId: 'p', name: 'Handover', ownerId: 'me' });
+  const folder = newLunaFolder({ id: 'p', at: 1, client: 'Vale', name: 'Operations' });
+  const state = { cs, openId: 'old', viewer: 'me', all: [chat], folders: [folder] };
+  it('identifies only a fresh link in the incoming customer history', () => {
+    expect(incomingChat('other', 'Vale', state)).toBe(chat);
+    expect(incomingChat('other', 'Wye', state)).toBeUndefined();
+    expect(incomingChat('other', '', state)).toBeUndefined();
+    expect(incomingChat('other', 'Vale', { ...state, openId: 'other' })).toBeUndefined();
+    expect(incomingChat('other', 'Vale', { ...state, viewer: 'someone' })).toBeUndefined();
+    expect(incomingChat('other', 'Vale', { ...state, cs: { ...cs, ready: false } })).toBeUndefined();
+    expect(incomingChat('other', 'Vale', { ...state, cs: { ...cs, clients: ['Wye'] } })).toBeUndefined();
+  });
+  it('resets when a project is missing, belongs elsewhere or has been archived', () => {
+    for (const folders of [null, [], [{ ...folder, ownerId: 'someone' }],
+      [newLunaFolder({ id: 'p', at: 1, client: 'Wye', name: 'Operations' })],
+      [{ ...folder, facts: { ...folder.facts, projectArchivedAt: 22 } }]]) {
+      expect(incomingChat('other', 'Vale', { ...state, folders })).toBeUndefined();
+    }
   });
 });
 
