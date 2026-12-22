@@ -149,12 +149,19 @@ try{
     const condition=panel.locator('.vt-condition').first();
     const pendingId=await branch.evaluate(el=>el.closest('[data-vt-node]').dataset.vtNode);
     const pendingBox=panel.locator('[data-vt-node="'+pendingId+'"]');
+    // The replacement has the same name but no contents. It cannot take over the retry.
+    const chooser=page.waitForEvent('filechooser');
+    await button(branch,'Choose another file').click();
+    await (await chooser).setFiles({name:doc,mimeType:'text/plain',buffer:Buffer.alloc(0)});
+    await branch.getByRole('alert').filter({hasText:'with content'}).waitFor();
+    assert.equal(await button(branch,'Retry upload').count(),1);
     await button(condition,'Fold').click();
     assert.equal(await pendingBox.isVisible(),false);
     assert.equal(await button(panel,'Retry upload').count(),0);
     await button(condition,'Show 2').click();
     await pendingBox.waitFor();
     if(!await branch.evaluate(el=>el.open))await branch.locator('summary').click();
+    await branch.getByRole('alert').filter({hasText:/previous file/}).waitFor();
     console.log('Retry after fold',pendingId,await button(branch,'Retry upload').count());
     assert.equal(await button(branch,'Retry upload').count(),1);
     await branch.getByRole('alert').filter({hasText:doc}).waitFor();

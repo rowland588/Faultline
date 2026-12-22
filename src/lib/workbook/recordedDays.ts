@@ -20,7 +20,9 @@ export function coverageFields(sheet: SheetProfile): string[] {
     // one production line to several packing lines on the same day.
     const literal = sheet.columns.filter(c => c.name.trim().toLowerCase() === name);
     const matches = name !== 'line' && literal.length ? literal : sheet.columns.filter(c => axis.test(c.name.trim()));
-    if (name !== 'line' && matches.length !== 1) return [];
+    // Without a literal Shift, keep every distinct complete shift heading.
+    // Compare their values together without choosing a business definition.
+    if (name === 'site' && matches.length !== 1) return [];
     const headings = matches.map(c => c.name.trim().toLowerCase());
     return headings.filter((heading, i) => {
       if (headings.indexOf(heading) !== headings.lastIndexOf(heading)) return false;

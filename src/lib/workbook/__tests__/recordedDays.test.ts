@@ -251,7 +251,30 @@ describe('production keys within one day', () => {
     await expect(check()).rejects.toThrow(/complete shift code/);
     sheet.columns[3].name='Shift Code';
     sheet.columns.push({...sheet.columns[3],name:'Shift Name'});
-    expect(coverageFields(sheet)).toEqual(['site','line']);
+    expect(coverageFields(sheet)).toEqual(['site','line','shift code','shift name']);
+    sheet.columns.push({...sheet.columns[3],name:'Shift Code'});
+    expect(coverageFields(sheet)).toEqual(['site','line','shift name']);
+  });
+
+  it('checks shift pairs by heading when both columns still contain all labels', async () => {
+    const date = {at:first};
+    const before = await readTiny({Output:[
+      ['Date','Shift Code','Shift ID','Units'],[date,'D',1,12],[date,'N',2,0],
+    ]},'Before.xlsx');
+    before.p.id='before';
+    const next = (swap:boolean) => readTiny({Output:[
+      ['Date','Shift ID','Shift Code','Units'],[date,swap?1:2,'N',0],[date,swap?2:1,'D',12],
+    ]},'After.xlsx');
+    const check = (after:typeof before) => checkReplacementDays([original],after.p,['Output'],async()=>before.p,
+      (id,name,fields)=>{
+        const {store,p}=id==='before'?before:after;
+        return recordedDays(store,p,name,fields);
+      },'correct');
+    await expect(check(await next(true))).rejects.toThrow(/shift code D, shift id 1 on 2022-01-01.*unchanged/i);
+    const reordered=await next(false);
+    await expect(check(reordered)).resolves.toBeUndefined();
+    reordered.p.sheets[0].columns.splice(1,1);
+    await expect(check(reordered)).rejects.toThrow(/missing a complete shift id column/i);
   });
 
   it('checks the same plant and production line even with the same dates and shifts', async () => {

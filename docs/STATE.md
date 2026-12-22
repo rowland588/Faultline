@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Rejected replacements and two shift headings · 22 December 2026
+
+On edbb233 an empty replacement cleared Retry upload before validation. Keep the last unconfirmed transfer in the open editor until another upload is sent or the file is confirmed. Test a same-name empty file, fold, denied check, retry and reopen the original. A real second upload must take over the retry.
+
+Staking.xlsx silently lost a roster pairing. Compare complete coded shift columns together when there is no exact Shift. Check swapped IDs, reordered columns, missing heading, a zero and the stored originals. See the dated exam and #221. Next check whether the retry stays on the right step when two neighbouring branches each have a pending file. In Excel try an incomplete shift identifier alongside a complete code.
+
 ## Retry on a folded step and check coded shifts · 22 December 2026
 
 210c845 lost Retry upload on a folded branch. VisualTree now keeps unconfirmed writes in the open editor by owner, customer, tree and node. Check the initial condition, denied access, successful retry, second fold and nested step during a concurrent move. No automatic retry or change to A3 approval.
