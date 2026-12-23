@@ -1,4 +1,4 @@
-import type {ConvReport,ReportSection} from './outputs';
+import {processSteps,type ConvReport,type ReportSection} from './outputs';
 
 // One hierarchy for chat, print, Word, HTML and slides. The author chooses
 // the message. Layout never invents a summary, inferred status or new limit.
@@ -38,4 +38,13 @@ export function readingSlides(reading:{first:string;detail:string}) {
   }
   if(page.length)pages.push(page);
   return pages;
+}
+
+// Only self-contained, valid process sections can be rendered in Word without
+// losing the evidence, measurements, pictures or warnings of richer reports.
+export function editableProcess(report:ConvReport,s:ReportSection) {
+  if(report.look||report.cover||s.ownPage||s.kind!=='process'||s.photos?.length||s.chartId||s.resultId||s.studyId||s.drawing||s.evidence?.length||s.unbacked?.length||
+     s.panels?.length||s.calcs?.length||s.actions?.length||s.meaning||s.band||s.stage||s.severity||s.picture||s.open||s.poster||s.tiles)return;
+  const steps=processSteps(s.text);
+  return steps.length>=2&&steps.length<=8&&steps.every(step=>step.length<=120)?steps:undefined;
 }

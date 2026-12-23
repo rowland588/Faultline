@@ -1,4 +1,4 @@
-import { leanReading } from './leanReading';
+import { editableProcess, leanReading } from './leanReading';
 import { comparisonTable } from './guideFigures';
 import { comparisonProfile, comparisonScale } from './comparisonProfile';
 import { coverArt } from './investigation/drawings';
@@ -151,7 +151,8 @@ export function reportDocx(report: ConvReport, images: ReadonlyMap<string, Photo
     blocks.push(paraF(runF('Printed ' + printed, { colour: artwork ? 'D7E8EB' : K.grey, size: 16 }), { jc: 'right' }));
   } else {
     blocks.push(para(report.title, 'Title'));
-    blocks.push(`<w:p>${run(`Made ${printed}`, false, true)}</w:p>`);
+    const edition = report.sections.some(s => editableProcess(report,s)) ? 'Version ' + report.version + ' · ' : '';
+    blocks.push(`<w:p>${run(edition + `Made ${printed}`, false, true)}</w:p>`);
     if (report.sourceNote) blocks.push(`<w:p>${run(report.sourceNote, false, true)}</w:p>`);
   }
   const photosOf = (s: ReportSection): void => {
@@ -218,6 +219,17 @@ export function reportDocx(report: ConvReport, images: ReadonlyMap<string, Photo
     const drawing = () => { if (!s.drawing) return; const d = drawings.get(s.drawing.svg); if (d) blocks.push(pic(d, s.heading, MAX_W, 21 * 360000)); if (s.drawing.caption && look) blocks.push(paraF(runF(s.drawing.caption, { italic: true, size: 17, colour: K.grey }), { after: 120 })); };
     const words = () => {
       const said = s.text ?? '';
+      const sequence = editableProcess(report,s);
+      if (sequence) {
+        // Native Word cells remain editable; the ordinal is layout, not a measured figure.
+        // Each complete step is one row so a page break cannot separate its number from its wording.
+        const numberWidth = 850, stepWidth = W - numberWidth;
+        blocks.push(tableF([numberWidth,stepWidth],sequence.map((step,index)=>({cells:[
+          {w:numberWidth,fill:K.accentSoft,box:K.line,xml:paraF(runF(String(index+1),{bold:true,colour:K.accent,size:24}),{jc:'center',after:0})},
+          {w:stepWidth,fill:index%2?K.white:K.canvas,box:K.line,xml:paraF(runF(step,{colour:K.ink,size:22}),{after:0})},
+        ]}))));
+        return;
+      }
       if (look && s.poster === 'points') {
         const items = said.split('\n').map(l => l.replace(/^\s*\d+[.)]\s+/, '').trim()).filter(Boolean);
         blocks.push(tableF([760, W - 760], items.map((it, k) => ({ cells: [{ w: 760, fill: k === 0 ? K.target : K.accent, xml: paraF(runF(String(k + 1), { bold: true, size: 30, colour: K.white }), { jc: 'center', after: 0 }) }, { w: W - 760, fill: k === 0 ? K.ink : k % 2 ? K.white : K.canvas, box: K.line, xml: paraF(runF(it, { size: 21, colour: k === 0 ? K.white : K.ink }), { after: 0 }) }] }))));
