@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Reviewing a trial across shifts · 23 December 2026
+
+In a project, describe what each shift saw in its trial. Name the department. Keep private commentary separate. For example, “In our programme, what did the Coating trial actually show across shifts, what did the team decide and what evidence is still missing?” A review can draw on dated reports and subsequent corrections from the current project after the proposal was saved. It needs one identifiable department and one current edition. The reported choice belongs to the team. Conflicting reports and missing comparisons leave the outcome open.
+
+To propose new wording, ask “Revise only the Coating experiment in our transformation programme. Let both shifts choose the same tagged panel under the bench lamp. Compare the calls and check the handover at the next shift meeting.” Luna can draft a new edition with three changes to that department's instructions. The activity, review and confirmation follow through to the editable roadmap, printable proposal, workbook and facilitator guide. Review each download separately. The other departments, schedule, evidence to bring and earlier copies stay as they were. No task, booking or implementation approval follows.
+
 ## Preparing for a programme review · 23 December 2026
 
 Return to a saved project conversation and choose New chat. Ask “For our revised transformation programme, what was the Packing team going to try, which weeks, and what evidence should we discuss before deciding to keep, adapt or stop?” The project follows the saved conversation when the selected customer, owner and project still match.

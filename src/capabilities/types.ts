@@ -26,6 +26,7 @@ export interface CapCtx {
     weeks:number;
     source?: import('../lib/data/strategy').StrategyRef;
     selection?: {folder?:string; currentOnly:boolean; selected?:string};
+    experiment?: string;
     sequence?: import('../lib/data/programmeSequence').SequenceEdit;
   };
   strategyDraft?: import('../lib/data/strategy').StrategyRequest;

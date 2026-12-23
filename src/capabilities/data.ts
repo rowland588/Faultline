@@ -1,3 +1,4 @@
+import { experimentInstructions, experimentModules } from '../lib/data/programmeExperiment';
 import { reorderedModules } from '../lib/data/programmeSequence';
 import { programmeSource, programmeScope } from './programmeSource';
 import { readProgramme, programmeInstructions } from '../lib/data/programme';
@@ -1006,17 +1007,25 @@ export const buildReport: Capability = {
     if (draft) {
       const {source,weeks}=draft;
       if (source) {
-        const {selection,sequence}=draft;
+        const {selection,sequence,experiment}=draft;
         const current=selection && await programmeSource(c.s.id,ctx.userId,selection.currentOnly,selection.selected);
         if (!current?.report.programme || current.report.id!==source.id || current.report.version!==source.version ||
             current.selection.folder!==selection?.folder || current.conversation!==source.conversation ||
-            ![2,3].includes(weeks) || input.sections?.length)
+            ![2,3].includes(weeks) || (!experiment && input.sections?.length))
           return {ok:false,why:'The programme or project changed. Reopen the draft.'};
         const prior=current.report.programme;
-        const modules=sequence?reorderedModules(prior,sequence.order):prior.modules;
+        const [part]=r.sections;
+        if(experiment && (weeks!==prior.weeks || sequence || r.sections.length!==1 || part.kind!=='text' ||
+            part.heading?.trim()!==experiment || !part.text || part.unbacked?.length))
+          return {ok:false,why:experimentInstructions};
+        const modules=experiment?experimentModules(prior,experiment,part.text??''):
+          sequence?reorderedModules(prior,sequence.order):prior.modules;
+        if(experiment && !modules)return {ok:false,why:experimentInstructions};
         if(!modules)return {ok:false,why:'The department list changed. Reopen the draft.'};
-        r={...r,title:current.report.title,version:source.version+1,
-          programme:{...prior,weeks,from:source,modules,sequenceTurn:sequence?.turn}};
+        const unchanged={...prior};
+        delete unchanged.sequenceTurn;
+        r={...r,sections:[],title:current.report.title,version:source.version+1,
+          programme:{...unchanged,weeks,from:source,modules,...(sequence?{sequenceTurn:sequence.turn}:{})}};
       } else {
         const programme=readProgramme(r.sections,weeks);
         if(!programme || r.title.length>80)return {ok:false,why:programmeInstructions};
