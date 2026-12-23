@@ -77,7 +77,8 @@ import { deskWide, OPEN_EVENT, peekPendingOpen, setLunaPanel, takePendingOpen, S
 import { openSearch } from '../ui/JumpTo';
 import { isEnvRoute, onChats, onShowInEnvironment } from '../colleague/environment';
 import { scopeOf } from '../lib/scope';
-import { conversationFocus, drawWhatWasAsked, firstConversationRound, noteConfirmed, prepareCall, recordStep } from '../colleague/turnRules';
+import { currentChatOnly } from '../colleague/projectRecall';
+import { earlierProjectMessages, conversationFocus, drawWhatWasAsked, firstConversationRound, noteConfirmed, prepareCall, recordStep } from '../colleague/turnRules';
 import { createPortal } from 'react-dom';
 import { LUNA_BAR_SLOT } from '../ui/ContextBar';
 import { displayStudies } from '../lib/displayStudies';
@@ -1842,18 +1843,21 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
         const names = [...savedReportNames];
         return names.length===1 ? 'I’ve saved “'+names[0]+'”. You can open it here.' : undefined;
       };
+      const recallFolder = folderIdOf(chatBeforeAsk);
       const end = await colleagueLoop({
         ...(inHand ? { client: inHand } : {}),
         ...(restricted ? {turns: [{role:'person' as const,text:[request,note && !request.includes(note) ? 'My description: '+note : ''].filter(Boolean).join('\n'),at:new Date(at).toISOString()}]} : conversationInput(modelTurns, named)),
         worked: restricted ? [] : workedInCode(asked),
         earlier,
         ...(!restricted && previousWalkQuestion(latestWords) ? {
-          priorWalk: async () => {
+          recallFocus: async () => {
             // A combined question is still read-only, but needs both the walk and the displayed edition.
             if (target?.kind === 'artifact' && referencesReview(latestWords)) return focusedConversation();
             const { previousWalkEvidence } = await import('../capabilities/memory');
             return previousWalkEvidence(cid, ctx().userId, latestWords, at);
           },
+        } : !restricted && recallFolder && !factsBeforeAsk.note && !currentChatOnly(latestWords) ? {
+          recallFocus: () => earlierProjectMessages(cid, ctx().userId, latestWords, recallFolder),
         } : {}),
         /* THE SECOND LOOK: an answer that leaves her own plan open is sent back to her once (colleague/colleagueAsk) */
         unfinished: async ran => {

@@ -17,3 +17,8 @@
 .luna-project-tools .luna-tool-phases { margin: 0; }
 .luna-tool-phases summary { align-content: center; box-sizing: border-box; }
 .luna-tool-phases > div { display: flex; flex-wrap: wrap; gap: .4rem; padding-top: .4rem; }
+
+.project-instructions summary { min-height: 44px; align-content: center; cursor: pointer; }
+.project-instructions textarea { display: block; width: 100%; box-sizing: border-box; font: inherit; margin-block: .5rem; }
+.project-instructions-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.project-instructions button { min-height: 44px; margin-right: .6rem; }

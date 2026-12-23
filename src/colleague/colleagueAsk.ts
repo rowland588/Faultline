@@ -361,7 +361,7 @@ export interface LoopAsk {
   images?: { photo: string; data: string }[];
   /** Built for the first work round of this answer. Later rounds reuse it unless set_focus (or kin) moved the subject. */
   focus: () => Promise<string> | string;
-  priorWalk?: () => Promise<string>;
+  recallFocus?: () => Promise<string>;
   today: string;
   conversationId?: string;
   /** How I work — read once per question (lib/preferences preferencesText), so a line remembered meanwhile goes next time. */
@@ -492,8 +492,8 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
          A pending work round reuses this answer's first focus unless the subject moved. */
       let focus: string;
       if (recall) {
-        focus = ask.priorWalk
-          ? await (heldFocus ??= ask.priorWalk())
+        focus = ask.recallFocus
+          ? await (heldFocus ??= ask.recallFocus())
           : 'The person is asking what was said. Answer from this conversation. If the detail is missing, ask for it. Leave all work and plan steps as they stand.';
       } else if (fastStart) {
         focus = pending ? await ask.focus() : '';

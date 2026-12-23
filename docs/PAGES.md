@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Continuing a project discussion · 23 December 2026
+
+Open the project, choose **Project overview** and expand **Project instructions**. Add or edit the guidance and choose **Save instructions**. It belongs to the project and can be read by people with project access. Keep personal notes separate. **Download overview** includes the project goal and omits this field.
+
+In a fresh project chat, ask “What did we decide about the rollout?” Luna receives a selection of earlier project messages, including later corrections when available. For a narrower question, say “What did I say earlier in this chat?” Proposals still need approval.
+
 ## Returning to a project · 22 December 2026
 
 Switching customers clears the old conversation. If another tab changes customer just as you open a saved chat for that customer, the chat and its project should open together. The link must identify a current chat for the incoming customer. A matching title alone is insufficient. If the switch clears an unavailable link, open the chat from the selected customer's history.

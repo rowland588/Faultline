@@ -87,6 +87,57 @@ function ProjectFindings({ id, folder, editable, openTool }: { id: string; folde
   </section>;
 }
 
+function ProjectInstructions({ folder, editable }: { folder: ToolStudy; editable: boolean }) {
+  const saved = (folder.facts as LunaFolderFacts).instructions ?? '';
+  const [edit, setEdit] = useState<{ original: string; text: string }>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const save = async () => {
+    if (!edit || !editable || busy) return;
+    setBusy(true);
+    setError('');
+    const instructions = edit.text.trim();
+    try {
+      let applied = false;
+      await patchStudy(folder.id, current => {
+        const facts = current.facts as LunaFolderFacts;
+        if (!facts.lunaFolder || facts.projectArchivedAt || current.ownerId !== folder.ownerId ||
+          customerOfFolder(current) !== customerOfFolder(folder) || (facts.instructions ?? '') !== edit.original) {
+          throw Error('Project changed');
+        }
+        applied = true;
+        return { facts: { ...current.facts, instructions } };
+      });
+      if (!applied) throw Error('Project unavailable');
+      setEdit(undefined);
+      setNotice('Instructions saved');
+    } catch {
+      setError('Instructions were not saved. Your draft is here. Check the latest project before trying again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <details className="project-instructions">
+    <summary>Project instructions</summary>
+    <p>Tell Luna how to work with you in these chats. Anyone with project access may read this. The overview PDF leaves it out.</p>
+    {edit && editable ? <form onSubmit={e => { e.preventDefault(); void save(); }}>
+      <label>Instructions for Luna<textarea maxLength={1000} rows={4} disabled={busy} value={edit.text}
+        placeholder="Challenge the rollout assumptions. Separate proposals from agreed decisions."
+        onChange={e => setEdit({ ...edit, text: e.target.value })} /></label>
+      <button type="submit" disabled={busy || edit.text.trim() === edit.original}>Save instructions</button>
+      <button type="button" disabled={busy} onClick={() => { setEdit(undefined); setError(''); }}>Cancel</button>
+      {error && <p role="alert">{error}</p>}
+    </form> : <>
+      {saved && <p className="project-instructions-text">{saved}</p>}
+      {editable && <button type="button" onClick={() => { setNotice(''); setEdit({ original: saved, text: saved }); }}>
+        {saved ? 'Edit instructions' : 'Add instructions'}
+      </button>}
+      {notice && <span role="status">{notice}</span>}
+    </>}
+  </details>;
+}
+
 export function LunaProjectOverview({ folder, openTool }: { folder: ToolStudy; openTool: (href: string) => void }) {
   const { projects } = useProjects();
   const { session } = useSession();
@@ -162,6 +213,8 @@ export function LunaProjectOverview({ folder, openTool }: { folder: ToolStudy; o
         void patchStudy(folder.id, cur => ({ facts: { ...cur.facts, goal: goal.trim() } })).then(() => setGoal(null)).catch(() => setError('Could not save the goal.'));
       }}><label>Project goal<textarea value={goal} maxLength={800} onChange={e => setGoal(e.target.value)} /></label>
         <button type="submit">Save goal</button><button type="button" onClick={() => setGoal(null)}>Cancel</button></form>}
+    {session?.user.id && (!folder.ownerId || folder.ownerId === session.user.id) && !facts.projectArchivedAt &&
+      <ProjectInstructions folder={folder} editable={editable} />}
     {id && available.some(p => p.id === id) && <ProjectFindings id={id} folder={folder} editable={editable} openTool={openTool} />}
     {!id && mayStart && access.agree && editable && <details><summary>Add a method</summary>
       <label>Method <select value={method} onChange={e => setMethod(e.target.value as typeof method)}>

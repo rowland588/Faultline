@@ -18,6 +18,10 @@ interface Scope {
 // A returned link opens the whole chat, including parked threads. Check every
 // attribution before ranking, even when a title or a single note is the match.
 export function conversationsInScope(studies: ToolStudy[], here: ToolStudy | undefined, scope: Scope): ToolStudy[] {
+  return historyInScope(studies, here, scope).studies;
+}
+
+function historyInScope(studies: ToolStudy[], here: ToolStudy | undefined, scope: Scope) {
   const folders = new Map(studies.filter(isLunaFolder).map(s => [s.id, s]));
   const sameUser = (s: ToolStudy) => !s.ownerId || s.ownerId === scope.userId;
   const owner = (s: ToolStudy): string | undefined => {
@@ -59,10 +63,16 @@ export function conversationsInScope(studies: ToolStudy[], here: ToolStudy | und
   };
   const active = customerKey(scope.client);
   const current = here ? owner(here) : '';
-  if (current === undefined || (active && current && current !== active)) return [];
+  if (current === undefined || (active && current && current !== active)) return { studies: [], project: undefined };
   const key = current || active;
   const folder = here && folderIdOf(here);
-  return studies.filter(s => s.id !== here?.id && owner(s) === key && (!folder || folderIdOf(s) === folder));
+  const project = folder && folders.get(folder);
+  return {
+    studies: studies.filter(s => s.id !== here?.id && owner(s) === key && (!folder || folderIdOf(s) === folder)),
+    // Project context needs the selected customer, including when viewing Personal or All.
+    project: project && scope.userId && current === active && customerKey(customerOfFolder(project)) === active
+      ? project : undefined,
+  };
 }
 
 // Use the same decision for automatic chat context and the explicit search tool.
@@ -74,9 +84,9 @@ export async function recallHistory(studies: ToolStudy[], here?: ToolStudy, user
   const live = new Set(projects.filter(p => !p.deletedAt && !p.archivedAt).map(p => p.id));
   const clientOf = (id: string) => client.get(id);
   const projectLines = (id: string) => factoryLinesOf(id, jobLines);
-  const scoped = conversationsInScope(studies, here, {
+  const scoped = historyInScope(studies, here, {
     client: active.client, archived: archivedKeys(customers), userId,
     lineClient: clientOf, projectLines: id => live.has(id) ? projectLines(id) : undefined,
   });
-  return {studies: scoped, clientOf, projectLines, here};
+  return {...scoped, clientOf, projectLines, here};
 }
