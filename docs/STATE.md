@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## Opening a project chat during a customer change · 22 December 2026
+
+On bfbe4e3, following a chat link as another tab changed customer could clear the link and start a new chat. The normal customer menu passed. In the overlapping case the next request had one turn instead of three. The full-page switch now checks a newly requested chat against the incoming customer history and its project. It always leaves the previous session behind once safe to leave. A stale or ambiguous link still resets. This is a local navigation check. The storage and server permissions are unchanged.
+
+Run luna-project-continuity at 390 and 1440 px. Two fictional customers have identically named projects and five-day-old conversations. Change only Wye Sample to one coach, open Vale Sample during the switch, then come back and reload. Check the request and saved records for four, four and six turns, with one correction in Wye, none in Vale and no actions. The room demo keeps Wye Sample and Operations handover visible as the proposal changes. Try “Show a strategy discussion” and “We only have one consultant”. See [#221](https://github.com/rowland588/Faultline/issues/221) for release evidence. These are scripted checks.
+
+Next, reopen an editable project handover, change one approval or assumption and compare its preview and downloaded edition against the original. Keep private context separate and verify isolation with a second customer. Real model judgement and physical phone behaviour remain open.
+
 ## Discussion with no workbook · 22 December 2026
 
 [Consulting direction in #221](https://github.com/rowland588/Faultline/issues/221#issuecomment-7967324661) and docs/LUNA-STRATEGIC-CONSULTING.md. Integrated the work from aabeccd. In aa7eabb a sent plan and correction survived reloading an unassigned chat, but a typed follow-up disappeared. Offer Continue typing for the last saved reply in the same signed-in browser tab. No background submission. Keep existing customer handoff and photo questions separate.

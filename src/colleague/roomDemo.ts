@@ -97,7 +97,7 @@ const treeReview = 'Example · Review connection';
 const treeDiscussion = 'Example · Engineering and Packaging reliability';
 const strategyExample = /^(?:please )?show (?:me )?(?:a |the )?strategy discussion$/i;
 const oneConsultant = /^(?:actually,? )?(?:we (?:only )?have )?(?:just |only )?one consultant$/i;
-const strategyTitle = 'Example · Which department goes first?';
+const strategyTitle = 'Wye Sample · Operations handover';
 const showObjectives = /^(?:luna[, ]+)?(?:please )?show (?:me )?my objectives$/i;
 const pressBoardRequest = /^(?:luna[, ]+)?(?:please )?simplify (?:the |our )?busy press[ -]shop white ?board$/i;
 const boardRequest = /\b(?:build|show|make|create|design|draw|sketch) (?:me |us )?(?:a |the )?(?:(?:tier[ -]?(?:1|one)|shift) )?white ?board\b/i;
@@ -343,14 +343,14 @@ export async function demoAnswer(
       {label:'Decision',value:'How to introduce shift handovers'},
       {label:'Parallel pilots',value:'Learn together, more coaching needed'},
       {label:'One pilot',value:'Test first, watch for gaps between teams'},
-    ]},words:'Production and Engineering keep losing decisions at handover. Running two pilots could help the teams agree what a good handover looks like. Starting with one gives the team more coaching. How many people can support the change?'};
+    ]},words:'At Wye Sample, Production and Engineering keep losing decisions at handover. Running two pilots could help the teams agree what a good handover looks like. Starting with one gives the team more coaching. How many people can support the change?'};
   }
   if (oneConsultant.test(s) && state.view === 'analysis' && state.analysis?.question === strategyTitle) {
     return {...state, playing:false, analysis:{question:strategyTitle,rows:[
       {label:'Constraint',value:'One consultant'},
       {label:'Proposed pilot',value:'Production, one shift at a time'},
       {label:'Decision to expand',value:'Can the next shift trace each decision?'},
-    ]},words:'With one consultant, I would start in Production. I would still bring Engineering into the design now. Otherwise the first team may agree a handover that the second cannot use. Try one shared issue and check whether the next shift can name the decision and its owner. Does that fit your team?'};
+    ]},words:'For Wye Sample, I would start in Production with the one consultant. I would still bring Engineering into the design now. Otherwise the first team may agree a handover that the second cannot use. Try one shared issue and check whether the next shift can name the decision and its owner. Does that fit your team?'};
   }
   if (showObjectives.test(s)) {
     const question = 'Who tells the line what we decided?';

@@ -137,7 +137,7 @@ import {
 import { isNote, noteDayBreak, noteDayLabel, noteKeeps, placeAlready, placeOffer, recordsRoom, startsNote, stopsRoom, wantsDocument } from '../colleague/note';
 import { WalkCamera } from '../colleague/WalkCamera';
 import { LiveWalkBar } from '../colleague/LiveWalkBar';
-import { WalkButtons, useConversationsInHand } from '../colleague/WalkButtons';
+import { WalkButtons, customerHistory, incomingChat } from '../colleague/WalkButtons';
 import { walksIn, continueLabel, placeAnswer, planWalk, readWalkChoice, readWalkIntent, saysNo, saysYes, walkWelcome, type WalkRef, type WalkReply, type WalkStart } from '../colleague/walks';
 import { attachPhotoCaption, decideWalk, fitWalkPhoto, readWalkCue, walkPhotoRecord, walkReceipt, type WalkVoiceMode } from '../colleague/liveWalk';
 import { JOB_WRITES_BATCH, colleagueLoop, invokeColleague, type Prepared, type Step } from '../colleague/colleagueAsk';
@@ -189,7 +189,7 @@ import { liveEntries, readNotebooks, strikeMeaning, type Notebook } from '../col
 import { getWorkspace } from '../db/workspaces';
 import { DraftStatus, useChatHandoff } from '../colleague/work/Handoff';
 import { customerKey } from '../lib/customers';
-import { activeClientNow, chosenClient, clientScope, onActiveClient, useStoredClient } from '../lib/activeClient';
+import { activeClientNow, chosenClient, clientScope, onActiveClient, useClientScope, useStoredClient } from '../lib/activeClient';
 import { acceptsOffer, dashboardAsked, GRAPH_OFFER, graphAsked, graphsRequested, resultToDraw } from '../colleague/autoChart';
 import { formatSelection, offeredResults, presentationOutputs, presentWholePack, asksWhichLoss, recordedLossChoices, PRESENT_ASK, PRESENT_CHIPS, presentLead, presentOffer, presentOffered } from '../colleague/presentAsk';
 import { MicrosoftPicker } from '../colleague/MicrosoftPicker';
@@ -320,7 +320,12 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   const shownRef = useRef(shown); shownRef.current = shown;
   const slotRef = useRef(slot); slotRef.current = slot;
   /* THE WALKS (10 December): the buttons, and the words "continue our walk in U3 divider" — see colleague/walks */
-  const localChats = useConversationsInHand(all,viewFolder);
+  const cs = useClientScope();
+  const localChats = useMemo(() => customerHistory(all, cs, viewFolder), [all, cs, viewFolder]);
+  const { session } = useSession();
+  const historyStateForSwitch = { cs, all, folders, openId: open.id, viewer: session?.user.id };
+  const switchRef = useRef(historyStateForSwitch);
+  switchRef.current = historyStateForSwitch;
   const localChatsRef = useRef(localChats); localChatsRef.current = localChats;
   const walkList = useMemo(() => walksIn(localChats), [localChats]);
   const walkListRef = useRef(walkList); walkListRef.current = walkList;
@@ -378,11 +383,14 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
       setWalkAsk(null);
       if (!canLeaveConversation.current()) return;
       setOverviewId(undefined);
-      setViewFolder(undefined);
-      setOpen({ key: uid() });
       const current = parseRoute(window.location.hash);
-      if (shownRef.current && slotRef.current === 'page' && current.name === 'ai' &&
-          (current.query.has('c') || current.query.has('folder'))) navReplace('/ai');
+      const fullPage = shownRef.current && slotRef.current === 'page' && current.name === 'ai';
+      // location can be one hashchange ahead of React. Never carry the old session across.
+      const target = fullPage && current.query.size === 1
+        ? incomingChat(current.query.get('c') ?? '', next, switchRef.current) : undefined;
+      setViewFolder(target && folderIdOf(target));
+      setOpen({ key: uid(), id: target?.id });
+      if (!target && fullPage && (current.query.has('c') || current.query.has('folder'))) navReplace('/ai');
     });
   }, []);
   const panelLine = slot === 'panel' && pageScope?.kind === 'line' ? pageScope.wsId : '';

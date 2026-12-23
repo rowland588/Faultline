@@ -19,6 +19,8 @@ describe('Luna audience demonstration', () => {
     const correction = 'We only have one consultant';
     expect(demoVoiceChoice(correction)).toBe(true);
     const revised = await demoAnswer(options!,correction);
+    expect(options?.analysis?.question).toBe('Wye Sample · Operations handover');
+    expect(revised?.analysis?.question).toBe(options?.analysis?.question);
     expect(revised?.words).toContain('bring Engineering into the design now');
     expect(revised?.analysis?.rows[2].value).toContain('trace each decision');
     expect(saveRoomArtifact).not.toHaveBeenCalled();

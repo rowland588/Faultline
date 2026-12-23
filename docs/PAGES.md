@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Returning to a project · 22 December 2026
+
+Switching customers clears the old conversation. If another tab changes customer just as you open a saved chat for that customer, the chat and its project should open together. The link must identify a current chat for the incoming customer. A matching title alone is insufficient. If the switch clears an unavailable link, open the chat from the selected customer's history.
+
 ## Thinking through a decision · 22 December 2026
 
 Start in chat with your decision or a rough plan. For example, ask how to introduce a handover across two departments, then explain that only one consultant is available. In an unassigned chat after a reply, type a follow-up and refresh in the same tab. Press Continue typing to restore it. Send when ready. The tab copy expires after 12 hours and is cleared on sign-out.
