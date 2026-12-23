@@ -1,7 +1,7 @@
 import './strategyPreview.css';
 import { strategyPage } from '../lib/data/strategy';
 import { Sheet } from './work/Sheet';
-import { leanReading } from '../lib/data/leanReading';
+import { editableProcess, leanReading } from '../lib/data/leanReading';
 import { lessonReading } from '../lib/data/learningMap';
 /* A CHART AND A REPORT IN THE CONVERSATION (10 November, docs/CONVERSATIONAL-DATA.md) — drawn where the step that made them is, from the
  * conversation's own results (lib/data/outputs), never a picture made up: the chart as the version that step made, with what it left
@@ -192,9 +192,9 @@ export function ReportCard({ historical, documentView = false, report, version, 
   const [said, setSaid] = useState('');
   if (!latest) return <p className="sub ai-out-line" data-report-step={report.id}>{report.form === 'presentation' ? 'Presentation' : 'Report'} “{report.title}” — version {version} made here; the newest is further down.</p>;
   const printed = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  // Word is offered for prose that can be reproduced without losing visuals or warnings.
+  // Word is offered only for prose and editable sequences reproduced without losing visuals or warnings.
   const editable=textDocument(report)&&!guideFigure(report)&&report.sections.every(s=>
-    leanReading(report,s)&&!s.unbacked?.length&&!guideSectionFigure(report,s));
+    (leanReading(report,s)||editableProcess(report,s))&&!s.unbacked?.length&&!guideSectionFigure(report,s));
   const make = async (as: 'pdf' | 'pptx' | 'html' | 'docx', output = report) => {
     setBusy(as); setSaid('');
     try {
