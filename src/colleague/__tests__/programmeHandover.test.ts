@@ -133,3 +133,55 @@ describe('Bringing a decision back from the other department',()=>{
     expect(read([conversation('duplicate',1,anchor,raised,raised),conversation('answer',9,reply)])).not.toContain(reply);
   });
 });
+
+describe('Revisiting a missed handover after the proposed exercise changes',()=>{
+  const issue='At the weekly tier review we asked Dispatch about the batch release sheet.';
+  const trial=conversation('grinding',1,anchor,decision,issue,offer);
+  const missed='Grinding and Dispatch checked the batch release sheet. It was missing.';
+  const seen='Dispatch and Grinding checked the batch release sheet and received a signed copy.';
+  const history=[conversation('second',9,missed),trial,conversation('first',5,missed)];
+  const first={conversation:'one',report:{...plan,id:'first',version:1,programme:{...plan.programme!,
+    modules:plan.programme!.modules.map(m=>({...m,practice:'Test the batch tags'}))}}};
+  const revised=structuredClone(first);
+  revised.conversation='two';
+  Object.assign(revised.report,{id:'second',version:2,at:at+10*86400000});
+  revised.report.programme.from={id:'first',conversation:'one',version:1};
+  Object.assign(revised.report.programme.modules[0],{practice:'Choose a batch and test receipt',evidence:'Bring both signatures'});
+  const later=structuredClone(revised);
+  later.conversation='three';
+  Object.assign(later.report,{id:'third',version:3,at:at+15*86400000});
+  Object.assign(later.report.programme,{weeks:3,from:{id:'second',conversation:'two',version:2}});
+  const review=(editions=[first,revised],chats=history)=>{
+    const source=editions[editions.length-1];
+    return handoverEvidence(chats,source.report,question,now,{editions,source});
+  };
+  const data=(s:string)=>JSON.parse(s.split('\n').pop()!);
+  it('preserves two distinct missed copies without crediting a proposed fix',()=>{
+    const focus=review();
+    expect(focus).toContain(missed);
+    expect(data(focus).previous.updates.map((u:{source:string})=>u.source)).toEqual(['first','second']);
+    expect(data(focus).updates).toEqual([]);
+    expect(data(focus).previous.version).toBe(1);
+    expect(data(focus).module.evidence).toBe('Bring both signatures');
+    expect(focus).toMatch(/no follow-up/i);
+  });
+  it('keeps new checks distinct even after timing changes and excludes boundary and private turns',()=>{
+    const chats=[...history,conversation('boundary',10,missed),conversation('new',11,seen,'Private. '+missed),
+      conversation('future',20,missed)];
+    const focus=review([first,revised,later],chats);
+    expect(focus).toContain(seen);
+    expect(data(focus).version).toBe(3);
+    expect(data(focus).activityVersion).toBe(2);
+    expect(data(focus).updates.map((u:{source:string})=>u.source)).toEqual(['new']);
+    expect(data(focus).previous.updates).toHaveLength(2);
+  });
+  it('rejects hidden, duplicate, wrong or mixed parentage and ambiguous issues',()=>{
+    const changed=structuredClone(revised);
+    changed.report.programme.modules[2].practice='A second edit';
+    for(const editions of [[revised],[{...first,conversation:'elsewhere'},revised],[first,first,revised],
+      [first,{...revised,report:{...revised.report,version:4}}],[first,changed]]){
+      expect(review(editions)).not.toContain(missed);
+    }
+    expect(review([first,revised],[...history,conversation('extra',6,anchor,issue)])).not.toContain(missed);
+  });
+});

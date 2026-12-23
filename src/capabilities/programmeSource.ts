@@ -47,7 +47,7 @@ export async function programmeSource(cid:string, userId:string|undefined, curre
   const eligible=review && latest.length===1 && latest[0]===source;
   const chats=eligible ? scope.chats.filter(c=>!currentOnly||c.id===cid) : [];
   const handover=eligible && review.handover
-    ? handoverEvidence(chats,source.report,review.handover,review.before) : undefined;
+    ? handoverEvidence(chats,source.report,review.handover,review.before,{editions:records,source}) : undefined;
   const comparison=eligible && review.compare
     ? compareTrialEditions(records,source,chats,review.words,review.before) : undefined;
   const quotes=eligible && !review.compare && !review.handover ? trialQuotes(chats,source.report,review.words,review.before) : [];

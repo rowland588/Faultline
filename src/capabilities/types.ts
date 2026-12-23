@@ -27,6 +27,7 @@ export interface CapCtx {
     source?: import('../lib/data/strategy').StrategyRef;
     selection?: {folder?:string; currentOnly:boolean; selected?:string};
     experiment?: string;
+    reviseEvidence?: boolean;
     sequence?: import('../lib/data/programmeSequence').SequenceEdit;
   };
   strategyDraft?: import('../lib/data/strategy').StrategyRequest;

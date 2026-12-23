@@ -245,7 +245,7 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
       const html=await readFile(await proposal.path(),'utf8');
       assert.ok(!/Violet Orchid|panel B83|panel was B71|<script|<iframe/i.test(html));
       for(const [i,m] of expected.entries()){
-        for(const field of [2,6,8,9])assert.ok(html.includes(m[field]));
+        for(const field of [2,6,7,8,9])assert.ok(html.includes(m[field]));
         assert.ok(html.includes(m[0]+'  /  '+spans[i]));
         assert.ok(html.includes(m[4]));
       }
@@ -373,6 +373,65 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
           assert.equal(facts.actions.length,0);
           assert.equal(facts.reports?.length??0,0);
         }
+        await startLunaChat(page);
+        const twice='The next Friday, Inspection and Stores checked the cleared tray list again. No copy arrived by noon.';
+        const secondCheck=await say(twice);
+        await startLunaChat(page);
+        const discuss=await say('What still needs a decision at handover? We could try a signed receipt for each tray. Challenge that idea against keeping the current arrangement.');
+        assert.ok(discuss.focus.includes(twice),'Handover discussion is missing the second failed check');
+        const read=req=>JSON.parse(req.focus.split('\n').at(-1));
+        assert.deepEqual(read(discuss).updates.map(u=>u.words),[answer,observed,twice]);
+        for(const id of [secondCheck.conversationId,discuss.conversationId]){
+          const facts=(await saved(id)).facts;
+          assert.equal(facts.reports?.length??0,0);
+          assert.equal(facts.actions.length,0);
+        }
+        await startLunaChat(page);
+        const change='Revise only the Inspection experiment and the evidence to bring in our programme. Let the team choose how to record receipt of the cleared tray list with Stores. Keep the review unchanged.';
+        const practice='Choose a tray with Stores and try a receipt check at handover.';
+        const evidence='Bring the tray reference and the time sent and received, including any missing copy.';
+        const edit=await send(change,{title,form:'report',sections:[{kind:'text',heading:'Inspection',text:[practice,evidence].join('\n')}]});
+        assert.ok(!JSON.stringify(edit).includes('Violet Orchid'));
+        const revision=(await saved(edit.conversationId)).facts.reports[0];
+        const plan=structuredClone(original.programme);
+        Object.assign(plan.modules[1],{practice,evidence});
+        plan.from={conversation:one.conversationId,id:original.id,version:1};
+        assert.equal(revision.version,2);
+        assert.deepEqual(revision.programme,plan);
+        const expected=structuredClone(modules);
+        expected[1][6]=practice;
+        expected[1][7]=evidence;
+        await page.reload();
+        await chat.locator('[data-programme]').waitFor();
+        if(!await page.locator('[data-report-doc]:visible [data-programme]').count())await chat.locator('[data-show-beside]').last().click();
+        await check(revision,['Weeks 1–2','Weeks 3–4','Weeks 5–6'],[2,4,6],expected);
+        await returnToChat();
+        await startLunaChat(page);
+        const revisit='What came back from Stores at the weekly tier meeting and what changed at handover after the revision?';
+        const renewed=await say(revisit);
+        assert.ok(renewed.focus.includes(twice),'The two failed handovers were lost at revision');
+        const summary=read(renewed);
+        assert.equal(summary.version,2);
+        assert.equal(summary.module.practice,practice);
+        assert.equal(summary.module.evidence,evidence);
+        assert.equal(summary.previous.version,1);
+        assert.equal(summary.previous.practice,modules[1][6]);
+        assert.deepEqual(summary.previous.reports,data.reports);
+        assert.deepEqual(summary.previous.updates.map(u=>u.words),[answer,observed,twice]);
+        assert.deepEqual(summary.updates,[]);
+        assert.deepEqual(summary.reports,[]);
+        assert.match(renewed.focus,/no follow-up/i);
+        const receipt='Stores and Inspection checked the cleared tray list on days. A signed copy arrived at noon.';
+        await say(receipt);
+        await startLunaChat(page);
+        const last=await say(revisit);
+        assert.deepEqual(read(last).updates.map(u=>u.words),[receipt]);
+        assert.deepEqual(read(last).previous,summary.previous);
+        assert.ok(!JSON.stringify(last).includes('Violet Orchid'));
+        assert.deepEqual((await saved(edit.conversationId)).facts.reports,[revision]);
+        assert.deepEqual((await saved(one.conversationId)).facts.reports,[original]);
+        const restricted=await say('In this chat, '+revisit);
+        for(const phrase of [twice,receipt,answer,observation])assert.ok(!restricted.focus.includes(phrase));
         await page.evaluate(async id=>{
           const db=await import('/src/db.ts');
           const source=await db.getStudy(id);
@@ -388,7 +447,7 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
         assert.ok(!JSON.stringify(other).includes(purpose)&&!other.focus.includes(offer));
         assert.deepEqual((await saved(one.conversationId)).facts.reports,[original]);
         assert.deepEqual(await todos(),initialTodos);
-        console.log(width,title,'PASS weekly decision, outstanding handover, corrected volunteer, returned decision, missing copy and project scope');
+        console.log(width,title,'PASS weekly decision, outstanding handover, corrected volunteer, returned decision, missed copies, scoped revision and follow-up and project scope');
         continue;
       }
       const question='In our revised programme, what did the Coating trial actually show across shifts, what did the team decide and what evidence is still missing?';
