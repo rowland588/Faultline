@@ -63,11 +63,12 @@ function historyInScope(studies: ToolStudy[], here: ToolStudy | undefined, scope
   };
   const active = customerKey(scope.client);
   const current = here ? owner(here) : '';
-  if (current === undefined || (active && current && current !== active)) return { studies: [], project: undefined };
+  if (current === undefined || (active && current && current !== active)) return { studies: [], project: undefined, currentAllowed:false };
   const key = current || active;
   const folder = here && folderIdOf(here);
   const project = folder && folders.get(folder);
   return {
+    currentAllowed: !current || current === active,
     studies: studies.filter(s => s.id !== here?.id && owner(s) === key && (!folder || folderIdOf(s) === folder)),
     // Project context needs the selected customer, including when viewing Personal or All.
     project: project && scope.userId && current === active && customerKey(customerOfFolder(project)) === active

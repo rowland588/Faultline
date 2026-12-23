@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Change a programme after a trial · 23 December 2026
+
+Alder Glass is fictional. The inspection trial missed rim damage after transfer. A fresh project chat acknowledged the requested change but saved no revised roadmap on b5231b92. An explicit request to swap Inspection and Packing now creates a new linked proposal. The reported decision stays in the private conversation. Recheck the named departments, weeks, incoming evidence and source edition on the native slides and each print copy. The fixture also asks for an unknown department and tries the correction in another project. Both must leave the earlier editions intact.
+
+Run the two programme checks in CLAUDE.md with a different temporary PROOF filename prefix for each, then try “Show the transformation programme” and “Swap Cutting and Assembly” in the room demo. See #221 for release and isolated replay evidence. Scripted replies do not measure live model quality.
+
 ## Private programme design · 23 December 2026
 
 From a private project ask “Draft a transformation programme for cabinet kits that fit first time. One consultant, Planning then Cutting then Assembly. Use two-week modules.” Explore the diagnosis first if helpful. The screen and editable roadmap are proposals. The team chooses what to try. In a fresh chat in the same project ask “Revise the transformation programme to three-week modules.” The earlier edition remains unchanged. Every workshop, trial and review follows one schedule. Choose the working view and review the exact client copy before approving a local download. Nothing is sent or assigned.

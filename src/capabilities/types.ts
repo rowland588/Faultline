@@ -22,7 +22,12 @@ export interface CapCtx {
   actionOperation?: string;
   reportOperation?: string;
   documentBasis?: string;
-  programmeDraft?: { weeks:number; source?: import('../lib/data/strategy').StrategyRef };
+  programmeDraft?: {
+    weeks:number;
+    source?: import('../lib/data/strategy').StrategyRef;
+    selection?: {folder?:string; currentOnly:boolean; selected?:string};
+    sequence?: import('../lib/data/programmeSequence').SequenceEdit;
+  };
   strategyDraft?: import('../lib/data/strategy').StrategyRequest;
   // Selected in the active chat only, never supplied as a model argument.
   reportEdition?: import('../lib/data/mediaEdition').EditionTarget;

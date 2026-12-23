@@ -12,8 +12,9 @@ export async function programmeScope(cid:string, userId?:string) {
     facts?.archivedChat || facts?.note) return;
   const folder = folderIdOf(here);
   const chats = [here];
+  const history = await recallHistory(await listAllStudies(), here, userId);
+  if (!history.currentAllowed) return;
   if (folder) {
-    const history = await recallHistory(await listAllStudies(), here, userId);
     if (history.project?.id!==folder) return;
     chats.push(...history.studies.filter(s=>isConversation(s) && folderIdOf(s)===folder && !(s.facts as {note?:boolean}).note));
   }
@@ -29,5 +30,5 @@ export async function programmeSource(cid:string, userId:string|undefined, curre
   const matches=selected ? records.filter(x=>x.conversation===cid && x.report.id===selected)
     : records.filter(x=>!records.some(y=>y.report.programme?.from?.conversation===x.conversation &&
       y.report.programme.from.id===x.report.id));
-  if(matches.length===1)return matches[0];
+  if(matches.length===1)return {...matches[0],selection:{folder:scope.folder,currentOnly,selected}};
 }

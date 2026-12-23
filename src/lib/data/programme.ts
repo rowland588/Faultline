@@ -8,6 +8,8 @@ export interface Programme {
   modules: Department[];
   weeks: number;
   from?: StrategyRef;
+  /** The private request on this edition. Never copied to client views. */
+  sequenceTurn?: string;
 }
 interface Department {
   name:string; condition:string; objective:string; habit:string; interface:string;

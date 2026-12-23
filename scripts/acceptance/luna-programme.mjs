@@ -5,43 +5,91 @@ import {unzipSync,strFromU8} from 'fflate';
 import {openApp} from '../lib/tocBrowser.mjs';
 import {startLunaChat} from '../lib/lunaContext.mjs';
 
-const title='Cedar Works • Fewer return visits';
-const purpose='Deliver cabinet kits that fit first time without sending fitters back to site.';
-const diagnosis='Could late drawing changes explain poor fit as well as cutting variation?';
-const conditions=['Clear drawing changes','Reliable cuts','Fit before dispatch','Safe to raise doubts','Learning across shifts'];
-const modules=[
- ['Planning',conditions[0],
-  'Give the saw team a current drawing before it starts a job.',
-  'I could ask the saw lead to point out what changed before release.',
-  'Start here so Cutting can distinguish a stale drawing from a bad cut.',
-  'Trace a changed order with a saw operator and sketch a release card.',
-  'Let planners choose a changed job and a volunteer to try the card.',
-  'Bring the marked card and the drawing the saw team actually used.',
-  'Compare revisions at the saw. Keep or change the card with the operator.',
-  'At daily planning, check a live card and invite doubts about the drawing.'],
- ['Cutting',conditions[1],
-  'Catch a mismatch before a whole cabinet kit reaches Assembly.',
-  'I could flag a doubtful dimension and invite a second reading.',
-  'Use the current drawing and ask Assembly which joint is hardest to fit.',
-  'Lay out a sample joint and co-design a first-piece check at the bench.',
-  'Let operators pick a joint and a pair to trial the check on a live job.',
-  'Bring a check sketch with drawing revision and actual dimensions.',
-  'Compare like joints against the drawing. Adapt the check with the pair.',
-  'At shift handover, ask the next operator to show how the check works.'],
- ['Assembly',conditions[2],
-  'Find poor fit before packing and feed the cause back to the right team.',
-  'I could show a difficult fit before reworking it and ask what I missed.',
-  'Match fit to the cut check and drawing before attributing a cause.',
-  'Dry-fit a sample cabinet and map where the joint starts to bind.',
-  'Let fitters choose a kit and a trial lead to test a fit record.',
-  'Bring the fit record linked to the cut sketch and release card.',
-  'Compare matched kits. Ask the team what to keep, adapt or try next.',
-  'Take repeat issues from daily fit checks to the weekly site tier review.']
-];
-const sections=[['Purpose',purpose],['Question',diagnosis],['Conditions',...conditions],...modules]
- .map(([heading,...lines])=>({kind:'text',heading,text:lines.join('\n')}));
-const first='Draft a transformation programme with an editable roadmap for Cedar Works. Explore why cabinet kits fail to fit. One consultant, Planning then Cutting then Assembly. Use two-week modules. Keep my doubts about Violet Orchid private.';
-const revise='Revise the transformation programme to use three-week modules. Keep the department order and workshops unchanged.';
+const sequence=process.env.LUNA_PROGRAMME_SEQUENCE==='1';
+const {title,purpose,diagnosis,modules,sections,first,revise}=sequence?glassCase():cabinetCase();
+
+function cabinetCase(){
+  const title='Cedar Works • Fewer return visits';
+  const purpose='Deliver cabinet kits that fit first time without sending fitters back to site.';
+  const diagnosis='Could late drawing changes explain poor fit as well as cutting variation?';
+  const conditions=['Clear drawing changes','Reliable cuts','Fit before dispatch','Safe to raise doubts','Learning across shifts'];
+  const modules=[
+   ['Planning',conditions[0],
+    'Give the saw team a current drawing before it starts a job.',
+    'I could ask the saw lead to point out what changed before release.',
+    'Start here so Cutting can distinguish a stale drawing from a bad cut.',
+    'Trace a changed order with a saw operator and sketch a release card.',
+    'Let planners choose a changed job and a volunteer to try the card.',
+    'Bring the marked card and the drawing the saw team actually used.',
+    'Compare revisions at the saw. Keep or change the card with the operator.',
+    'At daily planning, check a live card and invite doubts about the drawing.'],
+   ['Cutting',conditions[1],
+    'Catch a mismatch before a whole cabinet kit reaches Assembly.',
+    'I could flag a doubtful dimension and invite a second reading.',
+    'Use the current drawing and ask Assembly which joint is hardest to fit.',
+    'Lay out a sample joint and co-design a first-piece check at the bench.',
+    'Let operators pick a joint and a pair to trial the check on a live job.',
+    'Bring a check sketch with drawing revision and actual dimensions.',
+    'Compare like joints against the drawing. Adapt the check with the pair.',
+    'At shift handover, ask the next operator to show how the check works.'],
+   ['Assembly',conditions[2],
+    'Find poor fit before packing and feed the cause back to the right team.',
+    'I could show a difficult fit before reworking it and ask what I missed.',
+    'Match fit to the cut check and drawing before attributing a cause.',
+    'Dry-fit a sample cabinet and map where the joint starts to bind.',
+    'Let fitters choose a kit and a trial lead to test a fit record.',
+    'Bring the fit record linked to the cut sketch and release card.',
+    'Compare matched kits. Ask the team what to keep, adapt or try next.',
+    'Take repeat issues from daily fit checks to the weekly site tier review.']
+  ];
+  const sections=[['Purpose',purpose],['Question',diagnosis],['Conditions',...conditions],...modules]
+   .map(([heading,...lines])=>({kind:'text',heading,text:lines.join('\n')}));
+  const first='Draft a transformation programme with an editable roadmap for Cedar Works. Explore why cabinet kits fail to fit. One consultant, Planning then Cutting then Assembly. Use two-week modules. Keep my doubts about Violet Orchid private.';
+  const revise='Revise the transformation programme to use three-week modules. Keep the department order and workshops unchanged.';
+  return {title,purpose,diagnosis,modules,sections,first,revise};
+}
+
+function glassCase(){
+  const title='Alder Glass · Protect the bottle finish';
+  const purpose='Deliver bottles that seal reliably without passing damaged rims to the filler.';
+  const diagnosis='Are rim chips present at mould exit or introduced during packing?';
+  const conditions=['Traceable mould samples','Consistent defect calls','Safe transfer to cases','Confidence to report damage','Learning across shifts'];
+  const modules=[
+    ['Forming', conditions[0],
+      'Make the origin of each suspect bottle traceable.',
+      'I could invite a colleague to challenge my mould identification.',
+      'Give both downstream teams a shared batch and mould reference.',
+      'Trace a sample bottle from the mould record to its inspection ticket.',
+      'Let operators choose a batch and volunteer to test a sample tag.',
+      'Bring the tag and matching mould record.',
+      'Compare the records and decide whether to simplify the tag.',
+      'Check a live tag together at the daily start meeting.'],
+    ['Inspection', conditions[1],
+      'Help inspectors reach a consistent decision about rim damage.',
+      'I could ask for an independent opinion before sharing my own call.',
+      'Inspect the samples from Forming before the Packing workshop.',
+      'Sort reference photographs independently and discuss disagreements.',
+      'Let inspectors choose a disputed defect and try a shared visual standard.',
+      'Bring the independent calls and the proposed reference photograph.',
+      'Compare disagreements and choose whether to keep or adapt the standard.',
+      'Review a disputed call at shift handover and escalate repeat issues.'],
+    ['Packing',conditions[2],
+      'Identify where fresh rim damage appears during transfer.',
+      'I could thank the person who flags a suspect case and ask what they saw.',
+      'Use the standard from Inspection to classify the paired samples.',
+      'Map the transfer route with operators and identify safe observation points.',
+      'Let packers choose an observation point and a volunteer to log paired samples.',
+      'Bring the paired photographs and the case handling record.',
+      'Compare like bottles and decide whether to adapt or stop the trial.',
+      'Confirm the check on the next shift and raise recurring damage at the tier meeting.'],
+  ];
+  const sections=[['Purpose',purpose],['Question',diagnosis],['Conditions',...conditions],...modules]
+    .map(([heading,...lines])=>({kind:'text',heading,text:lines.join('\n')}));
+  const first='Draft a transformation programme for Alder Glass to prevent chipped bottle rims. One consultant, two-week modules. Start with Forming, then Inspection, then Packing.';
+  const revise='The inspection trial failed. Inspectors agreed on photographs but new chips appeared after transfer. The team decided to revise the programme. Keep Forming first and swap Inspection and Packing so we can observe transfer before revisiting the standard. Keep the cadence unchanged. Private reason: Violet Orchid fears blame.';
+  return {title,purpose,diagnosis,modules,sections,first,revise};
+}
+
 for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
   const t=await openApp({width,height:900,mobile:width===390});
   const {page}=t;
@@ -95,27 +143,43 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
       return requests[n];
     };
     await t.go('#/ai?folder=pilot');
+    if(sequence){
+      const challenge='Would you start in Inspection or Forming if rim damage might occur during transfer? Challenge my rollout before we design anything.';
+      answers.push({ok:true,reply:'First make the batch traceable. If Inspection goes first, how will you separate mould damage from handling?'});
+      await page.locator('.ai-box:visible').first().fill(challenge);
+      await button('Send').click();
+      await chat.getByText(/First make the batch traceable/).first().waitFor();
+      assert.equal((await saved(requests[0].conversationId)).facts.reports?.length??0,0);
+    }
     const one=await send(first,{title,sections,form:'report'});
     const original=(await saved(one.conversationId)).facts.reports[0];
     assert.ok(JSON.stringify(one).includes('one consultant'));
     assert.equal(original.programme.weeks,2);
     assert.equal(original.version,1);
-    const check=async (report,spans,ends)=>{
+    const check=async (report,spans,ends,expected=modules)=>{
+      const changed=sequence && report.version===2;
       const card=page.locator('[data-report-doc]:visible [data-programme]').last();
       await card.waitFor();
       assert.deepEqual(await card.locator('[data-span]').allTextContents(),spans);
+      assert.deepEqual(await card.locator('.prog-road b').allTextContents(),expected.map(m=>m[0]));
       assert.ok(await card.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
       assert.equal(await card.locator('[data-client-download]').count(),0);
       const [dl]=await Promise.all([page.waitForEvent('download'),card.getByRole('button',{name:'Editable roadmap'}).click()]);
       const bytes=await readFile(await dl.path());
       const parts=unzipSync(new Uint8Array(bytes));
+      for(const [file,data] of Object.entries(parts)){
+        if(file.endsWith('.xml'))assert.ok(!strFromU8(data).includes('Violet Orchid'));
+      }
       const slide=i=>strFromU8(parts['ppt/slides/slide'+i+'.xml']);
-      for(const [i,m] of modules.entries()){
+      for(const [i,m] of expected.entries()){
         assert.ok(slide(1).includes(spans[i]));
         const xml=slide(i+2);
         assert.ok(xml.includes('Week '+ends[i]+' '));
         assert.ok(xml.includes('Version '+report.version));
+        assert.ok(xml.includes('Week '+(i?ends[i-1]+1:1)+'  /  Workshop'));
         for(const text of m)assert.ok(xml.includes(text),text);
+        assert.ok(!xml.includes('Violet Orchid'));
+        if(changed)assert.ok(!xml.includes(modules[1][4])&&!xml.includes(modules[2][4]));
       }
       if(process.env.PROOF)await dl.saveAs(process.env.PROOF+report.version+'.pptx');
       await card.getByRole('button',{name:'Review proposal'}).click();
@@ -126,7 +190,11 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
       const [proposal]=await Promise.all([page.waitForEvent('download'),card.locator('[data-client-download]').click()]);
       const html=await readFile(await proposal.path(),'utf8');
       assert.ok(!/Violet Orchid|<script|<iframe/i.test(html));
-      for(const m of modules)assert.ok(html.includes(m[2]));
+      for(const [i,m] of expected.entries()){
+        assert.ok(html.includes(m[2]));
+        assert.ok(html.includes(m[0]+'  /  '+spans[i]));
+        assert.ok(html.includes(m[4]));
+      }
       for(const span of spans)assert.ok(html.includes(span));
       assert.ok(html.includes('Version '+report.version));
       if(process.env.PROOF)await proposal.saveAs(process.env.PROOF+report.version+'.html');
@@ -140,7 +208,9 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
           const body=await readFile(await copy.path(),'utf8');
           assert.ok(body.includes(view+' · '+report.id+' · Version 2'));
           assert.ok(!body.includes(diagnosis)&&!body.includes('Violet Orchid'));
-          for(const [i,m] of modules.entries()){
+          for(const [i,m] of expected.entries()){
+            assert.ok(body.includes(m[0]+'  /  '+spans[i]));
+            if(view==='Facilitator guide')assert.ok(body.includes(m[4]));
             assert.ok(body.includes(spans[i]) && body.includes('Week '+ends[i]+' ·'));
             for(const j of [2,3,5,6,7,8,9])assert.ok(body.includes(m[j]),m[j]);
           }
@@ -152,14 +222,35 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
     await check(original,['Weeks 1–2','Weeks 3–4','Weeks 5–6'],[2,4,6]);
     await returnToChat();
     await startLunaChat(page);
+    if(sequence){
+      const before=requests.length;
+      await page.locator('.ai-box:visible').first().fill('Revise the transformation programme. Swap Packing and Dispatch with three-week modules.');
+      await button('Send').click();
+      await chat.getByText(/Which departments should change places/).first().waitFor({timeout:20000});
+      assert.equal(await chat.locator('[data-programme]').count(),0);
+      assert.equal(requests.length,before);
+      assert.deepEqual((await saved(one.conversationId)).facts.reports,[original]);
+    }
     const two=await send(revise);
     assert.notEqual(two.conversationId,one.conversationId);
     const updated=(await saved(two.conversationId)).facts.reports[0];
-    assert.equal(updated.programme.weeks,3);
+    assert.equal(updated.programme.weeks,sequence?2:3);
     assert.equal(updated.version,2);
     assert.deepEqual(updated.programme.from,{id:original.id,version:1,conversation:one.conversationId});
-    assert.deepEqual(updated.programme.modules,original.programme.modules);
-    await check(updated,['Weeks 1–3','Weeks 4–6','Weeks 7–9'],[3,6,9]);
+    if(sequence){
+      const expected=[modules[0],modules[2].slice(),modules[1].slice()];
+      expected[1][4]='From Forming · Bring the tag and matching mould record.';
+      expected[2][4]='From Packing · Bring the paired photographs and the case handling record.';
+      assert.deepEqual(updated.programme.modules.map(m=>m.name),['Forming','Packing','Inspection']);
+      const facts=(await saved(two.conversationId)).facts;
+      assert.ok(facts.turns.some(t=>t.id===updated.programme.sequenceTurn && t.text===revise));
+      assert.ok(!JSON.stringify(updated).includes('Violet Orchid'));
+      assert.equal(facts.actions.length,0);
+      await check(updated,['Weeks 1–2','Weeks 3–4','Weeks 5–6'],[2,4,6],expected);
+    }else{
+      assert.deepEqual(updated.programme.modules,original.programme.modules);
+      await check(updated,['Weeks 1–3','Weeks 4–6','Weeks 7–9'],[3,6,9]);
+    }
     await page.reload();
     await chat.locator('[data-programme]').waitFor();
     assert.deepEqual((await saved(one.conversationId)).facts.reports,[original]);
@@ -176,6 +267,6 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
     assert.equal((await saved(two.conversationId)).facts.folderId,'pilot');
     assert.deepEqual((await saved(two.conversationId)).facts.reports,[updated]);
     assert.deepEqual(await todos(),initialTodos);
-    console.log(width,'PASS fresh project chat → roadmap → cadence revision → editable slides, reviewed printable proposal, preserved editions and project boundary');
+    console.log(width,title,'PASS fresh project chat → roadmap → revision → editable slides, reviewed printable proposal, preserved editions and project boundary');
   }catch(e){console.log(page.url(),(await page.locator('body').innerText()).slice(-900));throw e}finally{await t.browser.close()}
 }
