@@ -109,6 +109,30 @@ for (const width of [390, 1440]) {
     assert.equal((await saved(other.conversationId)).facts.folderId, 'rollout-1');
     assert.deepEqual((await saved('history-0')).facts, before);
     console.log('PASS revised instructions in fresh chat, separate same-name project', width);
+    // On a cold return, let the conversation load before the slower project list.
+    // Hold only the IndexedDB list response. No delay in the New chat interaction.
+    await page.addInitScript(()=>{
+      const getAll=IDBObjectStore.prototype.getAll;
+      let delayed=true;
+      IDBObjectStore.prototype.getAll=function(...args){
+        const req=getAll.apply(this,args);
+        if(delayed && this.name==='studies'){
+          const add=req.addEventListener.bind(req);
+          req.addEventListener=(name,fn,...opts)=>add(name,name==='success'?function(e){
+            setTimeout(()=>{delayed=false; fn.call(req,e);},4200);
+          }:fn,...opts);
+        }
+        return req;
+      };
+    });
+    await page.goto(new URL('/?restore=1#/ai?c=history-0',page.url()).href,{waitUntil:'domcontentloaded'});
+    await page.locator('.ai-turns:visible').getByText('Only Jo can facilitate.',{exact:false}).first().waitFor();
+    await startLunaChat(page);
+    assert.match(page.url(),/folder=rollout-0/);
+    const fresh = await send('What did we decide about the rollout?');
+    assert.equal((await saved(fresh.conversationId)).facts.folderId, 'rollout-0');
+    assert.ok(fresh.focus.includes(corrected) && !fresh.focus.includes('Excluded site'));
+    console.log('PASS New chat during project restoration',width);
   } finally {
     await t.browser.close();
   }

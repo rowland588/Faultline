@@ -69,22 +69,60 @@ export function comparesTrials(words:string,open=false) {
 
 type Edition={conversation:string;report:ConvReport};
 
-// A source chat may have been moved or archived since the revision. Only use
-// records that are still visible in this exact project and read scope.
+function parentOf(records:Edition[],source:Edition) {
+  const child=source.report;
+  const ref=child.programme?.from;
+  if(!ref)return;
+  const matches=records.filter(r=>r.conversation===ref.conversation && r.report.id===ref.id);
+  if(matches.length!==1)return;
+  const parent=matches[0].report;
+  if(!parent.programme || parent.version!==ref.version || parent.version+1!==child.version ||
+     !(parent.at<child.at))return;
+  return matches[0];
+}
+
+// Cadence edits copy the ordered modules intact. A reorder, a new exercise
+// or a changed review must never move the boundary between reported trials.
+function cadenceOnly(parent:ConvReport,child:ConvReport) {
+  const a=parent.programme,b=child.programme;
+  return !!a && !!b && !b.sequenceTurn &&
+    ((a.weeks===2 && b.weeks===3) || (a.weeks===3 && b.weeks===2)) &&
+    a.purpose===b.purpose && a.diagnosis===b.diagnosis &&
+    JSON.stringify(a.conditions)===JSON.stringify(b.conditions) &&
+    a.modules.length===b.modules.length && a.modules.every((m,i)=>{
+      const other=b.modules[i];
+      return (Object.keys(m) as (keyof typeof m)[]).every(k=>m[k]===other[k]) &&
+        Object.keys(m).length===Object.keys(other).length;
+    });
+}
+
+// Walk only exact links still visible in this project and read scope.
+// The schedule may be newer than the experiment that teams are reviewing.
 export function compareTrialEditions(records:Edition[],source:Edition,chats:ToolStudy[],words:string,before:number) {
-  const current=source.report;
-  const ref=current.programme?.from;
-  if(!ref || !current.programme || !(current.at<before))return;
-  const parents=records.filter(r=>r.conversation===ref.conversation && r.report.id===ref.id);
-  if(parents.length!==1)return;
-  const prior=parents[0].report;
-  if(!prior.programme || prior.version!==ref.version || prior.version+1!==current.version ||
-     !(prior.at<current.at) || prior===current)return;
+  const latest=source.report;
+  if(!latest.programme || !(latest.at<before))return;
+  let current=latest;
+  let parent=parentOf(records,source);
+  while(parent && cadenceOnly(parent.report,current)){
+    current=parent.report;
+    parent=parentOf(records,parent);
+  }
+  if(!parent || !current.programme)return;
+  let prior=parent.report;
+  // A timing edit before the retry must not hide the original reports either.
+  while(prior.programme?.from){
+    const earlier=parentOf(records,parent);
+    if(!earlier)return;
+    if(!cadenceOnly(earlier.report,prior))break;
+    parent=earlier;
+    prior=parent.report;
+  }
+  if(!prior.programme)return;
   const mentions=current.programme.modules.filter(m=>tokens(words).includes(tokens(m.name)));
   const changed=current.programme.modules.filter(m=>prior.programme?.modules.some(p=>p.name===m.name && p.practice!==m.practice));
   const inferred=/\bthis (?:trial|experiment)\b/i.test(words);
-  const candidates=mentions.length ? mentions : inferred ? changed : [];
-  if(candidates.length!==1)return;
+  const candidates=mentions.length ? mentions.filter(m=>changed.includes(m)) : inferred ? changed : [];
+  if(mentions.length>1 || candidates.length!==1)return;
   const next=candidates[0];
   const old=prior.programme.modules.find(m=>m.name===next.name);
   if(!old)return;
@@ -94,6 +132,8 @@ export function compareTrialEditions(records:Edition[],source:Edition,chats:Tool
     version:r.version, proposedOn:new Date(r.at).toISOString().slice(0,10),
     practice:m.practice,evidence:m.evidence,review:m.review,sustain:m.sustain,reports,
   });
-  return {department:next.name,previous:edition(prior,old,groups.previous),current:edition(current,next,groups.current)};
+  return {department:next.name,
+    schedule:{version:latest.version,weeks:latest.programme.weeks},
+    previous:edition(prior,old,groups.previous),current:edition(current,next,groups.current)};
 }
 export type TrialComparison=ReturnType<typeof compareTrialEditions>;

@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Keeping the experiment when timing changes · 23 December 2026
+
+On 86650c88 a timing-only v3 compared v2 with v3, losing the original correction. The Brindle check now retains v1’s mismatch, v2’s B71 correction and B83 disagreement, plus a later report of a missing B90 tag. The team has no paired result to verify. The three-week schedule in v3 moves Coating to weeks 4–6 without changing the exercise. The workbook, guide, proposal and slides must reflect that timing while private reports stay in chat.
+
+One reload also opened an unfiled chat before the project list arrived. Reproduced separately with a slow IndexedDB list. Run luna-project-recall.mjs alongside the three programme cases. Check that New chat waits for the visible project and saves the question there. In the room demo follow “Is it holding across shifts?” with “What if we move to three-week modules?” See #221 for checks and production replay. The fixtures script replies and simulate the phone layout.
+
 ## Following the experiment through a retry · 23 December 2026
 
 On 6ca9a520 a new Brindle chat lost the correction that the two crews had used different panels. The retry question now follows the saved parent reference and compares one department across those two proposals. The report time places each account on one side of the revision. A direct correction travels with the account it amends. Missing reports, a disputed result and an intention to continue must stay distinct. No programme write tool is offered for the comparison.

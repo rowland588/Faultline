@@ -51,13 +51,14 @@ function DrawerSummary({ icon, label }: { icon: IconName; label: string }) {
   return <summary className="luna-drawer-link"><Icon name={icon} size={19} /><span>{label}</span><Icon className="luna-drawer-chevron" name="chevron" size={14} /></summary>;
 }
 
-export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPick, onNewNote, onWorkspace, onDashboards, onTools, onReports, onStartWalk, onResumeWalk, onArtifact, onOpenFolder, onGone }: {
+export function LunaDrawer({ all, folders, openId, viewFolder, newChatPending, onOverview, onPick, onNewNote, onWorkspace, onDashboards, onTools, onReports, onStartWalk, onResumeWalk, onArtifact, onOpenFolder, onGone }: {
   all: ToolStudy[] | null;
   folders: ToolStudy[] | null;
   openId?: string;
   /** The Luna work folder the drawer is showing — undefined is the root. */
   viewFolder?: string;
   onOverview: (folder: ToolStudy) => void;
+  newChatPending?: boolean;
   onPick: (id?: string) => void;
   onNewNote: () => void;
   /** Start a walk: a note, with Luna's voice, asking where you are. */
@@ -366,7 +367,7 @@ export function LunaDrawer({ all, folders, openId, viewFolder, onOverview, onPic
   return (
     <div ref={drawer} className="ai-drawer luna-drawer" data-luna-drawer>
       <div className="luna-drawer-primary">
-        <button type="button" className="luna-drawer-link" data-ai-new onClick={() => { setQuery(''); onPick(); }}>
+        <button type="button" className="luna-drawer-link" data-ai-new disabled={newChatPending} aria-busy={newChatPending} onClick={() => { setQuery(''); onPick(); }}>
           <Icon name="pencil" size={19} />New chat
         </button>
         {onWorkspace && <button type="button" className="luna-drawer-link mw-open" onClick={()=>setNotice(onWorkspace()||'')} aria-haspopup="dialog"><Icon name="case" size={19}/><span>Client workspace</span></button>}
