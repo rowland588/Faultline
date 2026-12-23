@@ -23,6 +23,15 @@ describe('Luna audience demonstration', () => {
     expect(revised?.analysis?.question).toBe(options?.analysis?.question);
     expect(revised?.words).toContain('bring Engineering into the design now');
     expect(revised?.analysis?.rows[2].value).toContain('trace each decision');
+    const question = 'What did we decide about the pilot?';
+    expect(demoVoiceChoice(question)).toBe(true);
+    expect((await demoAnswer(options!,question))?.words).toContain('who can coach');
+    expect((await demoAnswer(revised!,question))?.words).toContain('my proposal');
+    const compare = 'Compare the slide versions';
+    expect(demoVoiceChoice(compare)).toBe(true);
+    const versions = await demoAnswer(revised!,compare);
+    expect(versions?.analysis?.rows[2].value).toContain('Production first');
+    expect(versions?.words).toContain('View earlier slides');
     expect(saveRoomArtifact).not.toHaveBeenCalled();
     expect(invokeColleague).not.toHaveBeenCalled();
   });

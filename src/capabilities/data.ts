@@ -1,3 +1,4 @@
+import { retainDecks } from '../lib/data/earlierDecks';
 import { makeEdition } from '../lib/data/mediaEdition';
 /* CONVERSATIONAL DATA — one layer for every source (10 November, docs/CONVERSATIONAL-DATA.md — Rowland: "I should be able to talk to Luna
  * about a factory, a production problem, a test, an experiment or a set of figures … ask questions, explore the information, challenge
@@ -67,7 +68,12 @@ const outputsOf = (s: Pick<ToolStudy, 'facts'>): Required<DataFacts> => {
 const resultMap = (o: Required<DataFacts>) => new Map(o.results.map(r => [r.id, r]));
 const chartMap = (o: Required<DataFacts>) => new Map(o.charts.map(c => [c.id, c]));
 async function writeOutputs(id: string, change: (o: Required<DataFacts>) => Partial<DataFacts>): Promise<void> {
-  await patchStudy(id, cur => ({ facts: { ...cur.facts, ...change(outputsOf(cur)) } as ToolStudy['facts'] }));
+  await patchStudy(id, cur => {
+    const before = outputsOf(cur);
+    const changes = change(before);
+    const history = retainDecks(cur.facts, before.reports, changes.reports);
+    return { facts: { ...cur.facts, ...changes, ...history } as ToolStudy['facts'] };
+  });
 }
 
 /* ------------------------------------------------------------------ the register */

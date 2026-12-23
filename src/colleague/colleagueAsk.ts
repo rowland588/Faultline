@@ -27,6 +27,7 @@ import { colleagueReply, fastChatKind } from '../tools/colleague/colleagueAssist
 import type { CapCall, CapRef, CapResult, ColleagueJob } from '../capabilities/types';
 import { asksWhichLoss } from './presentAsk';
 import { discussionOnly } from './acts';
+import { currentChatOnly } from './projectRecall';
 import { asksForChatRecall, conversationWindow, historyNotice } from './conversationWindow';
 import type { GatewayTurn } from './conversation';
 import { briefJobClose, JOB_CLOSE_WORDS, jobOpen, jobStands, wordCount } from './job';
@@ -361,7 +362,7 @@ export interface LoopAsk {
   images?: { photo: string; data: string }[];
   /** Built for the first work round of this answer. Later rounds reuse it unless set_focus (or kin) moved the subject. */
   focus: () => Promise<string> | string;
-  priorWalk?: () => Promise<string>;
+  recallFocus?: () => Promise<string>;
   today: string;
   conversationId?: string;
   /** How I work — read once per question (lib/preferences preferencesText), so a line remembered meanwhile goes next time. */
@@ -492,8 +493,8 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
          A pending work round reuses this answer's first focus unless the subject moved. */
       let focus: string;
       if (recall) {
-        focus = ask.priorWalk
-          ? await (heldFocus ??= ask.priorWalk())
+        focus = ask.recallFocus
+          ? await (heldFocus ??= ask.recallFocus())
           : 'The person is asking what was said. Answer from this conversation. If the detail is missing, ask for it. Leave all work and plan steps as they stand.';
       } else if (fastStart) {
         focus = pending ? await ask.focus() : '';
@@ -599,7 +600,8 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
          When another go can follow, what it found is handed on. When this is the last go and time remains, one close ask
          turns those results into the answer. Out of time, or stopped before the round, she says how far she got. */
       if (round === MAX_ROUNDS && deps.stopped?.()) break;
-      const results: CallResult[] = await runRoundCalls(a.calls, deps, readOnlyReason);
+      const results: CallResult[] = await runRoundCalls(a.calls, deps, readOnlyReason,
+        recall && (!!ask.recallFocus || currentChatOnly(personText)));
       outcomes.push(...results);
       for (const r of results) {
         if (r.ok) { held.push({ says: r.says, data: r.data }); completedThisTurn.push(r.says); legOk += 1; }
@@ -699,7 +701,7 @@ export function orderCalls(calls: readonly CapCall[]): CapCall[] {
   return [...docs, ...restBefore, calls[send], ...restAfter];
 }
 
-async function runRoundCalls(calls: CapCall[], deps: LoopDeps, readOnlyReason?: string): Promise<CallResult[]> {
+async function runRoundCalls(calls: CapCall[], deps: LoopDeps, readOnlyReason?: string, boundedRecall = false): Promise<CallResult[]> {
   const jobBatch: ReadyWrite[] = [];
   const results: CallResult[] = [];
   const flushBatch = () => flushJobWriteBatch(jobBatch, deps, results);
@@ -715,6 +717,14 @@ async function runRoundCalls(calls: CapCall[], deps: LoopDeps, readOnlyReason?: 
     }
     const job = await readJob(deps);
     const d = deps.describe(call.name);
+    // The selected chat or project already supplies the allowed evidence.
+    // A read-only search can otherwise widen the scope after the first round.
+    if (boundedRecall && call.name === 'recall') {
+      const says = 'Stay within the supplied conversation evidence. Ask for the missing detail if needed.';
+      await deps.onStep({ call, title: d?.title ?? 'Find earlier conversations', kind: 'read', status: 'refused', says, refs: [] });
+      results.push({ id: call.id, ok: false, says });
+      continue;
+    }
     if (readOnlyReason && d && d.kind !== 'read') {
       const says = readOnlyReason + ' The proposed change was not made.';
       await deps.onStep({ call, title: d.title, kind: d.kind, status: 'refused', says, refs: [] });

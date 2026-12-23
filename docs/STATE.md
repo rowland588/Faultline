@@ -1,5 +1,29 @@
 # Luna — current state, 2 December 2026
 
+## Reopening the previous handover presentation · 23 December 2026
+
+On 9286984 the handover recommendation changed correctly but both PowerPoint downloads had the same name. The first chat card retained a version number with no way to reopen those slides. For self-contained presentations the conversation now keeps the previous content when the report changes. Open **View earlier slides** on that reply to read it or export PowerPoint or a PDF handout. Earlier previews have no presentation, evidence or HTML save controls. Edit the current deck in the work pane. The deck cover, PowerPoint metadata, filenames and handout footer identify the version. Version numbers follow the existing section changes.
+
+This is a fresh export of saved content. Existing lost versions cannot be reconstructed. No snapshot for charts, data dependencies, study pictures, drawings, photos, investigation reports or analysis packs. A 250,000 character history limit per conversation stops additional snapshots without removing saved ones. For those cases the previous reply still identifies the version only. Keep issued files separately.
+
+Run luna-presentation-editions at 1440 and 390 px. Revise the first recommendation, preserve the next-shift test, reload and check both editions against the downloaded editable text and handouts. In the room demo ask “Show a strategy discussion”, “We only have one consultant”, then “Compare the slide versions”. The example is scripted. No new model claims. See [#221](https://github.com/rowland588/Faultline/issues/221) for release evidence.
+
+Next test a chart-backed management deck after the underlying weekly data changes. Also revisit the sparse second page for a single separately agreed action in the Lever Tree A3 printout.
+
+## Typing after reopening a line chat · 23 December 2026
+
+In fbd7b49, luna-client-office failed on Send. On reload the North Packing question could disappear while the line's customer was still loading. Wait for the saved conversation and its line list before accepting input or restoring a question. Actual changes to the customer or subject still release the previous draft. The original test exercises the follow-up after approval and reload. No report or PDF change for this fix.
+
+## Picking up a decision in a new project chat · 23 December 2026
+
+On 9286984 a new project chat saved under the right folder but “What did we decide about the rollout?” omitted the correction from a week-old discussion. A dedicated recall path now uses dated words from the person's other conversations in that project. It groups a statement with successive corrections, keeps a bounded selection and asks for clarification when needed. It excludes notes, assistant replies, struck words and archived conversations. The existing walk path keeps priority. “In this chat” keeps the original conversation-only path. A requested search of earlier chats cannot expand a bounded recall question.
+
+Project overview → Project instructions stores reusable guidance with the project. Make access to the project the boundary for what you put here. The overview PDF still uses the goal and omits instructions. No new tables or provider changes. The room example distinguishes a proposed pilot from an agreement. Ask “Show a strategy discussion”, “We only have one consultant”, then “What did we decide about the pilot?”
+
+Use luna-project-recall for 390 and 1440 px, including the downloaded overview, and luna-project-continuity for the earlier tab switch. See [#221](https://github.com/rowland588/Faultline/issues/221) for publication evidence. Scripted responses test context delivery, storage and permissions in the browser. Real provider quality and physical phone testing remain separate.
+
+Next, compare approved original and revised customer handover editions from Print selection, including a reopened project and same-name work for a second customer. Check branch identity, exclusions and rendered pages.
+
 ## Opening a project chat during a customer change · 22 December 2026
 
 On bfbe4e3, following a chat link as another tab changed customer could clear the link and start a new chat. The normal customer menu passed. In the overlapping case the next request had one turn instead of three. The full-page switch now checks a newly requested chat against the incoming customer history and its project. It always leaves the previous session behind once safe to leave. A stale or ambiguous link still resets. This is a local navigation check. The storage and server permissions are unchanged.

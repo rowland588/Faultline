@@ -5,6 +5,7 @@ import {filingRequest,fileFromChat,filedProof} from '../colleague/work/collectio
 import {manufacturingBrief} from '../colleague/manufacturing';
 import {VoicePhoto} from '../colleague/VoiceThread';
 import {opensPartnerWalk,startPartner} from '../colleague/walkPartner';
+import { earlierDecks } from '../lib/data/earlierDecks';
 import { selectEdition } from '../lib/data/mediaEdition';
 import { availableBooks, captureWork, pendingRequest, prepareWork, recoveredDocument, retryWords, sameFiles, workChanged, workRef, type PreparedWork } from '../colleague/workBrief';
 import { conversionSource } from '../colleague/creationPlan';
@@ -77,7 +78,8 @@ import { deskWide, OPEN_EVENT, peekPendingOpen, setLunaPanel, takePendingOpen, S
 import { openSearch } from '../ui/JumpTo';
 import { isEnvRoute, onChats, onShowInEnvironment } from '../colleague/environment';
 import { scopeOf } from '../lib/scope';
-import { conversationFocus, drawWhatWasAsked, firstConversationRound, noteConfirmed, prepareCall, recordStep } from '../colleague/turnRules';
+import { currentChatOnly } from '../colleague/projectRecall';
+import { earlierProjectMessages, conversationFocus, drawWhatWasAsked, firstConversationRound, noteConfirmed, prepareCall, recordStep } from '../colleague/turnRules';
 import { createPortal } from 'react-dom';
 import { LUNA_BAR_SLOT } from '../ui/ContextBar';
 import { displayStudies } from '../lib/displayStudies';
@@ -88,7 +90,7 @@ import { useAccess } from '../cloud/access';
 import { uid } from '../lib/ids';
 import { isoDay, niceDay, todayISO } from '../lib/weeks';
 import { nav, navReplace, parseRoute, useRoute, type Route } from '../state/useRoute';
-import { useFactoryLines } from '../lib/useFactoryLines';
+import { useFactoryLinesRead } from '../lib/useFactoryLines';
 import { useProjects } from '../lib/useProjects';
 import { Icon, type IconName } from '../ui/Icon';
 import { MoreMenu, type MoreItem } from '../ui/parts';
@@ -247,7 +249,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   /* beside a page (the panel, docs/LUNA-WORKSPACE.md W2): the page's line or project starts a new conversation, and Luna is told what
      is on the screen beside her */
   const pageScope = page ? scopeOf(page) : undefined;
-  const lines = useFactoryLines();
+  const { lines, read: linesRead } = useFactoryLinesRead();
   const { projects } = useProjects();
   const lineQ = route.query.get('line') ?? '';
   const projectQ = route.query.get('project') ?? '';
@@ -557,7 +559,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     const exitHall = () => nav(open.id ? `/ai?c=${encodeURIComponent(open.id)}` : '/ai');
     return (
       <LunaPlace.Provider value="page">
-        <Conversation lines={lines} projects={projects} artifacts={artifacts} workspaceRequest={workspaceRequest} manualLineId={start?.scope.lineId} canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} start={open.id ? undefined : start} screen={screen} shown hall onHallExit={exitHall} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} onPartner={opening=>goWalk({walk:{opening}})} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined}
+        <Conversation lines={lines} linesRead={linesRead} projects={projects} artifacts={artifacts} workspaceRequest={workspaceRequest} manualLineId={start?.scope.lineId} canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} start={open.id ? undefined : start} screen={screen} shown hall onHallExit={exitHall} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} onPartner={opening=>goWalk({walk:{opening}})} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined}
           onMade={id => {
             setOpen(o => ({ ...o, id }));
             if (shownRef.current) try { history.replaceState(historyState(), '', `#/ai/conversation?c=${encodeURIComponent(id)}`); } catch { /* visit */ }
@@ -581,7 +583,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
           openAsWork(href);
         }} /></main>}
       <div className={overview ? 'luna-project-chat-hidden' : 'luna-project-chat-content'}>
-        <Conversation lines={lines} projects={projects} artifacts={artifacts} workspaceRequest={workspaceRequest} manualLineId={start?.scope.lineId} canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} onPartner={opening=>goWalk({walk:{opening}})} folderId={viewFolder} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
+        <Conversation lines={lines} linesRead={linesRead} projects={projects} artifacts={artifacts} workspaceRequest={workspaceRequest} manualLineId={start?.scope.lineId} canLeave={canLeaveConversation} key={open.key} id={open.id} asNote={!open.id && !!open.note} walk={open.walk} walks={walkList} lastChat={lastChat} onResumeWalk={resumeWalk} onWalkWords={onWalkWords} onPartner={opening=>goWalk({walk:{opening}})} folderId={viewFolder} pageLineId={pageScope?.kind === 'line' ? pageScope.wsId : undefined} pageProjectId={pageScope?.kind === 'project' ? pageScope.projectId : undefined} start={open.id ? undefined : start} screen={screen} shown={shown && !overview} dock={slot === 'panel' ? { onFull: full, onClose: () => setLunaPanel('closed') } : undefined} onMade={id => {
         setOpen(o => ({ ...o, id }));
         /* the address is the conversation's only while it is the page on screen — never another page's address rewritten */
         const current = parseRoute(window.location.hash);
@@ -642,9 +644,10 @@ function useLunaBarSlot(on: boolean): HTMLElement | null {
   return el;
 }
 
-function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, id, start, manualLineId, onMade, onList, listOn = false, onNew, onEndNote, screen, dock, shown = true, hall, onHallExit, folderId, pageLineId, pageProjectId, asNote, walk, walks = [], lastChat, onResumeWalk, onPartner, onWalkWords }: {
+function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest, canLeave, id, start, manualLineId, onMade, onList, listOn = false, onNew, onEndNote, screen, dock, shown = true, hall, onHallExit, folderId, pageLineId, pageProjectId, asNote, walk, walks = [], lastChat, onResumeWalk, onPartner, onWalkWords }: {
   // Both entry points already subscribe to these live lists in the parent.
   lines: LocationWorkspace[];
+  linesRead: boolean;
   projects: Project[];
   artifacts: StandingArtifact[];
   workspaceRequest?: {current:boolean};
@@ -942,7 +945,10 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
   const customer = study ? customerOfChat(study, id => lines.find(l => l.id === id)?.clientName ?? '') : '';
   const lastTurn = turns[turns.length - 1];
   const folder = (study && folderIdOf(study)) || '';
-  const canResume = viewer && study && lastTurn && !lastTurn.struck &&
+  // On reload a line can supply the customer after the chat itself arrives.
+  // Do not accept or restore a draft under a temporary unassigned identity.
+  const loadingScope = (!!id && study === undefined) || (!!cur?.scope.lineId && !linesRead);
+  const canResume = !loadingScope && viewer && study && lastTurn && !lastTurn.struck &&
     photoDraft(viewer, study, customer, folder, cur?.id || '', lastTurn);
   useLayoutEffect(() => {
     const before = tabQuestion.current;
@@ -965,7 +971,7 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
   const handoff = useChatHandoff(canResume ? viewer : '', customer, canResume ? study.id + ':' + lastTurn.id : '',
     JSON.stringify([folder,cur?.id || '',lastTurn?.id]));
   useLayoutEffect(() => {
-    const next = photoDraft(viewer, study, customer, (study && folderIdOf(study)) || '', cur?.id || '', turns[turns.length - 1]);
+    const next = loadingScope ? undefined : photoDraft(viewer, study, customer, (study && folderIdOf(study)) || '', cur?.id || '', turns[turns.length - 1]);
     const before = photoQuestion.current;
     if (before?.key === next?.key && before?.scope === next?.scope && before?.photo === next?.photo) return;
     photoQuestion.current = next?.photo ? next : undefined;
@@ -989,7 +995,7 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
         setTyping(saved);
       }
     }
-  }, [viewer, study, customer, cur?.id, turns]);
+  }, [loadingScope, viewer, study, customer, cur?.id, turns]);
   const box = useRef<HTMLTextAreaElement>(null);
   useEffect(() => { try { sessionStorage.removeItem('faultline.ai-compose-open'); } catch { /* fine */ } }, []);
   const [said, setSaid] = useState<Said>(null);
@@ -1842,18 +1848,21 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
         const names = [...savedReportNames];
         return names.length===1 ? 'I’ve saved “'+names[0]+'”. You can open it here.' : undefined;
       };
+      const recallFolder = folderIdOf(chatBeforeAsk);
       const end = await colleagueLoop({
         ...(inHand ? { client: inHand } : {}),
         ...(restricted ? {turns: [{role:'person' as const,text:[request,note && !request.includes(note) ? 'My description: '+note : ''].filter(Boolean).join('\n'),at:new Date(at).toISOString()}]} : conversationInput(modelTurns, named)),
         worked: restricted ? [] : workedInCode(asked),
         earlier,
         ...(!restricted && previousWalkQuestion(latestWords) ? {
-          priorWalk: async () => {
+          recallFocus: async () => {
             // A combined question is still read-only, but needs both the walk and the displayed edition.
             if (target?.kind === 'artifact' && referencesReview(latestWords)) return focusedConversation();
             const { previousWalkEvidence } = await import('../capabilities/memory');
             return previousWalkEvidence(cid, ctx().userId, latestWords, at);
           },
+        } : !restricted && recallFolder && !factsBeforeAsk.note && !currentChatOnly(latestWords) ? {
+          recallFocus: () => earlierProjectMessages(cid, ctx().userId, latestWords, recallFolder),
         } : {}),
         /* THE SECOND LOOK: an answer that leaves her own plan open is sent back to her once (colleague/colleagueAsk) */
         unfinished: async ran => {
@@ -3663,7 +3672,7 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
      and wins from then on. (`wide` is worked out below, once the work is known.) */
   const timers = useTimers();
   const reminders = useReminders(session?.user.id);
-  const canSend = !asking && (typing.trim().length > 0 || (!takingDown && !!study && unansweredTurns(turns).length > 0));
+  const canSend = !loadingScope && !asking && (typing.trim().length > 0 || (!takingDown && !!study && unansweredTurns(turns).length > 0));
   const waitingCard = turns.some(t => (t.used ?? []).some(u => u.status === 'waiting' && waits.current.has(u.callId)));
   /* Luna product env, before the first turn (24 November — ChatGPT chrome): orb, name, compose; chats in the left rail */
   const envCalmEmpty = !dock && shown && turns.length === 0 && !takingDown;
@@ -3755,7 +3764,7 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
     const map = new Map(fromChat.map(a => [a.id, a]));
     for (const a of bornArts) if (!map.has(a.id)) map.set(a.id, a);
     if (standingArt && !map.has(standingArt.id)) map.set(standingArt.id, standingArt);
-    return { results: new Map(o.results.map(r => [r.id, r])), charts: new Map(o.charts.map(c => [c.id, c])), reports: o.reports, artifacts: [...map.values()], ...(me ? { by: me } : {}) };
+    return { results: new Map(o.results.map(r => [r.id, r])), charts: new Map(o.charts.map(c => [c.id, c])), reports: o.reports, history: earlierDecks(facts), artifacts: [...map.values()], ...(me ? { by: me } : {}) };
   }, [facts, me, bornArts, standingArt]);
   const presentReport = useCallback((reportId: string) => {
     if (!sid.current) return;
@@ -4040,8 +4049,8 @@ function Conversation({ lines, projects, artifacts, workspaceRequest, canLeave, 
               (typedQuestion.current || handoff.sync.delivery==='conflict') &&
               <DraftStatus {...handoff.sync} resolved={text=>setBox(text,true)}/>}
             <div className="ai-box-wrap">
-              <textarea ref={box} className="ai-box" rows={1} value={typing} maxLength={4000}
-                placeholder={roomOn || !listening ? (takingDown ? 'Write a line…' : fromDashboardShelf && savedArtifact?.recipe ? 'Ask Luna about this dashboard…' : 'Ask Luna…') : (takingDown ? 'Taking this down…' : 'Listening — talk…')} aria-label={takingDown ? 'Write a line' : 'Ask Luna'}
+              <textarea ref={box} className="ai-box" disabled={loadingScope} aria-busy={loadingScope} rows={1} value={typing} maxLength={4000}
+                placeholder={loadingScope ? 'Opening conversation…' : roomOn || !listening ? (takingDown ? 'Write a line…' : fromDashboardShelf && savedArtifact?.recipe ? 'Ask Luna about this dashboard…' : 'Ask Luna…') : (takingDown ? 'Taking this down…' : 'Listening — talk…')} aria-label={takingDown ? 'Write a line' : 'Ask Luna'}
                 onChange={e => { const er = ear.current; if (er && !roomDown.current) { ear.current = null; er.abort(); setListening(false); stopQuiet(); } stopSpeaking(); spoken.current = false; setBox(e.target.value, true); }}
                 onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && window.matchMedia?.('(pointer: fine)').matches) { e.preventDefault(); if (canSend) void send(); } }} />
             </div>
@@ -4253,7 +4262,7 @@ function RefChips({ refs: all, label = 'Records' }: { refs: readonly CapRef[]; l
 /** A step's mark: done ticked, failed or dropped a warning, the rest a look. */
 const stepIcon = (st: Used['status']): IconName => (st === 'done' ? 'check' : st === 'failed' || st === 'dropped' ? 'warning' : 'search');
 
-interface Outs extends VisualOutputs { artifacts: HtmlArtifact[] }
+interface Outs extends VisualOutputs { artifacts: HtmlArtifact[]; history: ReturnType<typeof earlierDecks> }
 function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, onAgain, outs, onShow, onPresent, conversationId, actionContext, job, onDashboard, onTrack, activeGallery, hallThread, onMakerRate }: {
   /** The job in hand while this turn is being worked (docs/LUNA-AGENT.md) — its plan, ticking. */
   job?: ColleagueJob;
@@ -4394,6 +4403,11 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
           const rep = outs.reports.find(x => x.id === id);
           const lastRef = [...made].reverse().find(x => x.kind === 'convreport' && x.id.startsWith(`${id}@`));
           const latestHere = (Number(v) || rep?.version) === rep?.version && lastRef?.id === r.id;
+          const prior = !latestHere && outs.history.find(d => d.id === id && d.version === Number(v));
+          if (rep && prior) return <details key={r.id} className="ai-guide-lesson" data-report-step={id}>
+            <summary>View earlier slides · {prior.title} · version {prior.version}</summary>
+            <ReportDocument historical report={prior} results={outs.results} charts={outs.charts} by={outs.by} />
+          </details>;
           return rep ? <div key={r.id}><ReportCard report={rep} version={Number(v) || rep.version} latest={latestHere} results={outs.results} charts={outs.charts} conversationId={conversationId} {...(outs.by ? { by: outs.by } : {})} {...(latestHere && onPresent ? { onPresent: () => onPresent(rep.id) } : {})} />{latestHere && beside}</div> : null;
         })}
         {!t.answering && (t.text || made.length > 0) && conversationId && <details className={used.length ? "ai-working" : "ai-message-options"} data-reply-faultline onToggle={e => { if (e.currentTarget.open) setActionsLoaded(true); }}><summary aria-label="Actions for this reply">{used.length ? "Action and evidence" : "⋯"}</summary>{actionsLoaded && <><CreateAction sources={[
@@ -4748,6 +4762,8 @@ function workOutput(work: WorkRef, outs?: Outs, onPresent?: (reportId: string) =
   if (work.kind === 'result') { const r = outs.results.get(id); return r ? <ResultTable result={r} /> : <p className="sub">That result is not in this conversation any more.</p>; }
   if (work.kind === 'chart') { const c = outs.charts.get(id); return c ? <ChartCard chart={c} version={Number(v) || c.versions.length} results={outs.results} animated /> : <p className="sub">That chart is not in this conversation any more.</p>; }
   const rep = outs.reports.find(x => x.id === id);
+  const prior = rep && outs.history.find(d => d.id === id && d.version === Number(v));
+  if (prior) return <ReportDocument historical report={prior} results={outs.results} charts={outs.charts} by={outs.by} />;
   return rep ? <>{v && Number(v) !== rep.version && <p className="sub">This source was linked at version {v}. The report below is the current version, {rep.version}.</p>}<ReportDocument report={rep} results={outs.results} charts={outs.charts} conversationId={conversationId} {...(outs.by ? { by: outs.by } : {})} {...(onPresent ? { onPresent: () => onPresent(rep.id) } : {})} /></> : <p className="sub">That report is not in this conversation any more.</p>;
 }
 

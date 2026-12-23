@@ -9,6 +9,7 @@ import { LOOK_AGAIN, lendsNothing } from '../figureCheck';
 import type { CapCall, ColleagueJob, CapResult } from '../../capabilities/types';
 
 const KINDS: Record<string, { kind: 'read' | 'write' | 'local'; title: string }> = {
+  recall: { kind: 'read', title: 'Find earlier conversations' },
   list_problems: { kind: 'read', title: 'Problems on the register' },
   set_focus: { kind: 'local', title: 'Change the subject' },
   raise_problem: { kind: 'write', title: 'Raise a problem' },
@@ -54,6 +55,17 @@ describe('the client loop', () => {
     expect(sent.turns.slice(-2)).toEqual(last);
     expect(sent.turns.length).toBeLessThan(65);
     expect(turns).toHaveLength(624);
+  });
+
+  it('keeps a read tool from widening a bounded recall request', async () => {
+    for (const text of ['What did I say in this chat?', 'What did we decide about the pilot?']) {
+      const r = rig([{ ok: true, reply: '', calls: [{ id: 'r', name: 'recall', input: { words: 'pilot' } }] },
+        { ok: true, reply: 'Which pilot?' }]);
+      await colleagueLoop({ ...ask, turns: [{ role: 'person', text, at: 'now' }],
+        ...(text.includes('pilot') ? { recallFocus: async () => 'No matching messages' } : {}) }, r.deps);
+      expect(r.ran).toEqual([]);
+      expect(r.steps[0].status).toBe('refused');
+    }
   });
 
   it('refuses a model-proposed job update on a recall question and keeps an explicit follow-on request actionable', async () => {

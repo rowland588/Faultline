@@ -2005,6 +2005,7 @@ node scripts/acceptance/luna-chat-home.mjs
 node scripts/acceptance/luna-context-recall.mjs
 node scripts/acceptance/luna-stream-reading.mjs
 node scripts/acceptance/luna-strategic-chat.mjs  # Correction and personal follow-up without setup or tools
+node scripts/acceptance/luna-project-recall.mjs  # Fresh project chat, earlier correction, reusable instructions and downloaded overview
 node scripts/acceptance/luna-project-continuity.mjs  # Same project names, customer switch during navigation, saved correction
 node scripts/acceptance/luna-walk-camera.mjs
 node scripts/acceptance/luna-walk-comparison.mjs

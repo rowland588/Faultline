@@ -13,6 +13,7 @@
 import { handSnapshot } from '../capabilities/hand';
 import { recallHistory } from '../capabilities/recallScope';
 import { recentLines } from './recall';
+import { projectInstructions, projectRecall } from './projectRecall';
 import { myOrgRole } from '../org/orgRole';
 import { forcedOrgRole } from '../org/orgStore';
 import { ORG_ROLES, roleName } from '../org/organisation';
@@ -119,6 +120,17 @@ export function firstConversationRound(cid: string, extra: FocusExtra = {}, ctx?
     earlier: read.study.then(previousFigures),
   };
 }
+export async function earlierProjectMessages(cid: string, userId: string | undefined, question: string, expectedFolder: string) {
+  const snapshot = await handSnapshot();
+  const here = snapshot.studies.find(s => s.id === cid);
+  const fallback = 'Answer only from this conversation. Ask if the detail is missing. Leave all records unchanged.';
+  if (!here || !isConversation(here) || factsOfConversation(here).note) return fallback;
+  const history = await recallHistory(snapshot.studies, here, userId, snapshot);
+  if (snapshot.stored !== chosenClient()) throw Error('The selected customer changed. Ask again in the current workspace.');
+  return history.project?.id === expectedFolder
+    ? projectRecall(history.project, history.studies, question) : fallback;
+}
+
 export function conversationFocus(cid: string, extra: FocusExtra = {}, ctx?: CapCtx) {
   return focusForTurn(readTurn(cid), extra, ctx);
 }
@@ -198,7 +210,7 @@ async function focusForTurn(read: ReturnType<typeof readTurn>, extra: FocusExtra
     readDrafts(),
     recallHistory(studies, study, ctx?.userId, snapshot),
   ]);
-  const picture = [projectPicture, standingNow, connectionHealth].filter(Boolean).join('\n') || undefined;
+  const picture = [projectVisible && projectInstructions(history.project), projectPicture, standingNow, connectionHealth].filter(Boolean).join('\n') || undefined;
   const selected = picked?.userId && picked.userId === ctx?.userId ? visible.find(s => s.id === picked.id) : undefined;
   const knownFiles = filesKnown(newestFiles(visible), (x, o) => sourceSaid(x, undefined, o), undefined, { now: Date.now(), unseen: new Set(readTold().map(x => x.sourceId)) });
   const files = selected ? [`Selected file: ${sourceSaid(selected)}. Use this source for follow-up questions.`, ...knownFiles] : knownFiles;
