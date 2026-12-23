@@ -5,8 +5,9 @@ import {unzipSync,strFromU8} from 'fflate';
 import {openApp} from '../lib/tocBrowser.mjs';
 import {startLunaChat} from '../lib/lunaContext.mjs';
 
-const sequence=process.env.LUNA_PROGRAMME_SEQUENCE==='1';
-const {title,purpose,diagnosis,modules,sections,first,revise}=sequence?glassCase():cabinetCase();
+const panel=process.env.LUNA_PROGRAMME_TRIAL==='1';
+const sequence=!panel && process.env.LUNA_PROGRAMME_SEQUENCE==='1';
+const {title,purpose,diagnosis,modules,sections,first,revise}=panel?panelCase():sequence?glassCase():cabinetCase();
 
 function cabinetCase(){
   const title='Cedar Works • Fewer return visits';
@@ -46,6 +47,32 @@ function cabinetCase(){
    .map(([heading,...lines])=>({kind:'text',heading,text:lines.join('\n')}));
   const first='Draft a transformation programme with an editable roadmap for Cedar Works. Explore why cabinet kits fail to fit. One consultant, Planning then Cutting then Assembly. Use two-week modules. Keep my doubts about Violet Orchid private.';
   const revise='Revise the transformation programme to use three-week modules. Keep the department order and workshops unchanged.';
+  return {title,purpose,diagnosis,modules,sections,first,revise};
+}
+
+function panelCase(){
+  const title='Brindle Steel Panels';
+  const purpose='Protect the finish on folded panels through to dispatch.';
+  const diagnosis='Are the marks present at the booth or first noticed in Packing?';
+  const conditions=['Clear handover','Shared finish standard','Freedom to challenge','Quick response','Cross-shift learning'];
+  const modules=[
+    ['Forming',conditions[0],'Identify folded edges at risk.','Invite the next operator to query the tag.',
+      'Give Coating the rack and edge reference.','Trace an edge to the folding record.',
+      'Let operators choose a rack to tag.','Bring a tag and a matching rack card.',
+      'Compare the record with the tag and adjust the wording.','Check the next handover at the daily meeting.'],
+    ['Coating',conditions[1],'Agree how to assess a borderline finish.','Ask the next shift to challenge my judgement.',
+      'Use the rack tag from Forming to match a sample.','Compare sample panels under the bench lamp.',
+      'Let each shift select an example for comparison.','Bring each shift’s assessment and the rack tags.',
+      'Compare the assessments and decide whether to repeat the test.','Revisit the example at the daily meeting.'],
+    ['Packing',conditions[2],'Raise disputed calls before wrapping.','Thank a colleague for challenging my call.',
+      'Challenge the assessment supplied by Coating.','Discuss a disputed panel with the booth lead.',
+      'Ask packers to nominate a disputed finish.','Bring the panel reference and a photograph.',
+      'Check the two accounts and agree whether to adapt the handover.','Raise unresolved differences at the weekly tier meeting.'],
+  ];
+  const sections=[['Purpose',purpose],['Question',diagnosis],['Conditions',...conditions],...modules]
+    .map(([heading,...lines])=>({kind:'text',heading,text:lines.join('\n')}));
+  const first='Draft a transformation programme for Brindle Steel Panels. Help Forming, Coating then Packing protect the finish on folded panels. One consultant, two-week modules.';
+  const revise='Revise only the Coating experiment in our transformation programme. Have each shift choose the same tagged panel under the bench lamp, review both calls before deciding whether to continue and check the handover at the next shift meeting.';
   return {title,purpose,diagnosis,modules,sections,first,revise};
 }
 
@@ -191,7 +218,7 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
       const html=await readFile(await proposal.path(),'utf8');
       assert.ok(!/Violet Orchid|<script|<iframe/i.test(html));
       for(const [i,m] of expected.entries()){
-        assert.ok(html.includes(m[2]));
+        for(const field of [2,6,8,9])assert.ok(html.includes(m[field]));
         assert.ok(html.includes(m[0]+'  /  '+spans[i]));
         assert.ok(html.includes(m[4]));
       }
@@ -231,6 +258,74 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
       assert.equal(requests.length,before);
       assert.deepEqual((await saved(one.conversationId)).facts.reports,[original]);
     }
+    if(panel){
+      const say=async(words)=>{
+        const n=requests.length,reply='Test response '+String.fromCharCode(65+n)+'.';
+        answers.push({ok:true,reply});
+        await page.locator('.ai-box:visible').first().fill(words);
+        await button('Send').click();
+        await chat.getByText(reply,{exact:false}).first().waitFor({timeout:20000});
+        return requests[n];
+      };
+      const question='In our revised programme, what did the Coating trial actually show across shifts, what did the team decide and what evidence is still missing?';
+      const day='Day shift reported that the Coating trial in our programme passed. They thought the booth caused the thin patch.';
+      const night='Night shift disputed the Coating trial result. They found a thin patch under the bench lamp.';
+      const correction='Correction. The crews compared different panels. The cause is unknown.';
+      const choice='The Coating team decided to adapt the trial by comparing the same tagged panel.';
+      const trial=await say(day);
+      await say(night);
+      await say(correction);
+      await say(choice);
+      await say('Private reason for the Coating trial. Violet Orchid fears blame.');
+      await page.reload();
+      await chat.getByText(choice,{exact:false}).first().waitFor();
+      await startLunaChat(page);
+      const res=await say(question);
+      assert.notEqual(res.conversationId,trial.conversationId);
+      assert.ok(res.focus.includes(day),'Missing day shift report');
+      assert.ok(res.focus.includes(night)&&res.focus.includes(correction)&&res.focus.includes(choice));
+      assert.ok(res.focus.indexOf(correction)>res.focus.indexOf(night));
+      assert.ok(!JSON.stringify(res).includes('Violet Orchid'));
+      assert.ok(!res.focus.includes('Test response'));
+      assert.match(res.focus,/reported/i);
+      const records=(await saved(trial.conversationId)).facts;
+      for(const words of [day,night,correction,choice]){
+        const turn=records.turns.find(t=>t.text===words);
+        assert.ok(turn && res.focus.includes(new Date(turn.at).toISOString().slice(0,10)));
+      }
+      assert.equal(records.reports?.length??0,0);
+      assert.equal((await saved(res.conversationId)).facts.reports?.length??0,0);
+      const local=await say('In this chat, what happened in the Coating trial in our programme?');
+      assert.ok(!local.focus.includes(night)&&!local.focus.includes(day));
+      const replacement=['Let both shifts choose the same tagged panel and use the bench lamp.',
+        'Compare both calls and decide whether to continue the trial.',
+        'Check the tagged panel handover at the next shift meeting.'];
+      const req=await send(revise,{title,form:'report',sections:[{kind:'text',heading:'Coating',text:replacement.join('\n')}]});
+      assert.ok(!JSON.stringify(req).includes('Violet Orchid'));
+      const updated=(await saved(req.conversationId)).facts.reports[0];
+      const expected=structuredClone(modules);
+      [expected[1][6],expected[1][8],expected[1][9]]=replacement;
+      const plan=structuredClone(original.programme);
+      [plan.modules[1].practice,plan.modules[1].review,plan.modules[1].sustain]=replacement;
+      plan.from={id:original.id,version:1,conversation:one.conversationId};
+      assert.equal(updated.version,2);
+      assert.deepEqual(updated.programme,plan);
+      await check(updated,['Weeks 1–2','Weeks 3–4','Weeks 5–6'],[2,4,6],expected);
+      await page.reload();
+      await chat.locator('[data-programme]').waitFor();
+      assert.deepEqual((await saved(one.conversationId)).facts.reports,[original]);
+      const facts=(await saved(req.conversationId)).facts;
+      assert.deepEqual(facts.reports,[updated]);
+      assert.equal(facts.actions.length,0);
+      await t.go('#/ai?folder=other');
+      const other=await say(question);
+      assert.match(other.focus,/No matching proposal/);
+      assert.ok(!other.focus.includes(purpose)&&!other.focus.includes(day));
+      assert.deepEqual(await todos(),initialTodos);
+      console.log(width,title,'PASS cross-shift trial, correction, team choice, amended activity and reviewed copies');
+      continue;
+    }
+
     const two=await send(revise);
     assert.notEqual(two.conversationId,one.conversationId);
     const updated=(await saved(two.conversationId)).facts.reports[0];

@@ -1,3 +1,5 @@
+import { trialQuotes } from '../colleague/programmeTrial';
+import { chosenClient } from '../lib/activeClient';
 import { isConversation } from '../colleague/conversation';
 import { getStudy, listAllStudies } from '../db';
 import { folderIdOf } from '../colleague/lunaFolder';
@@ -5,7 +7,8 @@ import type { ConvReport } from '../lib/data/outputs';
 import { recallHistory } from './recallScope';
 
 // An edition belongs to a private chat. Only an active project can extend its scope.
-export async function programmeScope(cid:string, userId?:string) {
+async function readScope(cid:string, userId?:string) {
+  const client=chosenClient();
   const here = await getStudy(cid);
   const facts=here?.facts as {archivedChat?:boolean;note?:boolean}|undefined;
   if (!userId || !here || !isConversation(here) || here.deletedAt || (here.ownerId && here.ownerId!==userId) ||
@@ -20,15 +23,28 @@ export async function programmeScope(cid:string, userId?:string) {
   }
   const editions = chats.flatMap(chat=>((chat.facts as {reports?:ConvReport[]}).reports??[])
     .filter(r=>r.programme).map(report=>({report,conversation:chat.id})));
-  return {folder,editions};
+  if(client!==chosenClient())return;
+  return {folder,editions,chats};
 }
 
-export async function programmeSource(cid:string, userId:string|undefined, currentOnly:boolean, selected?:string) {
-  const scope=await programmeScope(cid,userId);
+export async function programmeScope(cid:string, userId?:string) {
+  const scope=await readScope(cid,userId);
+  return scope && {folder:scope.folder,editions:scope.editions};
+}
+
+export async function programmeSource(cid:string, userId:string|undefined, currentOnly:boolean, selected?:string,
+  review?:{words:string;before:number}) {
+  const scope=await readScope(cid,userId);
   if(!scope)return;
   const records=scope.editions.filter(x=>!currentOnly||x.conversation===cid);
-  const matches=selected ? records.filter(x=>x.conversation===cid && x.report.id===selected)
-    : records.filter(x=>!records.some(y=>y.report.programme?.from?.conversation===x.conversation &&
+  const latest=records.filter(x=>!records.some(y=>y.report.programme?.from?.conversation===x.conversation &&
       y.report.programme.from.id===x.report.id));
-  if(matches.length===1)return {...matches[0],selection:{folder:scope.folder,currentOnly,selected}};
+  const matches=selected ? records.filter(x=>x.conversation===cid && x.report.id===selected) : latest;
+  if(matches.length!==1)return;
+  const [source]=matches;
+  // Never attach trial material to writes, earlier editions or competing drafts.
+  const quotes=review && latest.length===1 && latest[0]===source
+    ? trialQuotes(scope.chats.filter(c=>!currentOnly||c.id===cid),source.report,review.words,review.before)
+    : [];
+  return {...source,quotes,selection:{folder:scope.folder,currentOnly,selected}};
 }

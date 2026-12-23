@@ -2004,6 +2004,7 @@ The CI full release gate runs `scripts/gate.sh` in explicit phases on separate r
 node scripts/acceptance/luna-chat-home.mjs
 node scripts/acceptance/luna-context-recall.mjs
 node scripts/acceptance/luna-stream-reading.mjs
+LUNA_PROGRAMME_TRIAL=1 node scripts/acceptance/luna-programme.mjs  # Brindle Steel Panels, reported trial, correction, single experiment revision and exports
 LUNA_PROGRAMME_SEQUENCE=1 node scripts/acceptance/luna-programme.mjs  # Trial, reorder, print, reload and ask about review evidence in a new project chat
 node scripts/acceptance/luna-programme.mjs  # Rehearse one consultant, two cadences and print approval across project chats
 node scripts/acceptance/luna-word-process.mjs  # Reopen a chat guide and inspect its editable Word steps and version

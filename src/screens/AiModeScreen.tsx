@@ -15,6 +15,8 @@ import { followTrial, readTrial, trialRequest, trialTranscription, type TrialRea
 import { TrialReadings } from '../colleague/TrialReadings';
 import { requestedOrder, sequenceRequest } from '../lib/data/programmeSequence';
 import { cadence, changeCadence } from '../lib/data/programme';
+import { experimentDepartment, experimentInstructions, experimentRequest } from '../lib/data/programmeExperiment';
+import { trialQuestion } from '../colleague/programmeTrial';
 import { asksAboutProgramme, needProgramme, programmeEvidence } from '../lib/data/programmeReview';
 import { programmeSource } from '../capabilities/programmeSource';
 import { strategyIntent } from '../lib/data/strategy';
@@ -1765,6 +1767,18 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
       const weeks=programme ? cadence(request) ?? 2 : undefined;
       const chosenProgramme=target?.kind==='convreport'?reports.find(r=>r.programme&&target.id===r.id+'@'+r.version):undefined;
       const revisable=!restricted && !factsBeforeAsk.note && !programme;
+      const editingTrial=revisable && !writing && experimentRequest(request,!!chosenProgramme);
+      const trialSource=editingTrial && (!target || chosenProgramme)
+        ? await programmeSource(cid,ctx().userId,currentChatOnly(request),chosenProgramme?.id) : undefined;
+      const trialPlan=trialSource?.report.programme;
+      const experiment=trialPlan && experimentDepartment(trialPlan,request);
+      if(editingTrial && (!experiment || !trialSource || trialSource.selection.folder!==folderIdOf(chatBeforeAsk) ||
+          (chosenProgramme && trialSource.report.version!==chosenProgramme.version)))
+        return await pause('Open the programme and name one department whose experiment you want to revise. I have left the proposal unchanged.');
+      const trialDraft=trialSource && trialPlan && experiment ? {
+        source:{conversation:trialSource.conversation,id:trialSource.report.id,version:trialSource.report.version},
+        weeks:trialPlan.weeks,selection:trialSource.selection,experiment,
+      }:undefined;
       const sequence=revisable && sequenceRequest(request,!!chosenProgramme);
       const revisedWeeks=revisable ? (sequence?cadence(request):changeCadence(request)) : undefined;
       if (programme && (!weeks||restricted||factsBeforeAsk.note))
@@ -1792,7 +1806,7 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
         if (result.show && sid.current===cid && !visualDismissed.current) showWork(result.show,{made:true});
         return;
       }
-      const intent = !restricted && !factsBeforeAsk.note && strategyIntent(request);
+      const intent = !editingTrial && !restricted && !factsBeforeAsk.note && strategyIntent(request);
       // On a phone the sheet closes before the consultant can type. Resolve "this
       // proposal" only from the immediately preceding reply in this conversation.
       const preceding = history[history.length-1];
@@ -1802,7 +1816,7 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
       const lastOutput = previousOutputs?.length === 1 ? previousOutputs[0] : undefined;
       const proposal = lastOutput?.kind === 'convreport' && reports.some(r => r.strategy && lastOutput.id === r.id + '@' + r.version)
         ? lastOutput : null;
-      const open = !site && !writing && sid.current === cid
+      const open = !editingTrial && !site && !writing && sid.current === cid
         ? openDocumentRevision(request, target ?? proposal, reports, artifacts) : undefined;
       const selectedProposal = intent === 'revise' && target?.kind === 'convreport' && sid.current === cid
         ? reports.find(r => r.strategy && target.id === r.id + '@' + r.version) : undefined;
@@ -1814,13 +1828,16 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
       const additional: unknown[] = [];
       const strategyDraft = strategy ? {source:strategy.source,additional} : writing && writing.kind==='strategy A3' ? {create:true as const} : undefined;
       const revision = strategy ? {report:strategy.report,html:false} : open;
-      const turnContext = () => ({...ctx(), readingWords: latestWords, strategyDraft, programmeDraft:weeks?{weeks}:undefined});
+      const turnContext = () => ({...ctx(), readingWords: latestWords, strategyDraft, programmeDraft:trialDraft ?? (weeks?{weeks}:undefined)});
 
       const workingPreferences = () => blank ? manufacturingBrief(request) : [houseRulesText(houseRulesNow()), preferencesText(), practiceHint(session?.user.id, request), meetingRecall(request, asked), manufacturingBrief(request)].filter(Boolean).join('\n');
       const gallery = graphsRequested(request) || /\b(?:diagrams|forms|documents|reports)\b/i.test(request);
       const named = photoLabels(asked);
       const images: { photo: string; data: string }[] = [];
-      const photoTurns = blank ? [] : site ? selectPhotoTurns(asked,request,site.subject,named) : asked.filter(x => x.kind === 'photo' && !x.struck && x.media);
+      const proposalQuestion=revisable && !writing && !revision && !previousWalkQuestion(latestWords)
+        && (!target || target.kind==='convreport') && asksAboutProgramme(latestWords,!!chosenProgramme);
+      const isolated=proposalQuestion || editingTrial;
+      const photoTurns = blank || isolated ? [] : site ? selectPhotoTurns(asked,request,site.subject,named) : asked.filter(x => x.kind === 'photo' && !x.struck && x.media);
       for (const t of photoTurns.slice(-TALK_LIMITS.images)) {
         const photo = named.get(t.id);
         const data = t.media ? await pictureForAssistant(t.media.blobKey, TALK_LIMITS.imageBytes) : undefined;
@@ -1828,9 +1845,7 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
       }
       const photosKeys = asked.filter(x => x.kind === 'photo' && x.media).map(x => ({ label: named.get(x.id) ?? 'P0', key: x.media?.blobKey ?? '', said: photoSaid(named.get(x.id) ?? 'P0', x as WalkTurn) }));
       /* remaining small talk skips files / Today; a work ask starts them now so the first gateway round does not wait in a line */
-      const programmeReview = revisable && !writing && !revision && !images.length && !previousWalkQuestion(latestWords)
-        && (!target || target.kind==='convreport') && asksAboutProgramme(latestWords,!!chosenProgramme);
-      const fastStart = programmeReview || !site && !images.length && (!!fastChatKind(latestWords) || asksForChatRecall(latestWords));
+      const fastStart = isolated || !site && !images.length && (!!fastChatKind(latestWords) || asksForChatRecall(latestWords));
       const focusExtra = { preferredName: chosenName, ...(screenRef.current ? { screen: screenRef.current } : {}), names: nameOf, placeKind: (x: string) => isAreaPlace(places.find(w => w.id === x)) ? 'area' : 'line', photos: photosKeys };
       const focusedConversation = async (focus = conversationFocus(cid, focusExtra, ctx())) => {
         const base = await focus;
@@ -1926,16 +1941,17 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
       const recallFolder = folderIdOf(chatBeforeAsk);
       const end = await colleagueLoop({
         ...(inHand ? { client: inHand } : {}),
-        ...(restricted ? {turns: [{role:'person' as const,text:[request,note && !request.includes(note) ? 'My description: '+note : ''].filter(Boolean).join('\n'),at:new Date(at).toISOString()}]} : conversationInput(modelTurns, named)),
-        worked: restricted ? [] : workedInCode(asked),
+        ...(isolated ? {turns:[{role:'person' as const,text:latestWords,at:new Date(at).toISOString()}]} : restricted ? {turns: [{role:'person' as const,text:[request,note && !request.includes(note) ? 'My description: '+note : ''].filter(Boolean).join('\n'),at:new Date(at).toISOString()}]} : conversationInput(modelTurns, named)),
+        worked: restricted || isolated ? [] : workedInCode(asked),
         earlier,
-        ...(programmeReview ? {
+        ...(proposalQuestion ? {
           programmeFocus: async () => {
             if (target && !chosenProgramme) return needProgramme;
-            const source=await programmeSource(cid,ctx().userId,currentChatOnly(latestWords),chosenProgramme?.id);
+            const source=await programmeSource(cid,ctx().userId,currentChatOnly(latestWords),chosenProgramme?.id,
+              {words:latestWords,before:originalRequest?.at ?? input[0]?.at ?? at});
             if (!source || source.selection.folder!==recallFolder || sid.current!==cid ||
                 (chosenProgramme && source.report.version!==chosenProgramme.version)) return needProgramme;
-            return programmeEvidence(source.report);
+            return programmeEvidence(source.report,trialQuestion(latestWords)?source.quotes:undefined);
           },
         } : !restricted && previousWalkQuestion(latestWords) ? {
           recallFocus: async () => {
@@ -1960,12 +1976,14 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
         focus: () => {
           if (blank) return 'Create a new empty form from this request alone. No stored observations or examples. Leave entry spaces blank. Do not open records or update an existing document.';
           if (site) return [basis(), ...selected.map(f=>f.kind + ' “' + f.name + '” [' + f.id + ']')].filter(Boolean).join('\n');
+          if(trialDraft)return JSON.stringify({title:trialSource?.report.title,purpose:trialPlan?.purpose,
+            module:trialPlan?.modules.find(m=>m.name===experiment)});
           if (focusOnce) { const p = focusOnce; focusOnce = undefined; return p; }
           return focusedConversation();
         },
         today: longDay(),
         conversationId: cid,
-        preferences: digital || plan.output === 'procedure' ? () => [workingPreferences(),plan.instructions].join('\n') : plan.dashboard ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the decision and audience to choose the layout, comparisons and drill-downs from actual workbook contents. Give evidence for a useful next investigation. Use the available data tools to produce the requested charts or report sections. If they named KPIs, query those columns. If they asked for the KPIs in the connected data, inspect the relevant files available to this conversation. For a combined dashboard work each requested KPI from its own workbook, identify the source file and sheet, and return a result reference for each. Use dates and lines from each source for comparable trend and breakdown views where available. If a named source cannot be read, explain the missing coverage. Combine measures across files only with verified keys, units, grain and denominators. The app assembles and saves the dashboard after those results exist, and turns on continuous tracking when they asked for it. Describe the findings. Never invent a figure.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance(writing.kind,request), 'Stay in this conversation. A place named for the document is a label. Do not open setup or create site records. When the brief is sufficient use build_report now without asking for permission to draft it.', plan.instructions, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one clear point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
+        preferences: isolated ? () => editingTrial ? experimentInstructions : '' : digital || plan.output === 'procedure' ? () => [workingPreferences(),plan.instructions].join('\n') : plan.dashboard ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the decision and audience to choose the layout, comparisons and drill-downs from actual workbook contents. Give evidence for a useful next investigation. Use the available data tools to produce the requested charts or report sections. If they named KPIs, query those columns. If they asked for the KPIs in the connected data, inspect the relevant files available to this conversation. For a combined dashboard work each requested KPI from its own workbook, identify the source file and sheet, and return a result reference for each. Use dates and lines from each source for comparable trend and breakdown views where available. If a named source cannot be read, explain the missing coverage. Combine measures across files only with verified keys, units, grain and denominators. The app assembles and saves the dashboard after those results exist, and turns on continuous tracking when they asked for it. Describe the findings. Never invent a figure.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance(writing.kind,request), 'Stay in this conversation. A place named for the document is a label. Do not open setup or create site records. When the brief is sufficient use build_report now without asking for permission to draft it.', plan.instructions, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one clear point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
         ...(spokenNow ? { spoken: true } : {}),
       }, {
         proposalReplacements: strategy ? inputs => { additional.push(...inputs); } : undefined,
@@ -1981,7 +1999,7 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
         invoke: (body, onText) => invokeColleague(body, onText, controller?.signal, writing ? 120000 : 45000),
         describe: name => { const c = capabilityByName(name); return c ? { kind: c.kind, title: c.title } : undefined; },
         run: async (call, confirmed) => {
-          if (programme && (call.name!=='build_report'||reportNumber>0))
+          if ((programme || editingTrial) && (call.name!=='build_report'||reportNumber>0))
             return {ok:false,why:'Use build_report once for this private proposal. Leave decisions and assignments to the team.'};
           if (strategyDraft && (call.name !== 'build_report' || reportNumber > 0))
             return {ok:false,why:'Keep this a proposal. Use build_report for the A3 draft only.'};

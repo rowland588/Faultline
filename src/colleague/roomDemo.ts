@@ -96,6 +96,7 @@ const cancelTrees = /^(?:luna[, ]+)?(?:please )?cancel (?:that|the) connection$/
 const treeReview = 'Example · Review connection';
 const treeDiscussion = 'Example · Engineering and Packaging reliability';
 const strategyExample = /^(?:please )?show (?:me )?(?:a |the )?strategy discussion$/i;
+const programmeTrial = /^what happened on nights[?]?$/i;
 const programmeReview = /^what should assembly bring to the review[?]?$/i;
 const reviseSequence = /^(?:please )?swap cutting and assembly[?]?$/i;
 const programmeExample = /^show (?:me )?(?:the )?transformation programme[?]?$/i;
@@ -112,7 +113,7 @@ const boardRequest = /\b(?:build|show|make|create|design|draw|sketch) (?:me |us 
 const packRequest = /^(?:luna[, ]+)?(?:show|make|create|build) (?:me )?(?:the |an? )?(?:A3 )?investigation pack$/i;
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|kiln dashboard|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || discussTrees.test(s) || joinTrees.test(s) || reverseTrees.test(s) || moveBranch.test(s) || cancelTrees.test(s) || strategyExample.test(s) || oneConsultant.test(s) || recallPilot.test(s) || compareSlides.test(s) || programmeExample.test(s) || programmeReview.test(s) || reviseSequence.test(s) || wordGuide.test(s) || strategySheet.test(s) || correctedChart.test(s) || showObjectives.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|kiln dashboard|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || discussTrees.test(s) || joinTrees.test(s) || reverseTrees.test(s) || moveBranch.test(s) || cancelTrees.test(s) || strategyExample.test(s) || oneConsultant.test(s) || recallPilot.test(s) || compareSlides.test(s) || programmeExample.test(s) || programmeTrial.test(s) || programmeReview.test(s) || reviseSequence.test(s) || wordGuide.test(s) || strategySheet.test(s) || correctedChart.test(s) || showObjectives.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
@@ -353,8 +354,15 @@ export async function demoAnswer(
       {label:'One pilot',value:'Test first, watch for gaps between teams'},
     ]},words:'At Wye Sample, Production and Engineering keep losing decisions at handover. Running two pilots could help the teams agree what a good handover looks like. Starting with one gives the team more coaching. How many people can support the change?'};
   }
+  if (programmeTrial.test(s) && state.analysis?.question==='Revised proposal · trace the poor fit back to Cutting') {
+    return {...state,playing:false,view:'analysis',analysis:{question:'Assembly trial · what the shifts reported',rows:[
+      {label:'Days',value:'The sample fitted. The crew suspected a cutting error on nights.'},
+      {label:'Nights',value:'The joint bound. The crews later found they had used different kits.'},
+      {label:'Team decision',value:'Try the same tagged kit on both shifts. The cause remains open.'},
+    ]},words:'The teams chose to adapt the trial. Bring both fit records to the next shift review before changing the cutting standard.'};
+  }
   if (programmeReview.test(s) && state.analysis?.question==='Revised proposal · trace the poor fit back to Cutting') {
-    return {...state,playing:false,words:'For the week 4 review, bring the kit drawing and a record of the joint that binds. Ask what would rule out a cutting problem. The team can keep, adapt or stop the trial. This is still a proposal.'};
+    return {...state,playing:false,words:'For the week 4 review, bring the kit drawing and a record of the joint that binds. Ask what would rule out a cutting problem. The team can keep, adapt or stop the trial. This is still a proposal. Try “What happened on nights?”'};
   }
   if (reviseSequence.test(s) && state.analysis?.question==='Cabinet kits that fit first time · proposed sequence') {
     return {...state, playing:false, view:'analysis',analysis:{question:'Revised proposal · trace the poor fit back to Cutting',rows:[
