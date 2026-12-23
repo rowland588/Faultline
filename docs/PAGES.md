@@ -1,5 +1,13 @@
 # Faultline — page contracts
 
+## Comparing the original trial with a retry · 23 December 2026
+
+In a private project, ask “Why did we change this experiment, what happened when we retried it, and is it holding across shifts?” If several departments changed, name the one you mean, for example “Compare the Coating trials in our programme before and after the change.”
+
+Luna can bring the two proposals and dated accounts into the conversation if the revised programme and its immediate source are both available. Describe each shift’s trial in its own message and put a correction directly after the report. The date tells you when someone reported it. Check the actual trial dates before drawing conclusions. A decision to carry on leaves the result open. Ask which shifts still need a comparable check.
+
+This is a private discussion. It leaves the programme, approvals and exports alone. A chat-only request stays within that chat. If a source is unavailable, identify the trial and share the observations you want to discuss here.
+
 ## Reviewing a trial across shifts · 23 December 2026
 
 In a project, describe what each shift saw in its trial. Name the department. Keep private commentary separate. For example, “In our programme, what did the Coating trial actually show across shifts, what did the team decide and what evidence is still missing?” A review can draw on dated reports and subsequent corrections from the current project after the proposal was saved. It needs one identifiable department and one current edition. The reported choice belongs to the team. Conflicting reports and missing comparisons leave the outcome open.

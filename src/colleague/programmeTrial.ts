@@ -15,34 +15,85 @@ export function trialQuestion(words:string) {
   return /\b(?:actually|happened|observed|observations?|found|decision|decide[ds]?|correction|reported|outcome|results?|disagree\w*|did (?:the|our|we))\b/i.test(words);
 }
 
-export function trialQuotes(chats:ToolStudy[], report:ConvReport, question:string, before:number): TrialQuote[] {
-  if(!report.programme||!trialQuestion(question))return [];
-  const tokens=(s:string)=>' '+s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ';
-  const names=report.programme.modules.map(m=>tokens(m.name));
-  const targets=names.filter(n=>tokens(question).includes(n));
+const tokens=(s:string)=>' '+s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim()+' ';
+
+export function trialQuotes(chats:ToolStudy[],report:ConvReport,question:string,before:number):TrialQuote[] {
+  if(!report.programme || !trialQuestion(question))return [];
+  const targets=report.programme.modules.filter(m=>tokens(question).includes(tokens(m.name)));
   if(targets.length!==1)return [];
-  const rows:{at:number;quote:TrialQuote}[]=[];
+  return collectReports(chats,report,targets[0].name,before)?.previous ?? [];
+}
+
+// Dates establish when someone reported something, not when the trial ran.
+// A later correction in the same discussion stays with the report it amends.
+function collectReports(chats:ToolStudy[],report:ConvReport,department:string,before:number,revisedAt=Infinity) {
+  const names=report.programme?.modules.map(m=>tokens(m.name))??[];
+  const rows:{at:number;previous:boolean;quote:TrialQuote}[]=[];
   for(const chat of chats){
-    let linked=false;
+    let linked:boolean|undefined;
     for(const turn of turnsOfConversation(factsOfConversation(chat))){
       if(turn.kind!=='typed' && turn.kind!=='said')continue;
       const words=(turn.text||turn.heard||'').trim();
-      if(turn.struck || !(turn.at>report.at && turn.at<before) || !words || words.length>500 ||
+      if(turn.struck || !(turn.at>report.at && turn.at<before) || turn.at===revisedAt || !words || words.length>500 ||
         /\?|\b(?:private|confidential|off the record|hypothetical|suppose|imagine|should we|could we|do not share)\b/i.test(words)){
-        linked=false;
+        linked=undefined;
         continue;
       }
       const mentioned=names.filter(n=>tokens(words).includes(n));
       const correction=/^(?:correction|actually|i meant|to clarify|let me correct)\b/i.test(words);
-      const direct=mentioned.length===1 && mentioned[0]===targets[0] &&
-        /\b(?:trial|experiment|test|workshop)\b/i.test(words) &&
+      const match=mentioned.length===1 && mentioned[0]===tokens(department);
+      const direct=match && /\b(?:trial|experiment|test|workshop|retry|retrial|retest)\b/i.test(words) &&
         /\b(?:observed|saw|found|noticed|reported|disputed|agreed|decided|chose|measured|recorded|failed|passed|showed|corrected)\b/i.test(words);
-      linked=direct || (linked && correction && !mentioned.length);
-      if(!linked)continue;
-      rows.push({at:turn.at,quote:{source:chat.id,day:new Date(turn.at).toISOString().slice(0,10),words,correction}});
+      if(!correction || linked===undefined || (mentioned.length && !match)){
+        linked=direct ? turn.at<revisedAt : undefined;
+      }
+      if(linked===undefined)continue;
+      rows.push({at:turn.at,previous:linked,quote:{source:chat.id,day:new Date(turn.at).toISOString().slice(0,10),words,correction}});
     }
   }
-  // Do not silently drop half of an observation/correction pair.
-  if(rows.length>10 || rows.reduce((n,row)=>n+row.quote.words.length,0)>2600)return [];
-  return rows.sort((a,b)=>a.at-b.at).map(row=>row.quote);
+  if(rows.length>10 || rows.reduce((n,row)=>n+row.quote.words.length,0)>2600)return;
+  rows.sort((a,b)=>a.at-b.at);
+  return {previous:rows.filter(r=>r.previous).map(r=>r.quote),current:rows.filter(r=>!r.previous).map(r=>r.quote)};
 }
+
+// A comparison is a read of the two saved proposals, never a request to edit.
+export function comparesTrials(words:string,open=false) {
+  const q=words.trim().replace(/^(?:luna[, ]+)?(?:please )?(?:in this chat,? )?/i,'');
+  if(!/^(?:(?:can|could|would) you )?(?:compare|why|how|what|did|is|are|has|have)\b/i.test(q) ||
+     !/\b(?:experiments?|trials?|retry|retries)\b/i.test(q) ||
+     /\b(?:send|save|write|draft|revise|update|create|assign|export|replace|delete|schedule|book)\b/i.test(q))return false;
+  const implicit=/\bthis (?:experiment|trial)\b/i.test(q) && /\b(?:retried|retry|repeat(?:ed)?|tried again)\b/i.test(q);
+  return implicit || (open || /\b(?:our|this|the|my|revised|saved) (?:transformation |improvement )?(?:programme|roadmap)\b/i.test(q)) &&
+    /\b(?:compare|before and after|retried|retry|original|previous|earlier|holding across|still holding)\b/i.test(q);
+}
+
+type Edition={conversation:string;report:ConvReport};
+
+// A source chat may have been moved or archived since the revision. Only use
+// records that are still visible in this exact project and read scope.
+export function compareTrialEditions(records:Edition[],source:Edition,chats:ToolStudy[],words:string,before:number) {
+  const current=source.report;
+  const ref=current.programme?.from;
+  if(!ref || !current.programme || !(current.at<before))return;
+  const parents=records.filter(r=>r.conversation===ref.conversation && r.report.id===ref.id);
+  if(parents.length!==1)return;
+  const prior=parents[0].report;
+  if(!prior.programme || prior.version!==ref.version || prior.version+1!==current.version ||
+     !(prior.at<current.at) || prior===current)return;
+  const mentions=current.programme.modules.filter(m=>tokens(words).includes(tokens(m.name)));
+  const changed=current.programme.modules.filter(m=>prior.programme?.modules.some(p=>p.name===m.name && p.practice!==m.practice));
+  const inferred=/\bthis (?:trial|experiment)\b/i.test(words);
+  const candidates=mentions.length ? mentions : inferred ? changed : [];
+  if(candidates.length!==1)return;
+  const next=candidates[0];
+  const old=prior.programme.modules.find(m=>m.name===next.name);
+  if(!old)return;
+  const groups=collectReports(chats,prior, next.name,before,current.at);
+  if(!groups)return;
+  const edition=(r:ConvReport,m:typeof next,reports:TrialQuote[])=>({
+    version:r.version, proposedOn:new Date(r.at).toISOString().slice(0,10),
+    practice:m.practice,evidence:m.evidence,review:m.review,sustain:m.sustain,reports,
+  });
+  return {department:next.name,previous:edition(prior,old,groups.previous),current:edition(current,next,groups.current)};
+}
+export type TrialComparison=ReturnType<typeof compareTrialEditions>;

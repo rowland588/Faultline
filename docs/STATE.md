@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Following the experiment through a retry · 23 December 2026
+
+On 6ca9a520 a new Brindle chat lost the correction that the two crews had used different panels. The retry question now follows the saved parent reference and compares one department across those two proposals. The report time places each account on one side of the revision. A direct correction travels with the account it amends. Missing reports, a disputed result and an intention to continue must stay distinct. No programme write tool is offered for the comparison.
+
+Run the trial case in CLAUDE.md on both widths. Expect four original messages, then no retry evidence until reported, then four more including the B17 rack / B71 panel correction and B83 disagreement. Check chat-only, archived source and namesake project boundaries. After the preceding room demo sequence below ask “Is it holding across shifts?” The example leaves the night check open. See #221 for deployment evidence. These checks use scripted replies and establish the supplied context, saved records and exports. Assess live reasoning and physical devices separately.
+
 ## Reported trial and revised experiment · 23 December 2026
 
 On 23f5dd93, the first request from a new chat contained the Coating proposal and omitted both shift reports. The fictional Brindle Steel Panels team found that two crews used different panels. The correction leaves the cause open. A scoped review now carries dated person reports when specifically asked. It excludes earlier editions’ time periods, withdrawn messages and marked private commentary. A separate explicit revision request can change one department’s experiment, review and next-shift check. The three changes form a new proposal. The model supplies wording, and code checks the department and saved edition again.
