@@ -27,6 +27,11 @@ describe('Luna audience demonstration', () => {
     expect(demoVoiceChoice(question)).toBe(true);
     expect((await demoAnswer(options!,question))?.words).toContain('who can coach');
     expect((await demoAnswer(revised!,question))?.words).toContain('my proposal');
+    const compare = 'Compare the slide versions';
+    expect(demoVoiceChoice(compare)).toBe(true);
+    const versions = await demoAnswer(revised!,compare);
+    expect(versions?.analysis?.rows[2].value).toContain('Production first');
+    expect(versions?.words).toContain('View earlier slides');
     expect(saveRoomArtifact).not.toHaveBeenCalled();
     expect(invokeColleague).not.toHaveBeenCalled();
   });

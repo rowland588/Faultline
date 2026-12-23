@@ -379,7 +379,7 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
   await flow.pour({ ...base, density, dry: false }, out, () => doc.addPage('a4', 'portrait'));
   const pages = doc.getNumberOfPages();
   if (look && i.report.cover) kit.brandedAlready(doc, 1);
-  for (let p = look && i.report.cover ? 2 : 1; p <= pages; p++) { doc.setPage(p); font(doc, 7.5, 'normal', MUTED); doc.text(`${i.report.title} — made with Luna · printed ${i.printed} · page ${p} of ${pages}`, M, PH - 18); }
+  for (let p = look && i.report.cover ? 2 : 1; p <= pages; p++) { doc.setPage(p); font(doc, 7.5, 'normal', MUTED); doc.text(`${i.report.title}${i.report.form === 'presentation' ? ' · v' + i.report.version : ''} — made with Luna · printed ${i.printed} · page ${p} of ${pages}`, M, PH - 18); }
   kit.stampBrand(doc);
   return doc.output('blob') as Blob;
 }
@@ -392,6 +392,7 @@ export async function reportDeck(i: ReportInputs): Promise<Blob> {
   const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_16x9';
   pptx.title = i.report.title;
+  pptx.revision = String(i.report.version);
   const W = 10, H = 5.625, M = 0.5;
   let n = 0;
   const slide = (title?: string, tag?: string) => {
@@ -406,7 +407,7 @@ export async function reportDeck(i: ReportInputs): Promise<Blob> {
     sl.addText('Made with Luna', { x: M, y: H - 0.38, w: 4, h: 0.3, fontFace: 'Calibri', fontSize: 9, color: HEX(MUTED) });
     return sl;
   };
-  { const sl = slide(); sl.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: W, h: 0.18, fill: { color: HEX(BRAND) } }); sl.addText(i.report.title, { x: M, y: 1.6, w: W - 2 * M, h: 1.2, fontFace: 'Calibri', fontSize: 34, bold: true, color: HEX(INK), fit: 'shrink' }); sl.addText([i.printed, i.by, i.report.sourceNote].filter(Boolean).join(' · '), { x: M, y: 2.95, w: W - 2 * M, h: 1.2, fit: 'shrink', fontFace: 'Calibri', fontSize: 14, color: HEX(INK2) }); }
+  { const sl = slide(); sl.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: W, h: 0.18, fill: { color: HEX(BRAND) } }); sl.addText(i.report.title, { x: M, y: 1.6, w: W - 2 * M, h: 1.2, fontFace: 'Calibri', fontSize: 34, bold: true, color: HEX(INK), fit: 'shrink' }); sl.addText(['Version ' + i.report.version, i.printed, i.by, i.report.sourceNote].filter(Boolean).join(' · '), { x: M, y: 2.95, w: W - 2 * M, h: 1.2, fit: 'shrink', fontFace: 'Calibri', fontSize: 14, color: HEX(INK2) }); }
   const addGuideFigure = async (guide: GuideFigure) => {
     const visual = slide(guide.title, guide.kind === 'bench' ? 'ILLUSTRATED EXAMPLE' : undefined);
     if (guide.map) {

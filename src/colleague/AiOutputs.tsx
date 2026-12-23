@@ -184,7 +184,7 @@ export function ReplyCharts({ request, steps, results, charts, onShow }: {
 }
 
 import {SaveEvidence} from './work/SaveEvidence';
-export function ReportCard({ documentView = false, report, version, latest, results, charts, conversationId, by, onPresent }: { documentView?: boolean; report: ConvReport; version: number; latest: boolean; results: ReadonlyMap<string, DataResult>; charts: ReadonlyMap<string, Chart>; conversationId?: string; by?: string; /** Open fullscreen Present (docs/LUNA-ROOM.md M4). */ onPresent?: () => void }) {
+export function ReportCard({ historical, documentView = false, report, version, latest, results, charts, conversationId, by, onPresent }: { historical?: boolean; documentView?: boolean; report: ConvReport; version: number; latest: boolean; results: ReadonlyMap<string, DataResult>; charts: ReadonlyMap<string, Chart>; conversationId?: string; by?: string; /** Open fullscreen Present (docs/LUNA-ROOM.md M4). */ onPresent?: () => void }) {
   const [busy, setBusy] = useState('');
   const [said, setSaid] = useState('');
   if (!latest) return <p className="sub ai-out-line" data-report-step={report.id}>{report.form === 'presentation' ? 'Presentation' : 'Report'} “{report.title}” — version {version} made here; the newest is further down.</p>;
@@ -201,7 +201,8 @@ export function ReportCard({ documentView = false, report, version, latest, resu
         : as === 'html'
         ? (await import('../lib/data/reportHtml')).reportHtml({ ...input, pictures: await (await import('../lib/data/studyPicture')).studyPictures(output), ...(output.sections.some(s => s.photos?.length) ? { images: await (await import('../lib/data/reportPhotos')).reportPhotoImages(output, (await import('../lib/data/reportPhotos')).HTML_PHOTO_BUDGET) } : {}) })
         : as === 'pdf' ? await (await import('../lib/data/reportFiles')).reportPdf(input) : await (await import('../lib/data/reportFiles')).reportDeck(input);
-      await deliverBlob(blob, `${safe(report.title)}.${as}`, { keep: as === 'pdf' });
+      const edition = report.form === 'presentation' ? ' v' + report.version : '';
+      await deliverBlob(blob, `${safe(report.title)}${edition}.${as}`, { keep: as === 'pdf' });
       if (as === 'html') {
         try {
           if (!conversationId) throw new Error('No conversation is open.');
@@ -257,7 +258,7 @@ export function ReportCard({ documentView = false, report, version, latest, resu
         {onPresent && <button type="button" className="btn btn-sm btn-primary" data-report-present data-put-on-screen onClick={onPresent} title="Full screen for the room or TV">Put on screen</button>}
         {report.form === 'presentation' ? <>
           <button type="button" className="btn btn-sm" data-report-pptx disabled={!!busy || !report.sections.length} onClick={() => void make('pptx')}>{busy === 'pptx' ? 'Making…' : 'PowerPoint'}</button>
-          <button type="button" className="btn btn-sm" data-report-html disabled={!!busy || !report.sections.length} onClick={() => void make('html')}>{busy === 'html' ? 'Preparing…' : 'Download animated presentation'}</button>
+          {!historical && <button type="button" className="btn btn-sm" data-report-html disabled={!!busy || !report.sections.length} onClick={() => void make('html')}>{busy === 'html' ? 'Preparing…' : 'Download animated presentation'}</button>}
           <button type="button" className="btn btn-sm" data-report-pdf disabled={!!busy || !report.sections.length} onClick={() => void make('pdf')}>PDF handout</button>
         </> : <details className="ai-report-download"><summary className="btn btn-sm">Download</summary><div className="ai-report-download-options">
           <button type="button" className="btn btn-sm" data-report-pdf disabled={!!busy || !report.sections.length} onClick={() => void make('pdf')}>{busy === 'pdf' ? 'Making…' : 'PDF'}</button>
@@ -386,10 +387,11 @@ export function ReportPresentBody({ report, results, charts, sectionIndex, anima
   );
 }
 
-export function ReportDocument({ report, results, charts, conversationId, by, onPresent }: { report: ConvReport; results: ReadonlyMap<string, DataResult>; charts: ReadonlyMap<string, Chart>; conversationId?: string; by?: string; onPresent?: () => void }) {
+export function ReportDocument({ historical, report, results, charts, conversationId, by, onPresent }: { historical?: boolean; report: ConvReport; results: ReadonlyMap<string, DataResult>; charts: ReadonlyMap<string, Chart>; conversationId?: string; by?: string; onPresent?: () => void }) {
   return (
     <article className="ai-doc" data-report-doc={report.id}>
-      <ReportCard documentView report={report} version={report.version} latest results={results} charts={charts} conversationId={conversationId} {...(by ? { by } : {})} {...(onPresent ? { onPresent } : {})} />
+      {historical && <p className="sub">Earlier version · read only</p>}
+      <ReportCard historical={historical} documentView report={report} version={report.version} latest results={results} charts={charts} conversationId={conversationId} {...(by ? { by } : {})} {...(onPresent ? { onPresent } : {})} />
       {report.sections.map(s => {
         const c = s.kind === 'chart' && s.chartId ? charts.get(s.chartId) : undefined;
         const res = s.kind === 'table' && s.resultId ? results.get(s.resultId) : undefined;

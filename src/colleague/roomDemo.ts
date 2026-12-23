@@ -96,6 +96,7 @@ const cancelTrees = /^(?:luna[, ]+)?(?:please )?cancel (?:that|the) connection$/
 const treeReview = 'Example · Review connection';
 const treeDiscussion = 'Example · Engineering and Packaging reliability';
 const strategyExample = /^(?:please )?show (?:me )?(?:a |the )?strategy discussion$/i;
+const compareSlides = /^(?:show|compare) (?:me )?(?:the )?(?:two )?slide versions[?]?$/i;
 const recallPilot = /^(?:what did we (?:decide|agree)|remind me what we (?:decided|agreed)) about the pilot[?]?$/i;
 const oneConsultant = /^(?:actually,? )?(?:we (?:only )?have )?(?:just |only )?one consultant$/i;
 const strategyTitle = 'Wye Sample · Operations handover';
@@ -105,7 +106,7 @@ const boardRequest = /\b(?:build|show|make|create|design|draw|sketch) (?:me |us 
 const packRequest = /^(?:luna[, ]+)?(?:show|make|create|build) (?:me )?(?:the |an? )?(?:A3 )?investigation pack$/i;
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|kiln dashboard|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || discussTrees.test(s) || joinTrees.test(s) || reverseTrees.test(s) || moveBranch.test(s) || cancelTrees.test(s) || strategyExample.test(s) || oneConsultant.test(s) || recallPilot.test(s) || showObjectives.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|kiln dashboard|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || discussTrees.test(s) || joinTrees.test(s) || reverseTrees.test(s) || moveBranch.test(s) || cancelTrees.test(s) || strategyExample.test(s) || oneConsultant.test(s) || recallPilot.test(s) || compareSlides.test(s) || showObjectives.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
@@ -345,6 +346,14 @@ export async function demoAnswer(
       {label:'Parallel pilots',value:'Learn together, more coaching needed'},
       {label:'One pilot',value:'Test first, watch for gaps between teams'},
     ]},words:'At Wye Sample, Production and Engineering keep losing decisions at handover. Running two pilots could help the teams agree what a good handover looks like. Starting with one gives the team more coaching. How many people can support the change?'};
+  }
+  if (compareSlides.test(s) && state.view === 'analysis' && state.analysis?.question === strategyTitle &&
+      state.analysis.rows.some(row => row.label === 'Constraint')) {
+    return { ...state, playing:false, analysis:{question:strategyTitle, rows:[
+      {label:'Earlier slides',value:'Explore both pilots together'},
+      {label:'Constraint',value:'One consultant'},
+      {label:'Revised slides',value:'Propose Production first. Keep the same handover test.'},
+    ]}, words:'Here are the two proposals side by side. In a saved chat, choose View earlier slides on the original reply. Check the version on the PowerPoint cover or the PDF handout before you share it. This example hasn’t saved or sent anything.' };
   }
   if (recallPilot.test(s) && state.view === 'analysis' && state.analysis?.question === strategyTitle) {
     return { ...state, playing: false, words: state.analysis.rows.some(row => row.label === 'Constraint')

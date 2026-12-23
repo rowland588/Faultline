@@ -1,3 +1,4 @@
+import { selfContainedDeck } from '../lib/data/earlierDecks';
 import { textDocument, type ConvReport } from '../lib/data/outputs';
 import type { WorkRef } from './visualWork';
 import type { HtmlArtifact } from './htmlArtifacts';
@@ -8,11 +9,13 @@ export function openDocumentRevision(
 ) {
   const instruction = words.trim().replace(/^(?:luna[, ]+)?(?:please )?(?:(?:can|could|would) you )?(?:please )?/i, '');
   if (!work || !/^(?:edit|revise|update|rewrite|shorten|simplify|change|move|replace|remove|add|include|expand|make)\b/i.test(instruction)) return;
-  if (!/\b(?:this|it|that|the (?:document|guide|form|brief|sheet|section|checklist|letter|table|paragraph|heading))\b/i.test(instruction)) return;
+  if (!/\b(?:this|it|that|the (?:document|presentation|deck|slides?|guide|form|brief|sheet|section|checklist|letter|table|paragraph|heading))\b/i.test(instruction)) return;
   if (/\b(?:new|separate|copy|another|instead of editing|do not|don.t|action|dashboard|project|reminder)\b/i.test(instruction)) return;
   const file = work.kind === 'artifact' ? artifacts.find(a => a.id === work.id && !a.recipe && !a.format) : undefined;
   const id = work.kind === 'convreport' ? work.id.split('@')[0] : file?.reportId;
-  const report = reports.find(r => r.id === id && textDocument(r));
+  const version = work.kind === 'convreport' ? work.id.split('@')[1] : undefined;
+  const report = reports.find(r => r.id === id && (textDocument(r) ||
+    (!file && selfContainedDeck(r) && (!version || Number(version) === r.version))));
   if (!report || (file && file.reportVersion !== report.version)) return;
   return { report, html: !!file };
 }
