@@ -31,6 +31,8 @@ export interface SourceFacts {
   bytes: number;
   /** When it came in. */
   at: number;
+  /** Sequential reads of this linked file within the same millisecond. */
+  readingOrder?: number;
   /** The reader's id for its contents on the device (a workbook's, an import's). */
   fileId: string;
   description?: string;
@@ -78,8 +80,12 @@ export function sourceOf(s: Parameters<typeof registeredSource>[0]): Source | un
   return row?.facts.inBinAt ? undefined : row;
 }
 
+// IndexedDB keys are random. Preserve the recorded time, including at a day boundary.
+const newestReadingFirst = (a: Source, b: Source) =>
+  b.at - a.at || (b.facts.readingOrder ?? 0) - (a.facts.readingOrder ?? 0);
+
 export const sourcesOf = (studies: readonly ToolStudy[]): Source[] =>
-  studies.map(sourceOf).filter((x): x is Source => !!x).sort((a, b) => b.at - a.at);
+  studies.map(sourceOf).filter((x): x is Source => !!x).sort(newestReadingFirst);
 
 /** One linked thing, whichever version of it was read: a link's address, a Microsoft file's place. */
 export const originKey = (o: FileOrigin): string => (o.kind === 'link' ? `link:${o.url}` : `ms:${o.driveId}:${o.itemId}`);
@@ -100,7 +106,7 @@ export function earlierReadings(list: readonly Source[]): Set<string> {
     const k = fileKey(s);
     if (!k) continue;
     const had = newest.get(k);
-    if (!had || s.at > had.at) newest.set(k, s);
+    if (!had || newestReadingFirst(s, had) < 0) newest.set(k, s);
   }
   const out = new Set<string>();
   for (const s of list) { const k = fileKey(s); if (k && newest.get(k)?.id !== s.id) out.add(s.id); }

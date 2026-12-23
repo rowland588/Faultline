@@ -341,9 +341,34 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
         assert.equal(data.module.workshop,modules[1][5]);
         assert.equal(data.module.span,'Weeks 3–4');
         assert.equal(data.module.review,modules[1][8]);
+        assert.deepEqual(data.updates,[]);
+        await startLunaChat(page);
+        const answer='At the weekly tier review, Inspection and Stores agreed that the Inspection shift lead will send the cleared tray list by noon on Friday. Nobody has checked a delivery yet.';
+        const updated=await say(answer);
+        await say('Stores and Inspection agreed a canteen rota for Friday.');
+        await say('Confidential. Stores and Inspection agreed to discuss the cleared tray list with Violet Orchid.');
+        await page.reload();
+        await chat.getByText(answer).first().waitFor();
+        await startLunaChat(page);
+        const after=await say('What came back from Stores at the weekly tier meeting?');
+        verify(after);
+        const next=JSON.parse(after.focus.split('\n').at(-1));
+        assert.deepEqual(next.reports,data.reports);
+        assert.deepEqual(next.updates.map(u=>[u.words,u.kind,u.source]),[[answer,'decision',updated.conversationId]]);
+        assert.ok(!JSON.stringify(after).includes('canteen'));
+        assert.match(after.focus,/not proof of delivery/);
+        const observed='At handover, Stores and Inspection checked the cleared tray list. The noon copy was missing.';
+        const checkIn=await say(observed);
+        await startLunaChat(page);
+        const current=await say(question);
+        verify(current);
+        const returned=JSON.parse(current.focus.split('\n').at(-1));
+        assert.deepEqual(returned.updates.map(u=>[u.words,u.kind]),[[answer,'decision'],[observed,'check']]);
+        assert.equal(returned.updates[1].source,checkIn.conversationId);
+        assert.deepEqual(returned.reports,data.reports);
         const here=await say('In this chat, '+question);
-        assert.ok(!here.focus.includes(offer)&&!here.focus.includes(correction));
-        for(const id of [trial.conversationId,review.conversationId,later.conversationId]){
+        for(const excluded of [offer,correction,answer,observed])assert.ok(!here.focus.includes(excluded));
+        for(const id of [trial.conversationId,review.conversationId,later.conversationId,updated.conversationId,checkIn.conversationId,current.conversationId]){
           const facts=(await saved(id)).facts;
           assert.equal(facts.actions.length,0);
           assert.equal(facts.reports?.length??0,0);
@@ -356,14 +381,14 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
         await startLunaChat(page);
         const missing=await say(question);
         assert.match(missing.focus,/ask for/i);
-        for(const words of [observation,pending,correction,offer])assert.ok(!JSON.stringify(missing).includes(words));
+        for(const words of [observation,pending,correction,offer,answer,observed])assert.ok(!JSON.stringify(missing).includes(words));
         await t.go('#/ai?folder=other');
         const other=await say(question);
         assert.match(other.focus,/ask for the department/i);
         assert.ok(!JSON.stringify(other).includes(purpose)&&!other.focus.includes(offer));
         assert.deepEqual((await saved(one.conversationId)).facts.reports,[original]);
         assert.deepEqual(await todos(),initialTodos);
-        console.log(width,title,'PASS weekly decision, outstanding handover, corrected volunteer, archive and project scope');
+        console.log(width,title,'PASS weekly decision, outstanding handover, corrected volunteer, returned decision, missing copy and project scope');
         continue;
       }
       const question='In our revised programme, what did the Coating trial actually show across shifts, what did the team decide and what evidence is still missing?';

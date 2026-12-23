@@ -1,5 +1,17 @@
 # Faultline — page contracts
 
+## Bringing an answer back to the huddle · 23 December 2026
+
+When two departments answer a question raised at a weekly review, name both departments and the specific item. For example, “Inspection and Stores agreed that the Inspection lead will send the cleared tray list by noon on Friday.” Then tell Luna what someone actually saw. “Stores and Inspection checked the cleared tray list at noon. The copy was missing.”
+
+Ask again in a new project chat what remains open at handover. Luna can use the original discussion and dated updates that identify both departments and the same subject. Keep the decision separate from the first check. If the link is unclear, tell Luna which issue the reply concerns. No automatic assignment or change to a reviewed copy.
+
+For a named reply, try “What came back from Stores at the weekly tier meeting?” If the team only reported an agreement, ask for a check at the next shift before relying on it.
+
+### Linked workbook history · 23 December 2026
+
+When successive new readings of the same linked workbook for the same customer have identical timestamps, show the last reading as current. Keep the earlier copies and their original times available.
+
 ## Returning to a weekly handover · 23 December 2026
 
 In a private programme project, describe the trial and the team’s choice. Name the department. Keep the weekly meeting discussion and offer of help with that trial. For example, Inspection tried a new route card position on two trays, but neither check was timed. They chose to repeat it on Friday. At the weekly review Stores still needed to agree who sends the clearance list and when. Sam volunteered to talk to Stores.
