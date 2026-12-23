@@ -1,0 +1,9 @@
+# Editable process sequences in Word · 23 December 2026
+
+Priority 3: Rowland needs visual consulting deliverables that remain usable in Office. In c26cc70 the same ordinary process section was a sequence on screen and in HTML, but was reduced to prose in Word. Moreover the Word button was withheld from a document containing such a section.
+
+The export renders a self-contained, validated 2–8-step process as native editable Word table cells, in the order and wording used by the shared process reader. The pale teal number and text lanes fit A4, split only between complete steps, keep quantities and XML-special characters, and need no diagram rasterisation or new model call. The same safe predicate gates the Word button. Existing richer evidence, warnings, charts, custom drawings and guide illustrations remain excluded from this newly enabled route; the established investigation exporter is unchanged. Word's static sequence is not an animated or illustrated replica. The HTML, PDF and PPTX paths remain unchanged.
+
+The new regression failed against c26cc70 (missing native table), then 29 related tests passed across report HTML, investigation look and presentation media. A separate synthetic five-step DOCX opened in LibreOffice, converted to a one-page A4 PDF, and the complete content/layout was visually inspected. Targeted lint passed. `scripts/acceptance/luna-word-process.mjs` exercises the ordinary chat and the download with scripted provider responses. See #221 for the final status of that replay and integration. No claims of physical phone, live model, or Microsoft Word desktop verification. No new provider spend.
+
+The room demo responds to “Show the handover guide”. The browser check reopens the saved conversation and compares native step cells with the guide at both widths. The document and filename carry the version.

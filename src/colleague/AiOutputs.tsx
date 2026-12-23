@@ -1,7 +1,7 @@
 import './strategyPreview.css';
 import { strategyPage } from '../lib/data/strategy';
 import { Sheet } from './work/Sheet';
-import { leanReading } from '../lib/data/leanReading';
+import { editableProcess, leanReading } from '../lib/data/leanReading';
 import { lessonReading } from '../lib/data/learningMap';
 /* A CHART AND A REPORT IN THE CONVERSATION (10 November, docs/CONVERSATIONAL-DATA.md) — drawn where the step that made them is, from the
  * conversation's own results (lib/data/outputs), never a picture made up: the chart as the version that step made, with what it left
@@ -192,9 +192,11 @@ export function ReportCard({ historical, documentView = false, report, version, 
   const [said, setSaid] = useState('');
   if (!latest) return <p className="sub ai-out-line" data-report-step={report.id}>{report.form === 'presentation' ? 'Presentation' : 'Report'} “{report.title}” — version {version} made here; the newest is further down.</p>;
   const printed = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  // Word is offered for prose that can be reproduced without losing visuals or warnings.
+  // Word is offered only for prose and editable sequences reproduced without losing visuals or warnings.
+  const processGuide=report.sections.some(s=>s.kind==='process');
   const editable=textDocument(report)&&!guideFigure(report)&&report.sections.every(s=>
-    leanReading(report,s)&&!s.unbacked?.length&&!guideSectionFigure(report,s));
+    (!processGuide || !s.ownPage) &&
+    (leanReading(report,s)||editableProcess(report,s))&&!s.unbacked?.length&&!guideSectionFigure(report,s));
   const make = async (as: 'pdf' | 'pptx' | 'html' | 'docx', output = report) => {
     setBusy(as); setSaid('');
     try {
@@ -204,7 +206,7 @@ export function ReportCard({ historical, documentView = false, report, version, 
         : as === 'html'
         ? (await import('../lib/data/reportHtml')).reportHtml({ ...input, pictures: await (await import('../lib/data/studyPicture')).studyPictures(output), ...(output.sections.some(s => s.photos?.length) ? { images: await (await import('../lib/data/reportPhotos')).reportPhotoImages(output, (await import('../lib/data/reportPhotos')).HTML_PHOTO_BUDGET) } : {}) })
         : as === 'pdf' ? await (await import('../lib/data/reportFiles')).reportPdf(input) : await (await import('../lib/data/reportFiles')).reportDeck(input);
-      const edition = report.strategy || report.form === 'presentation' ? ' v' + report.version : '';
+      const edition = report.strategy || report.form === 'presentation' || (as==='docx' && processGuide) ? ' v' + report.version : '';
       await deliverBlob(blob, `${safe(report.title)}${edition}.${as}`, { keep: as === 'pdf' });
       if (as === 'html') {
         try {

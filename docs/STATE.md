@@ -1,5 +1,9 @@
 # Luna — current state, 2 December 2026
 
+## Editable handover steps in Word · 23 December 2026
+
+Integrated the 7cf1c421 candidate after #406. The ordinary illustrated guide showed a sequence but the Word download was unavailable. Reopen a guide from project chat, download Word and edit the numbered cells. The guide shows the saved version in the filename and on the page. The phone and desktop acceptance script checks the original saved text, a decimal quantity, order and native cells. Run `luna-word-process.mjs` with LUNA_WORD_PROCESS_FILE ending in .docx to keep the examples. In the room demo ask “Show the handover guide”. The printable PDF and slide layouts are unchanged.
+
 ## Revising two conditions together · 23 December 2026
 
 A fresh chat in the project asked to change the coach and the review date together. On c26cc70 the first replacement saved and the Friday review was missing. The revision now validates the whole set from one colleague reply against the selected source. The app saves one separate edition and checks the stored words before displaying a receipt. Numbered conditions run from 1 after the purpose. If calls are incomplete against an explicit count or numbered selection, invalid, duplicated or mixed with another tool, Luna asks for clarification. This does not establish that a provider interpreted an unnumbered brief correctly.

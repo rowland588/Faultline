@@ -1,5 +1,9 @@
 # Faultline — page contracts
 
+## Luna guide downloads · 23 December 2026
+
+For a guide with a self-contained two to eight step sequence, open the download choices and choose Word. Each step and number has an editable cell. The saved version appears on the document. Reopening the chat restores the original guide. External Word edits stay in the downloaded file. Keep guides that require drawings, unsupported layouts or evidence warnings in their existing formats. PDF and slide output are unchanged.
+
 ## Strategy A3 in Luna chat · 23 December 2026
 
 “Draft a strategy A3 for our shift handover” gives the author a landscape proposal to review and download. Read from purpose to five conditions for success and the proposed steps. Narrow screens show the whole page with the same wording in a readable list underneath. PDF is for print and PowerPoint keeps text and shapes editable. Edits made outside Luna stay in the downloaded file.

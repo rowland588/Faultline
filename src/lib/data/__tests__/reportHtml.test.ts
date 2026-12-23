@@ -243,7 +243,7 @@ describe('Luna standalone HTML', () => {
   });
 });
 
-import {leanReading,readingSlides} from '../leanReading';
+import {editableProcess,leanReading,readingSlides} from '../leanReading';
 import {reportDocx} from '../reportDocx';
 import {unzipSync,strFromU8} from 'fflate';
 
@@ -263,6 +263,28 @@ it('emphasises the instruction, keeps its exception and does not reinterpret str
   expect(slides.length).toBeGreaterThan(4);
   expect(slides.flat().join(' ')).toBe(words);
   expect(slides[0][0]).toBe('Check against 1.25 kg.');
+});
+
+it('keeps the agreed process as an editable visual sequence in Word, without losing amounts or conditions',async()=>{
+  const item={id:'steps',heading:'Team handover',kind:'process' as const,text:'1. Agree the shift priority.\n2. Match the batch ticket & blue tub.\n3. Escalate <unmatched> tickets to the lead.'};
+  const brief:ConvReport={id:'handover',title:'Team handover guide',sections:[item],at:3,updated:3,form:'report',purpose:'training',version:1};
+  const html=await reportHtml({report:brief,results:new Map(),charts:new Map(),printed:'Today'}).text();
+  expect(html).toContain('aria-label="Process sequence"');
+  expect(editableProcess(brief,item)).toHaveLength(3);
+  expect(editableProcess(brief,{...item,ownPage:true})).toBeUndefined();
+  expect(editableProcess(brief,{...item,unbacked:['3 kg']})).toBeUndefined();
+  expect(editableProcess(brief,{...item,evidence:['result']})).toBeUndefined();
+  expect(editableProcess(brief,{...item,text:'only one step'})).toBeUndefined();
+  const xml=strFromU8(unzipSync(reportDocx(brief,new Map(),'Today'))['word/document.xml']);
+  expect(xml).toContain('<w:tbl>');
+  expect(xml.match(/<w:tr>/g)).toHaveLength(3);
+  expect(xml.indexOf('Agree the shift priority.')).toBeLessThan(xml.indexOf('Match the batch ticket &amp; blue tub.'));
+  expect(xml.indexOf('Match the batch ticket &amp; blue tub.')).toBeLessThan(xml.indexOf('Escalate &lt;unmatched&gt; tickets to the lead.'));
+  expect(xml).toContain('Escalate &lt;unmatched&gt; tickets to the lead.');
+  const quantity={...item,text:'1.5 kg first\n2.5 kg second'};
+  const quantityXml=strFromU8(unzipSync(reportDocx({...brief,sections:[quantity]},new Map(),'Today'))['word/document.xml']);
+  expect(quantityXml).toContain('1.5 kg first');
+  expect(quantityXml).toContain('2.5 kg second');
 });
 
 describe('Lean assignments for the floor', () => {
