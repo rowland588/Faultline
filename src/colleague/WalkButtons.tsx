@@ -33,12 +33,20 @@ export function customerHistory(all: ToolStudy[] | null, cs: ClientScope & {read
 
 /** A link may already name the next customer's chat when another tab's storage event
  * arrives. Only keep a link we can identify in the drawer, including its project. */
-export function incomingChat(id: string, next: string, state: {
+interface DrawerScope {
   openId?: string; viewer?: string; cs: ClientScope & { ready: boolean };
   all: ToolStudy[] | null; folders: ToolStudy[] | null;
-}): ToolStudy | undefined {
-  const { openId, viewer, cs, all, folders } = state;
-  if (!id || id === openId || !viewer || !next || !cs.clients.includes(next)) return;
+}
+export function incomingChat(id: string, next: string, state: DrawerScope): ToolStudy | undefined {
+  if (!next || id === state.openId) return;
+  return visibleChat(id,{...state,cs:{...state.cs,client:next}});
+}
+
+// Restore a conversation's project only in its own active customer or personal context.
+export function visibleChat(id: string, state: DrawerScope): ToolStudy | undefined {
+  const {viewer,cs,all,folders}=state;
+  const next=cs.client;
+  if (!id || !viewer || (next && !cs.clients.includes(next))) return;
   const visible = (s: ToolStudy) => !s.deletedAt && (!s.ownerId || s.ownerId === viewer);
   const chat = all?.find(s => s.id === id);
   if (!chat || !visible(chat) || (chat.facts as { archivedChat?: boolean }).archivedChat) return;
@@ -46,7 +54,8 @@ export function incomingChat(id: string, next: string, state: {
   const project = folderIdOf(chat);
   if (project) {
     const folder = folders?.find(s => s.id === project);
-    if (!folder || !visible(folder) || (folder.facts as LunaFolderFacts).projectArchivedAt ||
+    if (!folder || !visible(folder) || (folder.facts as {archivedChat?:boolean}).archivedChat ||
+        (folder.facts as LunaFolderFacts).projectArchivedAt ||
         customerKey(customerOfFolder(folder)) !== customerKey(next)) return;
   }
   return chat;

@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Returning to a workshop proposal · 23 December 2026
+
+After the Alder Glass reorder, reloading an existing chat and pressing New chat dropped the project. Even explicitly re-entering it left the first request without the planned activity, review week or evidence. A saved conversation link now restores a visible project. Asking about its proposal uses the saved edition and rejects tool calls for this read.
+
+Use the sequence check in CLAUDE.md. Check Packing in weeks 3–4, private reason excluded, no new documents or actions, isolation from the other Strategy project and from this-chat-only questions. In the room demo, follow “Swap Cutting and Assembly” with “What should Assembly bring to the review?” to see the week 4 example. Scripted requests check routing and records. Provider quality and a real phone remain separate. See #221 for checks, version and replay.
+
 ## Change a programme after a trial · 23 December 2026
 
 Alder Glass is fictional. The inspection trial missed rim damage after transfer. A fresh project chat acknowledged the requested change but saved no revised roadmap on b5231b92. An explicit request to swap Inspection and Packing now creates a new linked proposal. The reported decision stays in the private conversation. Recheck the named departments, weeks, incoming evidence and source edition on the native slides and each print copy. The fixture also asks for an unknown department and tries the correction in another project. Both must leave the earlier editions intact.

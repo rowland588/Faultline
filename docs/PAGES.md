@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Preparing for a programme review · 23 December 2026
+
+Return to a saved project conversation and choose New chat. Ask “For our revised transformation programme, what was the Packing team going to try, which weeks, and what evidence should we discuss before deciding to keep, adapt or stop?” The project follows the saved conversation when the selected customer, owner and project still match.
+
+Luna can read one open or unambiguous programme proposal. She gets its title, edition, purpose, conditions and scheduled module details. The private diagnostic question and the private message behind a reorder stay outside this lookup. An instruction to stay in this chat narrows the search. Where several proposals remain possible, open the one you mean. A proposed review and approval to print tell us nothing about an actual team decision or outcome.
+
 ## Revising a department sequence · 23 December 2026
 
 In project chat, describe what happened and ask “Swap Inspection and Packing in the programme.” Alternatively, move a named department before or after another, first or last. The order and workshops follow the new edition. The proposed handover draws on the preceding department’s evidence to bring. Check the dependencies and the original workshop wording with the teams. Luna does not infer a successful trial or regenerate their decisions. A new edition requires its own review before each customer download.
