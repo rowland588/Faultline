@@ -81,6 +81,7 @@ export async function handOver(cid: string, format: HandFormat, now: number, dep
     study = (await getStudy(cid)) ?? study;
   }
   const report = reportForHandover(study);
+  if (report?.programme) return {words:'Open the programme in chat and review the proposal before downloading a client copy.'};
   if (!report) return note || state ? { words: NONE } : undefined;
   const artifact = (state?.artifactId ? { id: state.artifactId, title: report.title } : undefined);
   if (state && deps.investigation) {

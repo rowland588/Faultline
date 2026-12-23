@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Private programme design · 23 December 2026
+
+From a private project ask “Draft a transformation programme for cabinet kits that fit first time. One consultant, Planning then Cutting then Assembly. Use two-week modules.” Explore the diagnosis first if helpful. The screen and editable roadmap are proposals. The team chooses what to try. In a fresh chat in the same project ask “Revise the transformation programme to three-week modules.” The earlier edition remains unchanged. Every workshop, trial and review follows one schedule. Choose the working view and review the exact client copy before approving a local download. Nothing is sent or assigned.
+
+A direct project link in a mounted session used to retain the previous chat. The regression switches between identically named projects without reloading and checks both records. Use scripts/acceptance/luna-programme.mjs with synthetic replies and PROOF set to a temporary filename prefix to inspect the exported decks and print files. See #221 for live status. Real provider quality and physical phone behaviour remain separate.
+
 ## Editable handover steps in Word · 23 December 2026
 
 Integrated the 7cf1c421 candidate after #406. The ordinary illustrated guide showed a sequence but the Word download was unavailable. Reopen a guide from project chat, download Word and edit the numbered cells. The guide shows the saved version in the filename and on the page. The phone and desktop acceptance script checks the original saved text, a decimal quantity, order and native cells. Run `luna-word-process.mjs` with LUNA_WORD_PROCESS_FILE ending in .docx to keep the examples. In the room demo ask “Show the handover guide”. The printable PDF and slide layouts are unchanged.

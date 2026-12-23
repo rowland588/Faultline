@@ -82,7 +82,7 @@ export function LunaReportPresent() {
     };
   }, [study, reportId]);
 
-  const report: ConvReport | undefined = outs?.reports.find(r => r.id === reportId);
+  const report: ConvReport | undefined = outs?.reports.find(r => r.id === reportId && !r.programme);
   const updating = study ? factsOfConversation(study).sectionUpdating : undefined;
   const updatingSectionId = updating?.reportId === reportId ? updating.sectionId : undefined;
   const reportVersion = report?.version;

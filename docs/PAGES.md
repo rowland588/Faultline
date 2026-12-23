@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Programme in Luna chat · 23 December 2026
+
+A transformation programme opens in the ordinary chat document pane. The sequence shows one department at a time. Open a department to compare the proposed habit, workshop, experiment, evidence, review and daily check. The private editable roadmap is PowerPoint. Review proposal shows the customer prospectus. Choose Participant workbook or Facilitator guide to review those print copies. Each download requires approval of the displayed copy. Browser print uses A4. The diagnostic question, private title and transcript stay outside these print views.
+
+The first version supports two to five departments with five conditions and a common two or three week cadence. A cadence change in the same project preserves the workshops. Other redesigns need a fresh draft. An ambiguous project needs a selected programme. Approval to download does not approve the plan on behalf of a team. The original conversation keeps its edition.
+
 ## Luna guide downloads · 23 December 2026
 
 For a guide with a self-contained two to eight step sequence, open the download choices and choose Word. Each step and number has an editable cell. The saved version appears on the document. Reopening the chat restores the original guide. External Word edits stay in the downloaded file. Keep guides that require drawings, unsupported layouts or evidence warnings in their existing formats. PDF and slide output are unchanged.

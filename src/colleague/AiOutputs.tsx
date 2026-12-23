@@ -1,3 +1,4 @@
+import { ProgrammeCard } from './ProgrammeCard';
 import './strategyPreview.css';
 import { strategyPage } from '../lib/data/strategy';
 import { Sheet } from './work/Sheet';
@@ -217,6 +218,7 @@ export function ReportCard({ historical, documentView = false, report, version, 
       } else setSaid(as === 'pdf' ? 'The PDF is made — kept under Saved copies too.' : as === 'docx' ? 'The Word document is ready.' : 'The slides are made.');
     } catch (e) { setSaid(e instanceof Error ? e.message : 'It could not be made.'); } finally { setBusy(''); }
   };
+  if(report.programme)return <ProgrammeCard key={report.id} report={report} conversationId={conversationId}/>;
   const strategy = strategyPage(report);
   if (strategy) return (
     <div className="ai-out ai-report" data-report={report.id} data-report-version={report.version}>
@@ -421,7 +423,7 @@ export function ReportDocument({ historical, report, results, charts, conversati
     <article className="ai-doc" data-report-doc={report.id}>
       {historical && <p className="sub">Earlier version · read only</p>}
       <ReportCard historical={historical} documentView report={report} version={report.version} latest results={results} charts={charts} conversationId={conversationId} {...(by ? { by } : {})} {...(onPresent ? { onPresent } : {})} />
-      {!strategyPage(report) && report.sections.map(s => {
+      {!report.programme && !strategyPage(report) && report.sections.map(s => {
         const c = s.kind === 'chart' && s.chartId ? charts.get(s.chartId) : undefined;
         const res = s.kind === 'table' && s.resultId ? results.get(s.resultId) : undefined;
         return (

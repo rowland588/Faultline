@@ -13,6 +13,8 @@ import { instrumentGap, draftLabels } from '../colleague/manufacturingDesign';
 import { documentDesign, fitDocumentSections } from '../colleague/documentDesign';
 import { followTrial, readTrial, trialRequest, trialTranscription, type TrialReading } from '../colleague/paperTrial';
 import { TrialReadings } from '../colleague/TrialReadings';
+import { cadence, changeCadence } from '../lib/data/programme';
+import { programmeSource } from '../capabilities/programmeSource';
 import { strategyIntent } from '../lib/data/strategy';
 import { strategySource } from '../capabilities/strategySource';
 import { openDocumentRevision, revisionContext } from '../colleague/documentRevision';
@@ -357,9 +359,14 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   }, [cQ, open.id]);
   const lastFolder = useRef(folderQ);
   useEffect(() => {
-    if (folderQ !== lastFolder.current) setViewFolder(folderQ || undefined);
+    if (folderQ !== lastFolder.current) {
+      setViewFolder(folderQ || undefined);
+      // A direct project link replaces the previous conversation even when
+      // the host stays mounted. Changing only the drawer leaves its chat active.
+      if (folderQ && !cQ) setOpen({key:uid()});
+    }
     lastFolder.current = folderQ;
-  }, [folderQ]);
+  }, [folderQ,cQ]);
   /* arriving from another line or project while AI Mode is open (the door pressed on a line's page with the page kept): a new
      conversation on it — never the one in hand carried on under a place it was not about (9 November) */
   const placeQ = lineQ || projectQ ? `${lineQ}|${projectQ}` : '';
@@ -1743,6 +1750,26 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
       const restricted = !!site || blank;
       const modelTurns = continuation ? asked.map(turn => turn.id === originalRequest?.id
         ? {...turn,text:request,heard:request} : turn) : asked;
+      const programme=writing?.kind==='transformation programme';
+      const weeks=programme ? cadence(request) ?? 2 : undefined;
+      const revisedWeeks=!restricted && !factsBeforeAsk.note ? changeCadence(request) : undefined;
+      if (programme && (!weeks||restricted||factsBeforeAsk.note))
+        return await pause('For a private programme draft, describe the departments and choose two or three weeks per module in chat.');
+      if (revisedWeeks!==undefined) {
+        if (!revisedWeeks)return await pause('I can change the cadence separately. Should every module run for two or three weeks?');
+        const selected=target?.kind==='convreport'?reports.find(r=>r.programme&&target.id===r.id+'@'+r.version):undefined;
+        const record=await programmeSource(cid,ctx().userId,currentChatOnly(request),selected?.id);
+        if (!record?.report.programme)return await pause('Open the programme you want to revise so I can keep the other drafts intact.');
+        if (record.report.programme.weeks===revisedWeeks)return await pause('That edition already uses this cadence.');
+        if (stopAsk.current || controller?.signal.aborted)return;
+        const source={conversation:record.conversation,id:record.report.id,version:record.report.version};
+        const result=await runCall({...ctx(),conversationId:cid,reportOperation:rid+':cadence',programmeDraft:{weeks:revisedWeeks,source}},
+          {id:rid,name:'build_report',input:{title:record.report.title}},{confirmed:false});
+        if(!result.ok)return await pause(result.why);
+        await pause(result.says+' The original is unchanged.',result.show);
+        if (result.show && sid.current===cid && !visualDismissed.current) showWork(result.show,{made:true});
+        return;
+      }
       const intent = !restricted && !factsBeforeAsk.note && strategyIntent(request);
       // On a phone the sheet closes before the consultant can type. Resolve "this
       // proposal" only from the immediately preceding reply in this conversation.
@@ -1765,7 +1792,7 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
       const additional: unknown[] = [];
       const strategyDraft = strategy ? {source:strategy.source,additional} : writing && writing.kind==='strategy A3' ? {create:true as const} : undefined;
       const revision = strategy ? {report:strategy.report,html:false} : open;
-      const turnContext = () => ({...ctx(), readingWords: latestWords, strategyDraft});
+      const turnContext = () => ({...ctx(), readingWords: latestWords, strategyDraft, programmeDraft:weeks?{weeks}:undefined});
 
       const workingPreferences = () => blank ? manufacturingBrief(request) : [houseRulesText(houseRulesNow()), preferencesText(), practiceHint(session?.user.id, request), meetingRecall(request, asked), manufacturingBrief(request)].filter(Boolean).join('\n');
       const gallery = graphsRequested(request) || /\b(?:diagrams|forms|documents|reports)\b/i.test(request);
@@ -1922,6 +1949,8 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
         invoke: (body, onText) => invokeColleague(body, onText, controller?.signal, writing ? 120000 : 45000),
         describe: name => { const c = capabilityByName(name); return c ? { kind: c.kind, title: c.title } : undefined; },
         run: async (call, confirmed) => {
+          if (programme && (call.name!=='build_report'||reportNumber>0))
+            return {ok:false,why:'Use build_report once for this private proposal. Leave decisions and assignments to the team.'};
           if (strategyDraft && (call.name !== 'build_report' || reportNumber > 0))
             return {ok:false,why:'Keep this a proposal. Use build_report for the A3 draft only.'};
           if (blank && (digital ? call.name!=='create_sheet' :
@@ -1950,7 +1979,7 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
           if (site && priorResult && !briefOutputs.has(priorResult)) return {ok:false,why:'That earlier result was not selected for this brief.'};
           if (site && !file && call.name !== 'method_knowledge' && !scopedOutput(call,briefOutputs)) return {ok:false,why:'This site brief uses only its selected sources. Ask the person to identify any other material.'};
           if (site && call.name === 'build_report' && !basis()) return {ok:false,why:sourceQuestion(site.subject)};
-          if (writing && call.name === 'build_report') {
+          if (writing && !programme && call.name === 'build_report') {
             const data = call.input as {title?:string;reportId?:string;sections?:ReportSection[];section?:ReportSection} | null;
             if (instructions && data?.reportId) return {ok:false,why:'Create a separate draft from the discussion. Leave existing documents unchanged.'};
             if (data?.reportId && documentDesign(request,writing.kind).capture) return {ok:false,why:'Build the requested new form with its headings and blank grid.'};
@@ -1978,7 +2007,7 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
             if (writing) {
               const stored = await getStudy(cid);
               const report = stored && outputsOfConversation(stored).reports.find(x=>x.id===ref?.id.split('@')[0]);
-              if (!report?.sections.length) return {ok:false,why:'I couldn’t verify the saved document in this conversation.'};
+              if (!report?.sections.length && !report?.programme) return {ok:false,why:'I couldn’t verify the saved document in this conversation.'};
               savedReportNames.add(report.title);
               setWords('Saved “'+report.title+'”.');
             } else if (ref) savedReportNames.add(ref.label);
@@ -2051,7 +2080,7 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
       if (end.ok) {
         /* A TREND IS A PICTURE (colleague/autoChart): the turn worked out a series over time, or a graph was asked for, and Luna drew
            nothing — the app draws it from that result through make_chart itself, shown on this turn; no second answer is asked for */
-        if (writing && !strategyDraft && !end.stopped && !stopAsk.current && !delivered()) {
+        if (writing && !strategyDraft && !programme && !end.stopped && !stopAsk.current && !delivered()) {
           const draft = writingFromReply(end.reply, writing.subject + ' ' + writing.kind);
           if (draft && presentationKind(writing.kind)) draft.form = 'presentation';
           const fitted = draft && fitDocumentSections(request,writing.kind,draft.sections);
@@ -2086,7 +2115,7 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
         const replyWords = confirmed || presentLead(end.reply, offeringPresent);
         await changeTurn(patchStudy, cid, rid, t => {
           const { answering: _a, why: _w, ...rest } = t; void _a; void _w;
-          const suggestions = strategyDraft ? [] : discovery ? lossChoices.map(c => c.label) : offerGraph
+          const suggestions = strategyDraft || programme ? [] : discovery ? lossChoices.map(c => c.label) : offerGraph
             ? (offeringPresent ? [...PRESENT_CHIPS] : [GRAPH_OFFER, ...end.suggestions.filter(x => !/graph|chart/i.test(x))].slice(0, 3))
             : end.suggestions;
           return { ...rest, ...(dashboardRef ? {artifactId:dashboardRef.id} : {}), ...(lossChoices.length ? { lossChoices } : {}), ...(jobKept ? { job: jobKept } : {}), text: replyWords || 'Done.', ...(suggestions.length ? { suggestions } : {}), ...(end.unsure.length ? { unsure: end.unsure } : {}), ...(end.checked ? { checked: end.checked } : {}), ...(end.model ? { model: end.model } : {}), timing: end.timing };

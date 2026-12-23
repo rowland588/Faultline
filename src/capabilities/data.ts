@@ -1,3 +1,5 @@
+import { programmeSource, programmeScope } from './programmeSource';
+import { readProgramme, programmeInstructions } from '../lib/data/programme';
 import { strategySource } from './strategySource';
 import { reviseStrategy, strategyInstructions, strategySections } from '../lib/data/strategy';
 import { recallHistory } from './recallScope';
@@ -927,6 +929,10 @@ export const buildReport: Capability = {
     const previous = operation && o.reports.find(report => report.savedOperations?.includes(operation));
     if (previous) return savedReportReceipt(previous);
     let r = input.reportId ? o.reports.find(x => x.id === input.reportId) : undefined;
+    if (r?.programme) return {ok:false,why:'Keep that programme edition intact. Ask to revise its cadence in chat.'};
+    const draft=ctx.programmeDraft;
+    if(draft && (input.reportId||input.op||input.delivery||input.section||input.form==='presentation'||ctx.strategyDraft))
+      return {ok:false,why:programmeInstructions};
     const strategy = ctx.strategyDraft;
     if (r?.strategy && !strategy)
       return {ok:false,why:'Open the strategy A3 and request a revision so the original is preserved.'};
@@ -996,7 +1002,25 @@ export const buildReport: Capability = {
       if (r.form !== 'report' || r.delivery || !strategySections(r.sections)) return {ok:false,why:strategyInstructions};
       r = {...r, strategy:r.strategy ?? {}, version:strategy && 'create' in strategy ? 1 : r.version};
     }
-    const basis = r.strategy ? 'Proposed for discussion.' : ctx.documentBasis ?? r.sourceNote;
+    if (draft) {
+      const {source,weeks}=draft;
+      if (source) {
+        const current=await programmeSource(c.s.id,ctx.userId,source.conversation===c.s.id,
+          source.conversation===c.s.id?source.id:undefined);
+        if (!current?.report.programme || current.report.id!==source.id || current.report.version!==source.version ||
+            current.conversation!==source.conversation || ![2,3].includes(weeks) || input.sections?.length)
+          return {ok:false,why:'The programme or project changed. Reopen the draft.'};
+        r={...r,title:current.report.title,version:source.version+1,
+          programme:{...current.report.programme,weeks,from:source}};
+      } else {
+        const programme=readProgramme(r.sections,weeks);
+        if(!programme || r.title.length>80)return {ok:false,why:programmeInstructions};
+        if(!await programmeScope(c.s.id,ctx.userId))return {ok:false,why:'Reopen this conversation in its active project.'};
+        // Keep private module content out of ordinary document exports.
+        r={...r,sections:[],programme,version:1};
+      }
+    }
+    const basis = r.strategy || r.programme ? 'Proposed for discussion.' : ctx.documentBasis ?? r.sourceNote;
     const sourceNote = r.form === 'presentation' && basis === 'General operational guidance.' &&
       r.sections.some(s => s.kind === 'chart' && s.evidence?.length)
       ? 'Figures come from the sources listed with the charts.' : basis;
@@ -1009,6 +1033,14 @@ export const buildReport: Capability = {
       return { reports: [...x.reports.filter(y => y.id !== final.id), final] };
     });
     if (committed !== final) return savedReportReceipt(committed);
+    if(final.programme){
+      const stored=await getStudy(c.s.id);
+      const saved=stored && outputsOf(stored).reports.find(x=>x.id===final.id);
+      if (!saved || saved.version!==final.version || JSON.stringify(saved.programme)!==JSON.stringify(final.programme))
+        return {ok:false,why:'I could not verify this edition. Reopen the project to check it.'};
+      const receipt=savedReportReceipt(saved);
+      return receipt.ok?{...receipt,says:'Saved a private programme proposal, version '+saved.version+'. The teams decide what to try.'}:receipt;
+    }
     if (revising) {
       const stored = await getStudy(c.s.id);
       const saved = stored && outputsOf(stored).reports.find(x=>x.id===committed.id);
