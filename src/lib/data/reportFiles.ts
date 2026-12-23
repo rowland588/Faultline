@@ -15,6 +15,16 @@ import { chartSvg, svgToPng } from './chartSvg';
 import { documentLabel, chartNow, evidenceSaid, processSteps, seriesOf, SECTION_WORD, type Chart, type ConvReport, type DataResult, type ReportSection, type Series } from './outputs';
 import { INK, INK2, LINE, MUTED, WARN, BRAND } from '../reportKit';
 
+function utcDay(at: number) {
+  const d = new Date(at);
+  return Number.isFinite(d.getTime()) ? d.toISOString().slice(0, 10) : '';
+}
+
+function evidenceLine(r: DataResult, report: ConvReport) {
+  const day = report.form === 'presentation' && utcDay(r.at);
+  return r.title + ' — ' + evidenceSaid(r) + (day ? ' · calculated ' + day : '');
+}
+
 export interface ReportInputs { report: ConvReport; results: ReadonlyMap<string, DataResult>; charts: ReadonlyMap<string, Chart>; by?: string; printed: string; /** The pictures of a report's photos; read from this device when not given (lib/data/reportPhotos). */ images?: ReadonlyMap<string, import('./reportPhotos').PhotoImage> }
 
 const fmt = (v: number | string | null) => (v === null ? 'not recorded' : typeof v === 'number' ? (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString('en-GB') : String(Math.round(v * 100) / 100)) : v);
@@ -144,7 +154,7 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
       const { PRODUCT } = await import('../product');
       out.push(look.coverBlock({ title: i.report.title, cover: i.report.cover, mark: PRODUCT.mark, printed: i.printed, note: i.report.sourceNote, target: i.report.sections.find(s => s.stage === 'Primary target')?.heading, art: drawn.get(art), strip: i.report.cover.drawing ? drawn.get(i.report.cover.drawing.svg) : undefined, page: { w: PW, h: PH, top: M } }));
     }
-  } else out.push(lean.leanBand(bandPage(documentLabel(i.report).toUpperCase() + ' · WITH LUNA', { name: i.report.title }, undefined, undefined, [['Made', i.printed], ...(i.by ? [['By', i.by] as [string, string]] : []), ['Sections', String(i.report.sections.length)]]), i.printed));
+  } else out.push(lean.leanBand(bandPage(documentLabel(i.report).toUpperCase() + ' · WITH LUNA', { name: i.report.title }, undefined, undefined, [i.report.form === 'presentation' && utcDay(i.report.updated) ? ['Saved', utcDay(i.report.updated)] : ['Made', i.printed], ...(i.by ? [['By', i.by] as [string, string]] : []), ['Sections', String(i.report.sections.length)]]), i.printed));
   if (i.report.sourceNote && !look) out.push(text({text:i.report.sourceNote,size:SIZE.small,colour:MUTED,after:8}));
   const addGuideFigure = async (guide: GuideFigure) => {
     out.push(heading(guide.title, guide.kind === 'bench' ? 'ILLUSTRATED EXAMPLE' : undefined, { size: 14 }));
@@ -370,7 +380,7 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
   if (used.length) {
     out.push(heading('What the figures rest on', 'SOURCES AND METHOD', { size: 12.5 }));
     for (const r of used) {
-      out.push(text({ text: `${r.title} — ${evidenceSaid(r)}`, size: SIZE.small, colour: INK2, after: 4 }));
+      out.push(text({ text: evidenceLine(r, i.report), size: SIZE.small, colour: INK2, after: 4 }));
       for (const n of r.result.notes) out.push(text({ text: `· ${n}`, size: SIZE.small, colour: MUTED, after: 2 }));
     }
   }
@@ -407,7 +417,7 @@ export async function reportDeck(i: ReportInputs): Promise<Blob> {
     sl.addText('Made with Luna', { x: M, y: H - 0.38, w: 4, h: 0.3, fontFace: 'Calibri', fontSize: 9, color: HEX(MUTED) });
     return sl;
   };
-  { const sl = slide(); sl.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: W, h: 0.18, fill: { color: HEX(BRAND) } }); sl.addText(i.report.title, { x: M, y: 1.6, w: W - 2 * M, h: 1.2, fontFace: 'Calibri', fontSize: 34, bold: true, color: HEX(INK), fit: 'shrink' }); sl.addText(['Version ' + i.report.version, i.printed, i.by, i.report.sourceNote].filter(Boolean).join(' · '), { x: M, y: 2.95, w: W - 2 * M, h: 1.2, fit: 'shrink', fontFace: 'Calibri', fontSize: 14, color: HEX(INK2) }); }
+  { const sl = slide(); sl.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: W, h: 0.18, fill: { color: HEX(BRAND) } }); sl.addText(i.report.title, { x: M, y: 1.6, w: W - 2 * M, h: 1.2, fontFace: 'Calibri', fontSize: 34, bold: true, color: HEX(INK), fit: 'shrink' }); sl.addText(['Version ' + i.report.version, i.report.form === 'presentation' && utcDay(i.report.updated) ? 'Saved ' + utcDay(i.report.updated) : i.printed, i.by, i.report.sourceNote].filter(Boolean).join(' · '), { x: M, y: 2.95, w: W - 2 * M, h: 1.2, fit: 'shrink', fontFace: 'Calibri', fontSize: 14, color: HEX(INK2) }); }
   const addGuideFigure = async (guide: GuideFigure) => {
     const visual = slide(guide.title, guide.kind === 'bench' ? 'ILLUSTRATED EXAMPLE' : undefined);
     if (guide.map) {
@@ -544,7 +554,7 @@ export async function reportDeck(i: ReportInputs): Promise<Blob> {
   const used = usedResults(i);
   if (used.length) {
     const sl = slide('What the figures rest on', 'SOURCES AND METHOD');
-    sl.addText(used.map(r => `${r.title} — ${evidenceSaid(r)}`).join('\n\n'), { x: M, y: 1.2, w: W - 2 * M, h: 3.6, fontFace: 'Calibri', fontSize: 11, color: HEX(INK2), valign: 'top', fit: 'shrink' });
+    sl.addText(used.map(r => evidenceLine(r, i.report)).join('\n\n'), { x: M, y: 1.2, w: W - 2 * M, h: 3.6, fontFace: 'Calibri', fontSize: 11, color: HEX(INK2), valign: 'top', fit: 'shrink' });
   }
   return await pptx.write({ outputType: 'blob' }) as Blob;
 }

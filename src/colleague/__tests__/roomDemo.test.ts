@@ -32,6 +32,12 @@ describe('Luna audience demonstration', () => {
     const versions = await demoAnswer(revised!,compare);
     expect(versions?.analysis?.rows[2].value).toContain('Production first');
     expect(versions?.words).toContain('View earlier slides');
+    const chart = 'Show the corrected chart';
+    expect(demoVoiceChoice(chart)).toBe(true);
+    const corrected = await demoAnswer(versions!, chart);
+    expect(corrected?.analysis?.rows[0].value).toBe('East 210 min · West 140 min');
+    expect(corrected?.analysis?.rows[2].value).toBe('East 70 min · West 140 min');
+    expect(corrected?.words).toContain('before choosing');
     expect(saveRoomArtifact).not.toHaveBeenCalled();
     expect(invokeColleague).not.toHaveBeenCalled();
   });

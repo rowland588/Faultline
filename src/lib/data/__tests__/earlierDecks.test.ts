@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { earlierDecks, retainDecks, selfContainedDeck } from '../earlierDecks';
+import { alignEvidence, editionInputs, earlierDecks, retainDecks, selfContainedDeck } from '../earlierDecks';
 import { openDocumentRevision } from '../../../colleague/documentRevision';
-import type { ConvReport } from '../outputs';
+import type { Chart, ConvReport, DataResult } from '../outputs';
 
 const deck: ConvReport = {
   id:'Dfirst', version:3, title:'Pilot choice', form:'presentation', at:100, updated:101,
@@ -36,6 +36,27 @@ describe('Previous presentations belong to one conversation', () => {
       expect(retainDecks({},[linked],[revised])).toEqual({});
     }
     expect(selfContainedDeck({...deck,delivery:'pack'})).toBe(false);
+  });
+  it('pins only plotted results, including a comparison, before chart replacement or result eviction', () => {
+    const chart: Chart = {id:'C1',at:11,versions:[{title:'Pilot',type:'bar',resultId:'R1',compareResultId:'R0',measure:0}]};
+    const linked: ConvReport = {...deck,sections:[
+      {id:'first',kind:'chart',heading:'Handover',chartId:chart.id,evidence:['R1','R0']},
+    ]};
+    const inputs = { charts:[chart], results:['R0','R1','R2'].map(id => ({id,at:10} as DataResult)) };
+    for (const changes of [{charts:[]},{results:inputs.results.slice(1)}]) {
+      const saved = retainDecks({},[linked],undefined,inputs,changes);
+      const [first] = earlierDecks(saved);
+      const frozen = editionInputs(first);
+      expect([...frozen.results.keys()]).toEqual(['R0','R1']);
+      expect(frozen.charts.get(chart.id)).toEqual(chart);
+      expect(frozen.charts.get(chart.id)).not.toBe(chart);
+      expect(retainDecks(saved,[linked],[revised],inputs)).toEqual({});
+    }
+    expect(retainDecks({},[linked],[revised],{...inputs,results:inputs.results.slice(1)})).toEqual({});
+    const next = {...chart,versions:[...chart.versions,{...chart.versions[0],resultId:'R2'}]};
+    expect(retainDecks({},[linked],[revised],{...inputs,charts:[next]})).toEqual({});
+    expect(alignEvidence(linked,[next]).sections[0].evidence).toEqual(['R2','R0']);
+    expect(linked.sections[0].evidence).toEqual(['R1','R0']);
   });
   it('targets explicit revisions of the current deck only', () => {
     const work = {kind:'convreport' as const,id:'Dfirst@4',label:deck.title,href:''};

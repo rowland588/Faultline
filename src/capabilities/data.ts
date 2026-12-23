@@ -1,4 +1,5 @@
-import { retainDecks } from '../lib/data/earlierDecks';
+import { recallHistory } from './recallScope';
+import { alignEvidence, retainDecks } from '../lib/data/earlierDecks';
 import { makeEdition } from '../lib/data/mediaEdition';
 /* CONVERSATIONAL DATA — one layer for every source (10 November, docs/CONVERSATIONAL-DATA.md — Rowland: "I should be able to talk to Luna
  * about a factory, a production problem, a test, an experiment or a set of figures … ask questions, explore the information, challenge
@@ -71,7 +72,10 @@ async function writeOutputs(id: string, change: (o: Required<DataFacts>) => Part
   await patchStudy(id, cur => {
     const before = outputsOf(cur);
     const changes = change(before);
-    const history = retainDecks(cur.facts, before.reports, changes.reports);
+    const history = retainDecks(cur.facts, before.reports, changes.reports, before, changes);
+    if (changes.reports) changes.reports = changes.reports.map(report => before.reports.some(
+      r => r.id === report.id && r.version < report.version
+    ) ? alignEvidence(report, changes.charts ?? before.charts) : report);
     return { facts: { ...cur.facts, ...changes, ...history } as ToolStudy['facts'] };
   });
 }
@@ -959,7 +963,11 @@ export const buildReport: Capability = {
       if (r.sections.some(s => s.unbacked?.length)) return { ok: false, why: 'The pack contains an unsupported figure. Check its evidence and rebuild before presenting it.' };
       r = { ...r, form: 'presentation', delivery: 'pack' };
     }
-    const final = { ...r, ...(ctx.documentBasis ? {sourceNote:ctx.documentBasis} : {}), ...(ctx.documentPurpose ? {purpose:ctx.documentPurpose} : {}) };
+    const basis = ctx.documentBasis ?? r.sourceNote;
+    const sourceNote = r.form === 'presentation' && basis === 'General operational guidance.' &&
+      r.sections.some(s => s.kind === 'chart' && s.evidence?.length)
+      ? 'Figures come from the sources listed with the charts.' : basis;
+    const final = { ...r, ...(sourceNote ? {sourceNote} : {}), ...(ctx.documentPurpose ? {purpose:ctx.documentPurpose} : {}) };
     let committed = final;
     await writeOutputs(c.s.id, x => {
       const existing = operation && x.reports.find(report => report.savedOperations?.includes(operation));
@@ -998,14 +1006,10 @@ export function outputsText(o: Required<DataFacts>): string {
 export const outputsOfConversation = outputsOf;
 
 /* ── refresh_report (docs/LUNA-NEXT.md L5) ── */
-/** The clients a conversation's subjects are about — to keep one client's report from being copied into another's conversation. */
-async function clientsOf(s: ToolStudy | undefined): Promise<Set<string>> {
-  const out = new Set<string>();
-  for (const t of ((s?.facts as { threads?: { scope?: { lineId?: string } }[] } | undefined)?.threads ?? [])) {
-    const w = t.scope?.lineId ? await getWorkspace(t.scope.lineId) : undefined;
-    if (w?.clientName?.trim()) out.add(w.clientName.trim().toLowerCase());
-  }
-  return out;
+// A shared title or a missing line is never permission to read another project.
+async function reportHistory(here: ToolStudy, userId?: string) {
+  const { studies } = await recallHistory(await listAllStudies(), here, userId);
+  return studies.filter(s => folderIdOf(s) === folderIdOf(here) && (s.facts as { colleague?: boolean }).colleague);
 }
 interface RefreshIn { reportId: string; fromConversation?: string; title?: string }
 export const refreshReport: Capability = {
@@ -1015,12 +1019,9 @@ export const refreshReport: Capability = {
   async run(ctx, input: RefreshIn): Promise<CapResult> {
     const here = await conversation(ctx);
     if (!here.ok) return here;
-    const away = input.fromConversation && input.fromConversation !== here.s.id ? await getStudy(input.fromConversation) : undefined;
-    if (input.fromConversation && input.fromConversation !== here.s.id) {
-      if (!away || away.deletedAt || away.tool !== 'talk' || !(away.facts as { colleague?: boolean }).colleague) return { ok: false, why: 'That earlier conversation is not on this device.' };
-      const [a, b] = [await clientsOf(away), await clientsOf(here.s)];
-      if (a.size && b.size && ![...a].some(x => b.has(x))) return { ok: false, why: 'That report is another client’s — it is never copied into this one.' };
-    }
+    const copy = input.fromConversation && input.fromConversation !== here.s.id;
+    const away = copy ? (await reportHistory(here.s, ctx.userId)).find(s => s.id === input.fromConversation) : undefined;
+    if (copy && !away) return { ok:false, why:'That report is unavailable in this project.' };
     const src = outputsOf(away ?? here.s);
     const rep = src.reports.find(r => r.id === input.reportId);
     if (!rep) return { ok: false, why: `There is no report ${input.reportId} in ${away ? 'that conversation' : 'this conversation'}.` };
@@ -1469,13 +1470,15 @@ export const earlierReports: Capability = {
   allowed: anyone,
   async run(ctx, input: { words?: string }): Promise<CapResult> {
     const here = ctx.conversationId ? await getStudy(ctx.conversationId) : undefined;
-    const mine = await clientsOf(here);
+    // Reads are available before a chat opens, but there is no scope for a search yet.
+    if (!here || here.deletedAt || (here.ownerId && here.ownerId !== ctx.userId) ||
+        (here.facts as { archivedChat?:boolean }).archivedChat) {
+      return { ok:true, refs:[], says:'Open a conversation to search its project for earlier reports.', data:{reports:[]} };
+    }
+    const history = await reportHistory(here, ctx.userId);
     const words = (input.words ?? '').toLowerCase().split(/\s+/).filter(w => w.length > 2);
     const out: { conversation: string; id: string; title: string; updated: number; sections: number; form: string }[] = [];
-    for (const s of await listAllStudies()) {
-      if (s.deletedAt || s.tool !== 'talk' || !(s.facts as { colleague?: boolean }).colleague) continue;
-      const theirs = await clientsOf(s);
-      if (mine.size && theirs.size && ![...theirs].some(x => mine.has(x))) continue;
+    for (const s of [here, ...history]) {
       for (const r of outputsOf(s).reports) if (!words.length || words.some(w => r.title.toLowerCase().includes(w))) out.push({ conversation: s.id, id: r.id, title: r.title, updated: r.updated, sections: r.sections.length, form: r.form });
     }
     out.sort((a, b) => b.updated - a.updated);

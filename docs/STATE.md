@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## The pilot changes after a workbook correction · 23 December 2026
+
+On d2146569 a request for slides “from that chart” triggered board photo confirmation. A later change to a chart in place also left the earlier deck unavailable after reload. An explicit chart or workbook now goes through the ordinary conversation. Before changing a chart, dropping a referenced result or revising the report, Luna keeps the original presentation with its chart versions and supporting calculations. A revised edition cites the results it plots. Report search and copying between conversations use project and customer scope even without a factory. They check ownership and archive status.
+
+Run luna-chart-editions with two synthetic Excel files. East changes from 7 × 30 to 7 × 10 minutes. West stays at 7 × 20. Check the original after the chart changes, then reopen both recommendations and download each PowerPoint and PDF. The provider turns are scripted. The queries, stored editions and exports run in the app. In the strategy discussion demo, follow “Compare the slide versions” with “Show the corrected chart”.
+
+Applies to ordinary presentations with complete matching results. The history limit below still applies. Missing versions, packs, study images, photos and custom covers or layouts remain outside this path. Keep original issued files separately. See [#221](https://github.com/rowland588/Faultline/issues/221) for the public version and remaining checks.
+
 ## Reopening the previous handover presentation · 23 December 2026
 
 On 9286984 the handover recommendation changed correctly but both PowerPoint downloads had the same name. The first chat card retained a version number with no way to reopen those slides. For self-contained presentations the conversation now keeps the previous content when the report changes. Open **View earlier slides** on that reply to read it or export PowerPoint or a PDF handout. Earlier previews have no presentation, evidence or HTML save controls. Edit the current deck in the work pane. The deck cover, PowerPoint metadata, filenames and handout footer identify the version. Version numbers follow the existing section changes.
