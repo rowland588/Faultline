@@ -355,7 +355,7 @@ export async function demoAnswer(
       {label:'Original · v3',value:'East ' + week(30) + ' min · West ' + week(20) + ' min'},
       {label:'Correction',value:'East lost 10 minutes a day, down from the reported 30'},
       {label:'Corrected · v4',value:'East ' + week(10) + ' min · West ' + week(20) + ' min'},
-    ]}, words:'Which Production team should pilot the handover? West now has the most recorded downtime. Check whether handover caused it before choosing. In a saved chat, choose View earlier slides to check the original workbook figures. This example leaves the decision with you.'};
+    ]}, words:'Which Production team should pilot the handover? West now has the most recorded downtime. Check whether handover caused it before choosing. In a saved chat, choose View earlier slides to check the original workbook figures. For a simple Excel bar chart, choose Edit Data in PowerPoint to try different numbers. The table keeps the figures saved in Luna.'};
   }
   if (compareSlides.test(s) && state.view === 'analysis' && state.analysis?.question === strategyTitle &&
       state.analysis.rows.some(row => row.label === 'Constraint')) {

@@ -38,6 +38,7 @@ describe('Luna audience demonstration', () => {
     expect(corrected?.analysis?.rows[0].value).toBe('East 210 min · West 140 min');
     expect(corrected?.analysis?.rows[2].value).toBe('East 70 min · West 140 min');
     expect(corrected?.words).toContain('before choosing');
+    expect(corrected?.words).toContain('Edit Data in PowerPoint');
     expect(saveRoomArtifact).not.toHaveBeenCalled();
     expect(invokeColleague).not.toHaveBeenCalled();
   });

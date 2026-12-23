@@ -55,6 +55,31 @@ async function week(correction,chartId) {
   console.log('Week',source,result.id,chart.id,chart.versions.length);
   return {chart,result};
 }
+function checkEditableChart(zip, slides, corrected) {
+  const expected = { East:corrected?70:210, West:140 };
+  const paths = Object.keys(zip);
+  const charts = paths.filter(p => /^ppt\/charts\/chart\d+\.xml$/.test(p));
+  const books = paths.filter(p => /^ppt\/embeddings\/.*\.xlsx$/i.test(p));
+  assert.equal(charts.length, 1, 'The graph must be editable in PowerPoint');
+  assert.equal(books.length, 1);
+  assert.equal(slides.length,4);
+  const graph = slides.find(s=>s.includes('<c:chart '));
+  assert.ok(graph && graph.includes('East — '+expected.East) && graph.includes('West — 140'));
+  const xml = strFromU8(zip[charts[0]]);
+  assert.ok(xml.includes('<c:barDir val="'+(corrected?'bar':'col')+'"'));
+  const points = tag => {
+    const body = xml.split('<c:'+tag+'>')[1].split('</c:'+tag+'>')[0];
+    return [...body.matchAll(/<c:pt idx="(\d+)">\s*<c:v>([^<]+)<\/c:v>/g)].map(m=>m[2]);
+  };
+  const labels = points('cat'), values = points('val');
+  assert.deepEqual(labels,['East','West']); // The first horizontal bar is at the bottom.
+  assert.deepEqual(values.map(Number),[expected.East,expected.West]);
+  const wb = XLSX.read(zip[books[0]], {type:'array'});
+  assert.equal(wb.SheetNames.length,1);
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true});
+  assert.deepEqual(rows.slice(1),[['East',expected.East],['West',expected.West]]);
+}
+
 const dates = [];
 async function check(card,i) {
   for (const ext of ['pptx','pdf']) {
@@ -65,7 +90,7 @@ async function check(card,i) {
     if (ext === 'pptx') {
       const zip = unzipSync(await readFile(path));
       const slides = Object.keys(zip).filter(k => /^ppt\/slides\/slide\d+\.xml$/.test(k)).map(k=>strFromU8(zip[k]));
-      assert.ok(slides.some(s=>s.includes('<p:pic>')));
+      checkEditableChart(zip,slides,i);
       text = slides.join(' ').replace(/<[^>]+>/g,' ');
     } else text = execFileSync('pdftotext',[path,'-'],{encoding:'utf8'});
     text = text.replace(/\s+/g,' ');
@@ -128,6 +153,24 @@ try {
   dates[1] = new Date(second.result.at).toISOString().slice(0,10);
   await check(latest,1);
   console.log('PASS original and corrected figures after chart replacement');
+  await ask('Draw a separate chart from the corrected result with a 100 minute target.',
+    [calls('target','make_chart',{resultId:second.result.id,type:'bar',title:'Halt minutes',target:100})],
+    'Here is the target comparison.');
+  const target = (await facts()).charts.at(-1);
+  assert.notEqual(target.id,chartId);
+  assert.equal(target.versions.at(-1).target,100);
+  await ask('Make a new presentation with both charts, the weekly result and the target comparison.',
+    [calls('mix','build_report',{form:'presentation',title:'Pilot review',sections:[
+      {kind:'chart',heading:'This week',chartId},
+      {kind:'chart',heading:'Against target',chartId:target.id}]})], 'Both charts ready.');
+  const [mixed] = await Promise.all([page.waitForEvent('download'),latest.locator('[data-report-pptx]').click()]);
+  const zip = unzipSync(await readFile(await mixed.path()));
+  const slide = n=>strFromU8(zip['ppt/slides/slide'+n+'.xml']);
+  assert.match(slide(2),/<c:chart /);
+  assert.ok(slide(3).includes('Against target') && slide(3).includes('<p:pic>'));
+  assert.ok(slide(4).includes('CHART DATA') && slide(4).includes('West — 140'));
+  assert.deepEqual((await facts()).reports.find(r=>r.id===deck.id),saved.reports[0]);
+  console.log('PASS editable weekly plot and full target graphic in one deck');
 } catch (err) {
   console.log((await page.locator('body').innerText()).slice(-640));
   throw err;
