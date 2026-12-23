@@ -2,7 +2,7 @@ import type { ConvReport, ReportSection } from './outputs';
 import type { Page } from '../../colleague/work/Sheet';
 
 export type StrategyRef = { conversation: string; id: string; version: number };
-export type StrategyRequest = { create: true } | { source: StrategyRef };
+export type StrategyRequest = { create: true } | { source: StrategyRef; additional?: unknown[] };
 
 export function strategyIntent(words: string) {
   if (!/\ba3\b/i.test(words) || !/\b(?:strategy|strategic|lever tree|(?:five|5) conditions)\b/i.test(words) ||
@@ -41,4 +41,48 @@ export function strategyPage(report: ConvReport): Page | undefined {
       foot:'For discussion\nVersion ' + report.version,
     },
   };
+}
+
+type Edit = { sectionId?: string; section?: Partial<ReportSection> };
+const counts: Record<string, number> = { one:1, two:2, both:2, three:3, four:4, five:5, six:6 };
+
+// Respect an explicit count and numbered branches independently of the proposed changes.
+// The purpose is section zero. The five printed conditions are numbered from one.
+function matchesRequest(words: string, report: ConvReport, ids: Set<string>) {
+  const count = /\b(one|two|both|three|four|five|six|\d+)\s+(?:of (?:the|these) )?(?:changes?|edits?|corrections?|conditions?|branches|sections?)\b/i.exec(words)?.[1].toLowerCase();
+  if (count && (counts[count] ?? Number(count)) !== ids.size) return false;
+  const targets = new Set<number>();
+  for (const match of words.matchAll(/\b(?:conditions?|branches|branch)\s+(?:no\.?\s*)?#?(\d+(?:\s*(?:,\s*(?:and\s+)?|and\s+|&\s*)#?\d+)*)\b/gi)) {
+    for (const n of match[1].match(/\d+/g) ?? []) targets.add(Number(n));
+  }
+  if (targets.size && (targets.size !== ids.size || [...targets].some(n => !n || !ids.has(report.sections[n]?.id)))) return false;
+  return true;
+}
+
+// Build the finished edition before any write. Section IDs stay stable across editions.
+export function reviseStrategy(report: ConvReport, changes: readonly Edit[], words: string) {
+  if (!report.strategy || report.form !== 'report' || !changes.length || changes.length > report.sections.length) return;
+  const next = report.sections.map(s => ({...s}));
+  const byId = new Map(next.map(s => [s.id,s]));
+  if (byId.size !== next.length) return;
+  const ids = new Set<string>();
+  for (const {sectionId, section:patch} of changes) {
+    if (!sectionId || ids.has(sectionId) || !patch || Object.keys(patch).some(k => !['heading','text','kind'].includes(k)) ||
+        (patch.kind !== undefined && patch.kind !== 'text')) return;
+    const target = byId.get(sectionId);
+    if (!target) return;
+    let changed = false;
+    for (const key of ['heading','text'] as const) {
+      const value = patch[key];
+      if (value === undefined) continue;
+      if (typeof value !== 'string' || !value.trim()) return;
+      if (target[key]?.trim() !== value.trim()) {
+        target[key] = value.trim();
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    ids.add(sectionId);
+  }
+  return matchesRequest(words,report,ids) && strategySections(next) ? next : undefined;
 }

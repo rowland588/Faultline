@@ -31,6 +31,8 @@ describe('Luna audience demonstration', () => {
     const sheet = await demoAnswer(revised!, 'Show the strategy A3');
     expect(sheet?.analysis?.rows[1].value).toContain('One coach supports Production');
     expect(sheet?.words).toContain('editable PowerPoint');
+    expect(sheet?.analysis?.rows[2].value).toContain('Friday');
+    expect(sheet?.words).toContain('together');
     const compare = 'Compare the slide versions';
     expect(demoVoiceChoice(compare)).toBe(true);
     expect((await demoAnswer(sheet!,compare))?.words).toContain('View earlier slides');

@@ -1762,7 +1762,8 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
         : undefined;
       if ((intent === 'revise' || open?.report.strategy) && !strategy)
         return await pause('Open the strategy proposal you want to change so I can keep the other conditions intact.');
-      const strategyDraft = strategy ? {source:strategy.source} : writing && writing.kind==='strategy A3' ? {create:true as const} : undefined;
+      const additional: unknown[] = [];
+      const strategyDraft = strategy ? {source:strategy.source,additional} : writing && writing.kind==='strategy A3' ? {create:true as const} : undefined;
       const revision = strategy ? {report:strategy.report,html:false} : open;
       const turnContext = () => ({...ctx(), readingWords: latestWords, strategyDraft});
 
@@ -1783,7 +1784,7 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
       const focusedConversation = async (focus = conversationFocus(cid, focusExtra, ctx())) => {
         const base = await focus;
         if (revision) {
-          if (strategy) return revisionContext(strategy.report) + '\nReplace only the requested section. The original proposal stays in its chat.\n' + base;
+          if (strategy) return revisionContext(strategy.report) + '\nSend all requested changes together in this reply. Use one build_report replace call per changed section, with its sectionId. Count conditions from 1 after Purpose. Keep all other sections unchanged.\n' + base;
           const study = await getStudy(cid);
           const current = study && outputsOfConversation(study).reports.find(r => r.id === revision.report.id);
           return current ? revisionContext(current) + '\n' + base : base;
@@ -1908,6 +1909,7 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
         preferences: digital || plan.output === 'procedure' ? () => [workingPreferences(),plan.instructions].join('\n') : plan.dashboard ? () => [workingPreferences(), 'This turn asks for an HTML dashboard. Use the decision and audience to choose the layout, comparisons and drill-downs from actual workbook contents. Give evidence for a useful next investigation. Use the available data tools to produce the requested charts or report sections. If they named KPIs, query those columns. If they asked for the KPIs in the connected data, inspect the relevant files available to this conversation. For a combined dashboard work each requested KPI from its own workbook, identify the source file and sheet, and return a result reference for each. Use dates and lines from each source for comparable trend and breakdown views where available. If a named source cannot be read, explain the missing coverage. Combine measures across files only with verified keys, units, grain and denominators. The app assembles and saves the dashboard after those results exist, and turns on continuous tracking when they asked for it. Describe the findings. Never invent a figure.'].filter(Boolean).join('\n') : writing ? () => [writingGuidance(writing.kind,request), 'Stay in this conversation. A place named for the document is a label. Do not open setup or create site records. When the brief is sufficient use build_report now without asking for permission to draft it.', plan.instructions, presentationKind(writing.kind) ? 'Create a presentation. Give each slide one clear point, a short title and concise content. Use a process diagram for a sequence or a worked comparison when useful. Distinguish illustrative examples from actual observations. Cite only sources you actually used and distinguish general knowledge from retrieved material.' : '', site ? 'Write about this particular subject only from the supplied description, identified photo, or a successful content read of a selected file. Name the source. If the material does not show the requested subject, ask for the missing detail. Never infer machine condition from a file name, a metric, or a generated illustration. Identify examples as examples.' : '', workingPreferences()].filter(Boolean).join('\n') : workingPreferences,
         ...(spokenNow ? { spoken: true } : {}),
       }, {
+        proposalReplacements: strategy ? inputs => { additional.push(...inputs); } : undefined,
         savedDocument: writing && !writing.html && !revision && !site && !currentThread(factsBeforeAsk.threads??[])?.job &&
           !/\b(?:then|also|email|send|share|export|attach|download|documents|reports|presentation|slides|dashboard)\b/i.test(request)
           ? savedDocument : undefined,
@@ -2038,7 +2040,7 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
           await recordStep(cid, rid, steps, step, by);
         },
         onWords: (w, removedProgress) => {
-          if (writing || (site && !basis())) return;
+          if (strategy || writing || (site && !basis())) return;
           if (spokenNow && removedProgress) vUpTo = afterProgress(removedProgress, vUpTo);
           setWords(w);
           vFeed(w, false);

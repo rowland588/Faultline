@@ -15,8 +15,9 @@ const sections = [
   ['Teams verify the change','Trace a decision on the next shift.'],
 ].map(([heading,text])=>({kind:'text',heading,text}));
 const change = {kind:'text',heading:'One coach supports Dispatch',text:'Pilot Dispatch first. Invite Engineering to observe.'};
+const follow = {kind:'text',heading:'Leaders report back on Friday',text:'Review the pilot with Dispatch on Friday.'};
 const first = 'Draft a one-page landscape A3 strategy for our shift handover with a purpose, five conditions for success and proposed departmental steps.';
-const revise = 'Revise the handover strategy A3. Only one coach is available. Change just the coaching condition and its step so Dispatch pilots first.';
+const revise = 'Revise the handover strategy A3. Only one coach is available. Change two conditions together. In condition 2 pilot Dispatch first. For condition 4 report back on Friday.';
 const title='Shift handover';
 for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
   const t=await openApp({width,height:900,mobile:width===390});
@@ -53,7 +54,7 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
     };
     const send=async(words,input,priorCount=0)=>{
       const n=requests.length;
-      if(input)answers.push({ok:true,reply:'',assistant:{v:1},calls:[{id:'draft'+n,name:'build_report',input}]});
+      if(input)answers.push({ok:true,reply:'',assistant:{v:1},calls:[input].flat().map((entry,i)=>({id:'draft'+n+'-'+i,name:'build_report',input:entry}))});
       answers.push({ok:true,reply:'Reviewed draft '+n+'.'});
       await page.locator('.ai-box:visible').first().fill(words);
       await button('Send').click();
@@ -78,11 +79,12 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
       }
       const contains=words=>{
         const text=words.replace(/\s+/g,' ');
-        for(const s of sections.map((s,i)=>i===2&&revised?change:s)) {
+        for(const s of sections.map((s,i)=>!revised?s:i===2?change:i===4?follow:s)) {
           if(s.heading!=='Purpose')assert.ok(text.includes(s.heading),s.heading+' missing from '+text.slice(0,430));
           assert.ok(text.includes(s.text),s.text+' missing from '+text.slice(0,430));
         }
         assert.ok(!text.includes(revised?sections[2].text:change.text));
+        assert.ok(!text.includes(revised?sections[4].text:follow.text));
         assert.ok(text.includes('TANGIBLE ACTIONS'));
       };
       contains(await preview.locator('text').allTextContents().then(a=>a.join(' ')));
@@ -112,12 +114,15 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
     await check(false);
     await returnToChat();
     await startLunaChat(page);
-    const two=await send(revise,{reportId:original.id,op:'replace',sectionId:original.sections[2].id,section:change});
+    const edits=[{reportId:original.id,op:'replace',sectionId:original.sections[2].id,section:change},
+      {reportId:original.id,op:'replace',sectionId:original.sections[4].id,section:follow}];
+    const two=await send(revise,edits);
     assert.notEqual(two.conversationId,one.conversationId);
     assert.ok(JSON.stringify(two).includes(original.sections[2].id));
     await returnToChat();
     await page.reload();
     await check(true);
+    assert.ok((await chat.innerText()).includes('Saved version 2'));
     const after=(await saved(two.conversationId)).facts;
     assert.equal(after.folderId,'pilot');
     assert.equal(after.reports.length,1);
@@ -127,7 +132,7 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
     assert.deepEqual(copy.strategy.from,{conversation:one.conversationId,id:original.id,version:original.version});
     assert.equal(after.actions.length,0);
     assert.equal(await chat.locator('[data-report-present]').count(),0);
-    assert.deepEqual(copy.sections,original.sections.map((s,i)=>i===2?{...s,...change}:s));
+    assert.deepEqual(copy.sections,original.sections.map((s,i)=>i===2?{...s,...change}:i===4?{...s,...follow}:s));
     assert.deepEqual((await saved(one.conversationId)).facts.reports,[original]);
     assert.ok(!(await chat.innerText()).includes('Email this to the site manager'));
     const review={kind:'text',heading:'Teams verify the change',text:'Trace two decisions on Friday.'};
@@ -142,6 +147,25 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
     assert.deepEqual(latest.strategy.from,{conversation:two.conversationId,id:copy.id,version:2});
     assert.deepEqual(latest.sections,copy.sections.map((s,i)=>i===5?{...s,...review}:s));
     await returnToChat();
+    await t.go('#/ai?folder=pilot');
+    await page.reload();
+    const staleClaim='Both corrections saved.';
+    const incomplete={reportId:latest.id,op:'replace',sectionId:latest.sections[2].id,section:sections[2]};
+    const invalid={...incomplete,sectionId:'missing',section:sections[4]};
+    // The provider claims success even though one edit is missing or unusable.
+    for(const [index,inputs] of [[incomplete],[incomplete,invalid]].entries()){
+      const start=requests.length;
+      answers.push({ok:true,reply:staleClaim,assistant:{v:1},calls:inputs.map((input,i)=>({id:'partial'+i,name:'build_report',input}))});
+      await page.locator('.ai-box:visible').first().fill('Revise the strategy A3. Restore conditions 2 and 4 to the original wording.');
+      await button('Send').click();
+      await chat.getByText(/couldn’t verify the revisions/).nth(index).waitFor();
+      assert.equal(requests.length,start+1);
+      const failed=(await saved(requests[start].conversationId)).facts;
+      assert.equal(failed.folderId,'pilot');
+      assert.equal(failed.reports?.length??0,0);
+      assert.ok(!JSON.stringify(failed.turns).includes(staleClaim));
+      assert.deepEqual((await saved(two.conversationId)).facts.reports,versions);
+    }
     await t.go('#/ai?c='+one.conversationId);
     await check(false);
     await t.go('#/ai?folder=other');

@@ -124,7 +124,7 @@ export interface CallResult { id: string; ok: boolean; says: string; data?: unkn
 
 /** What the gateway answers. */
 export type GatewayAnswer =
-  | { ok: true; reply: string; calls?: CapCall[]; assistant?: unknown; suggestions?: string[]; unsure?: string[]; model?: string; /** Who is in the room, when the reply said it changed. */ room?: string[] }
+  | { ok: true; reply: string; calls?: CapCall[]; malformedCalls?: boolean; assistant?: unknown; suggestions?: string[]; unsure?: string[]; model?: string; /** Who is in the room, when the reply said it changed. */ room?: string[] }
   | { ok: false; why: string; off?: boolean; offline?: boolean };
 
 /** The words of a round so far, as the screen shows them: the reply as colleagueReply reads it, a follow-ups line still
@@ -291,6 +291,7 @@ export function readAnswer(data: unknown): GatewayAnswer {
   }) : [];
   return {
     ok: true, reply: typeof d.reply === 'string' ? d.reply : '',
+    ...(Array.isArray(d.calls) && calls.length !== d.calls.length ? {malformedCalls:true} : {}),
     ...(calls.length ? { calls } : {}), ...('assistant' in d ? { assistant: d.assistant } : {}),
     suggestions: strs(d.suggestions, 3), unsure: strs(d.unsure, 12), ...(typeof d.model === 'string' ? { model: d.model } : {}), ...(Array.isArray(d.room) ? { room: strs(d.room, 8) } : {}),
   };
@@ -328,6 +329,8 @@ export interface LoopDeps {
   missingDocument?: (reply: string) => boolean;
   /** A simple spoken brief can be handed back as soon as its saved document is verified. */
   savedDocument?: () => string | undefined;
+  /** A strategy revision is one local transaction. Keep additional replacements off the wire. */
+  proposalReplacements?: (inputs: unknown[]) => void;
   /** Asks the gateway; with `onText` (given when the screen shows words as they come) the round's words so far are handed on
    *  as they are written — a fake gateway may ignore it. */
   invoke: (body: ColleagueBody, onText?: (soFar: string) => void) => Promise<GatewayAnswer>;
@@ -421,7 +424,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
     : '';
   const groupedShare = /\b(?:share|proportion|percent(?:age)?|fraction)\b/i.test(personText)
     && /\b(?:each|every|per|by|breakdown|split|break down)\b/i.test(personText);
-  const fastStart = !ask.images?.length && !lastPerson?.photo && !!fastChatKind(personText);
+  const fastStart = !deps.proposalReplacements && !ask.images?.length && !lastPerson?.photo && !!fastChatKind(personText);
   const mergeSug = (gateway: readonly string[]) => followUpSuggestions(ran, gateway);
   /* the steps that ran in this answer, by name */
   const ran = new Set<string>();
@@ -527,6 +530,21 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
         return { ...a, rounds: total, ...(words.length ? { reply: text() } : {}), timing: timing(total) };
       }
       if (a.model) model = a.model;
+      if (deps.proposalReplacements) {
+        // Consume the complete tool round before any write. Only the saved receipt
+        // can announce a revision. Never forward a partial tool transcript.
+        if (stopping || deps.stopped?.()) return halted(STOPPED,{stopped:true},jobLegs());
+        const calls = a.calls ?? [];
+        let reply = 'I couldn’t verify the revisions. Which conditions should change, and what should each say?';
+        if (!readOnlyReason && !a.malformedCalls && calls.length && calls.length <= 6 &&
+            calls.every(c=>c.id && c.name==='build_report') && new Set(calls.map(c=>c.id)).size===calls.length) {
+          deps.proposalReplacements(calls.slice(1).map(c=>c.input));
+          const [result] = await runRoundCalls([calls[0]], deps);
+          if (result?.ok) reply = result.says;
+          else if (deps.stopped?.()) return halted(STOPPED,{stopped:true},jobLegs());
+        }
+        return {ok:true,reply,suggestions:[],unsure:[],checked:0,rounds:total,timing:timing(total),...(model?{model}:{})};
+      }
       if (a.reply.trim()) {
         if (firstAt === undefined) firstAt = now();
         let answer = a.reply.trim();

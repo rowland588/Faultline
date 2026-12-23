@@ -1,10 +1,16 @@
 # Luna — current state, 2 December 2026
 
+## Revising two conditions together · 23 December 2026
+
+A fresh chat in the project asked to change the coach and the review date together. On c26cc70 the first replacement saved and the Friday review was missing. The revision now validates the whole set from one colleague reply against the selected source. The app saves one separate edition and checks the stored words before displaying a receipt. Numbered conditions run from 1 after the purpose. If calls are incomplete against an explicit count or numbered selection, invalid, duplicated or mixed with another tool, Luna asks for clarification. This does not establish that a provider interpreted an unnumbered brief correctly.
+
+Exercise `luna-strategy-a3.mjs` at both widths. Check both file formats against the unchanged first edition, the next single correction, a false success claim with a missing or invalid replacement, the other project and the private task list. In the room demo ask “Show a strategy discussion”, “We only have one consultant”, then “Show the strategy A3”.
+
 ## A strategy proposal from chat · 23 December 2026
 
 Ask for a landscape strategy A3 in an ordinary conversation. The report card uses the lever tree layout with one purpose, five conditions and one or two proposed departmental steps under each. The same layout drives a one-page PDF and an editable PowerPoint slide. No factory setup or spreadsheet is needed. The draft stays in the conversation. It does not start a live lever tree, create private tasks or enable customer display.
 
-In another chat in the same active project, ask to revise one condition on the strategy A3. The app checks scope on lookup and again at save, links the new copy to the originating conversation, report and version, and leaves the earlier proposal available. If there's no clear match, open the intended proposal first. Outside a project the lookup stays in this conversation.
+In another chat in the same active project, ask to revise a condition on the strategy A3. The app checks scope on lookup and again at save, links the new copy to the originating conversation, report and version, and leaves the earlier proposal available. If there's no clear match, open the intended proposal first. Outside a project the lookup stays in this conversation.
 
 The release gate also exposed a stale owner form in the development PDCA test. Reload after changing the forced role and compare the stored project on the client read. This exercises the local view only. Tenant access remains a separate gate.
 

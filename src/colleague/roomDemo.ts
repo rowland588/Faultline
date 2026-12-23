@@ -355,8 +355,8 @@ export async function demoAnswer(
       {label:'Purpose',value:'Return decisions to the next shift'},
       {label:constrained ? 'Constraint' : 'Coaching',value:constrained
         ? 'One coach supports Production. Invite Engineering to observe.' : 'Check who can support the pilot.'},
-      {label:'Review',value:'Trace a decision back to the team that raised it.'},
-    ]}, words:'Here is one branch of the proposal. In project chat, ask for a strategy A3 with a purpose, five conditions and proposed steps. Download the A3 PDF or editable PowerPoint. A revision keeps the earlier proposal. No tasks have been assigned.'};
+      {label:'Review',value:constrained ? 'On Friday, trace a decision back to the team that raised it.' : 'Agree a review date with both teams.'},
+    ]}, words:'Here are two parts of the proposal. In chat, ask to change coaching and the review date together on the strategy A3. Check both on the new page and download the A3 PDF or editable PowerPoint. The earlier version stays in its chat. No tasks have been assigned.'};
   }
   if (correctedChart.test(s) && state.view === 'analysis' && state.analysis?.question === strategyTitle &&
       state.analysis.rows.some(row => row.label === 'Revised slides')) {

@@ -35,6 +35,17 @@ function rig(answers: GatewayAnswer[], o: { confirm?: boolean; allowed?: boolean
 const ask = { turns: [{ role: 'person' as const, text: 'What is open on Line 3?', at: 'now' }], focus: () => 'Current: Line 3', today: 'Sunday 8 November 2026' };
 
 describe('the client loop', () => {
+  it('never applies part of a mixed or malformed proposal revision or repeats a premature success claim', async () => {
+    const edit = {id:'one',name:'build_report',input:{}};
+    for (const calls of [[edit,{id:'two',name:'raise_problem',input:{}}],[edit,edit],[edit,{id:'two'}],[]]) {
+      const answer = readAnswer({ok:true,reply:'All saved',calls});
+      const {deps,bodies,ran} = rig([answer]);
+      const result = await colleagueLoop(ask,{...deps,proposalReplacements:()=>{ throw Error('Unexpected edits'); }});
+      expect(result).toMatchObject({ok:true,reply:expect.stringContaining('Which conditions')});
+      expect(ran).toHaveLength(0);
+      expect(bodies).toHaveLength(1);
+    }
+  });
   it('can return to an earlier named machine after 620 turns without losing the latest clarification or photo', async () => {
     const first = { role: 'person' as const, text: 'Monarch is the carton sealer.', at: 'first' };
     const photo = { role: 'person' as const, text: 'Carton seam (photo P1)', photo: 'P1', at: 'photo' };
