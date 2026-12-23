@@ -16,8 +16,8 @@ import { TrialReadings } from '../colleague/TrialReadings';
 import { requestedOrder, sequenceRequest } from '../lib/data/programmeSequence';
 import { cadence, changeCadence } from '../lib/data/programme';
 import { experimentDepartment, experimentInstructions, experimentRequest } from '../lib/data/programmeExperiment';
-import { trialQuestion } from '../colleague/programmeTrial';
-import { asksAboutProgramme, needProgramme, programmeEvidence } from '../lib/data/programmeReview';
+import { comparesTrials, trialQuestion } from '../colleague/programmeTrial';
+import { comparisonEvidence, asksAboutProgramme, needProgramme, programmeEvidence } from '../lib/data/programmeReview';
 import { programmeSource } from '../capabilities/programmeSource';
 import { strategyIntent } from '../lib/data/strategy';
 import { strategySource } from '../capabilities/strategySource';
@@ -1834,8 +1834,9 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
       const gallery = graphsRequested(request) || /\b(?:diagrams|forms|documents|reports)\b/i.test(request);
       const named = photoLabels(asked);
       const images: { photo: string; data: string }[] = [];
+      const compareTrials=comparesTrials(latestWords,!!chosenProgramme);
       const proposalQuestion=revisable && !writing && !revision && !previousWalkQuestion(latestWords)
-        && (!target || target.kind==='convreport') && asksAboutProgramme(latestWords,!!chosenProgramme);
+        && (!target || target.kind==='convreport') && (compareTrials || asksAboutProgramme(latestWords,!!chosenProgramme));
       const isolated=proposalQuestion || editingTrial;
       const photoTurns = blank || isolated ? [] : site ? selectPhotoTurns(asked,request,site.subject,named) : asked.filter(x => x.kind === 'photo' && !x.struck && x.media);
       for (const t of photoTurns.slice(-TALK_LIMITS.images)) {
@@ -1948,9 +1949,10 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
           programmeFocus: async () => {
             if (target && !chosenProgramme) return needProgramme;
             const source=await programmeSource(cid,ctx().userId,currentChatOnly(latestWords),chosenProgramme?.id,
-              {words:latestWords,before:originalRequest?.at ?? input[0]?.at ?? at});
+              {words:latestWords,compare:compareTrials,before:originalRequest?.at ?? input[0]?.at ?? at});
             if (!source || source.selection.folder!==recallFolder || sid.current!==cid ||
                 (chosenProgramme && source.report.version!==chosenProgramme.version)) return needProgramme;
+            if(compareTrials)return comparisonEvidence(source.comparison);
             return programmeEvidence(source.report,trialQuestion(latestWords)?source.quotes:undefined);
           },
         } : !restricted && previousWalkQuestion(latestWords) ? {

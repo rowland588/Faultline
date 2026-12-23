@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newConversation } from '../conversation';
-import { trialQuotes } from '../programmeTrial';
+import { compareTrialEditions, comparesTrials, trialQuotes } from '../programmeTrial';
 import { experimentDepartment, experimentModules, experimentRequest } from '../../lib/data/programmeExperiment';
 import type { ConvReport } from '../../lib/data/outputs';
 import type { Programme } from '../../lib/data/programme';
@@ -51,5 +51,48 @@ describe('Revisiting a proposed experiment',()=>{
     expect(plan.modules[0].practice).toBe('Keep a tag');
     for(const text of [replacement+'\nApproved',replacement.replace('Invite','Assigned'),replacement.replace('daily','week 5'),'Keep a tag\nReview\nConfirm','Only activity'])
       expect(experimentModules(plan,'Paint',text)).toBeUndefined();
+  });
+});
+
+describe('Comparing the trial before and after a programme revision',()=>{
+  const when=(n:number)=>day+n*86400000;
+  const previous={conversation:'start',report:{...report,id:'a',version:1}};
+  const current={conversation:'new',report:{...report,id:'b',version:2,at:when(3),programme:{
+    ...plan,from:{conversation:'start',id:'a',version:1},
+    modules:[{...plan.modules[0],practice:'Match a tag'},plan.modules[1]],
+  }}};
+  const words='Why did we change this experiment, what happened when we retried it, and is it holding across shifts?';
+  const chat=newConversation({id:'notes',at:day,name:'Trial'});
+  const old='Days reported the Paint trial passed.';
+  const correction='Correction. These were different items.';
+  const follow='Nights reported a disagreement during the Paint retry.';
+  Object.assign(chat.facts,{turns:[
+    {kind:'typed',text:old,at:when(1)},
+    {kind:'reply',text:'Both shifts reported the Paint trial passed.',at:when(2)},
+    {kind:'said',heard:correction,at:when(4)},
+    {kind:'typed',text:follow,at:when(5)},
+    {kind:'typed',text:'The Paint trial passed.',at:when(6)},
+  ].map((t,i)=>({...t,id:String(i)}))});
+  it('preserves a correction to the initial account after the revision',()=>{
+    const result=compareTrialEditions([previous,current],current,[chat],words,when(6));
+    expect(result?.previous.reports.map(q=>[q.words,q.day])).toEqual([[old,'2026-12-18'],[correction,'2026-12-21']]);
+    expect(result?.current.reports.map(q=>q.words)).toEqual([follow]);
+    expect(result?.current.practice).toBe('Match a tag');
+    expect(result?.previous.practice).toBe('Keep a tag');
+  });
+  it('never substitutes a namesake, missing, ambiguous, wrong-version or later source',()=>{
+    for(const records of [[],[previous,previous],[{...previous,conversation:'elsewhere'}],
+      [{...previous,report:{...previous.report,version:3}}],[{...previous,report:{...previous.report,at:when(4)}}]]){
+      expect(compareTrialEditions([...records,current],current,[chat],words,when(6))).toBeUndefined();
+    }
+    for(const q of ['Compare Paint and Cut trials in our programme','Compare Dispatch trials in our programme'])
+      expect(compareTrialEditions([previous,current],current,[chat],q,when(6))).toBeUndefined();
+  });
+  it('leaves ordinary requests alone and recognises explicit comparisons',()=>{
+    expect(comparesTrials(words)).toBe(true);
+    expect(comparesTrials('In this chat, compare the Paint trials in our programme before and after the change.')).toBe(true);
+    for(const q of [edit,'What is a controlled trial?','Compare these two experiments.',
+      'Compare the trials in the programme and send a summary.','When is our programme review?'])
+      expect(comparesTrials(q)).toBe(false);
   });
 });
