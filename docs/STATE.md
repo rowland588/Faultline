@@ -6,6 +6,8 @@ Ask for a landscape strategy A3 in an ordinary conversation. The report card use
 
 In another chat in the same active project, ask to revise one condition on the strategy A3. The app checks scope on lookup and again at save, links the new copy to the originating conversation, report and version, and leaves the earlier proposal available. If there's no clear match, open the intended proposal first. Outside a project the lookup stays in this conversation.
 
+The release gate also exposed a stale owner form in the development PDCA test. Reload after changing the forced role and compare the stored project on the client read. This exercises the local view only. Tenant access remains a separate gate.
+
 Run `scripts/acceptance/luna-strategy-a3.mjs` with the local acceptance harness and Poppler. It scripts the colleague, downloads both formats, reads the files back and checks the saved versions, the same-name neighbouring project and private task list at desktop and phone widths. Set LUNA_A3_DIR to retain copies for visual inspection. The room demo includes “Show the strategy A3”.
 
 ## Edit the pilot chart in PowerPoint · 23 December 2026
