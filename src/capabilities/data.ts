@@ -1,3 +1,5 @@
+import { strategySource } from './strategySource';
+import { strategyInstructions, strategySections } from '../lib/data/strategy';
 import { recallHistory } from './recallScope';
 import { alignEvidence, retainDecks } from '../lib/data/earlierDecks';
 import { makeEdition } from '../lib/data/mediaEdition';
@@ -925,6 +927,24 @@ export const buildReport: Capability = {
     const previous = operation && o.reports.find(report => report.savedOperations?.includes(operation));
     if (previous) return savedReportReceipt(previous);
     let r = input.reportId ? o.reports.find(x => x.id === input.reportId) : undefined;
+    const strategy = ctx.strategyDraft;
+    if (r?.strategy && !strategy)
+      return {ok:false,why:'Open the strategy A3 and request a revision so the original is preserved.'};
+    if (strategy && 'source' in strategy) {
+      const {source} = strategy;
+      if (input.reportId !== source.id || input.op !== 'replace' || input.sections || input.title || input.delivery ||
+          (input.form && input.form !== 'report')) return {ok:false,why:'Replace just the requested condition in the strategy draft.'};
+      const current = await strategySource(c.s.id, ctx.userId, source.conversation === c.s.id,
+        source.conversation === c.s.id ? source.id : undefined);
+      if (!current || current.source.conversation !== source.conversation || current.source.id !== source.id ||
+          current.source.version !== source.version) return {ok:false,why:'The strategy or its project changed. Reopen the intended proposal.'};
+      // An independent edition in this chat. Never change the originating record or inherit delivery details.
+      const {title,sections,version} = current.report;
+      r = {id:'D'+uid().slice(0,6), title, sections, form:'report', version, at:ctx.now, updated:ctx.now,
+        strategy:{from:source}};
+    } else if (strategy && (input.reportId || input.op || input.delivery || input.form==='presentation')) {
+      return {ok:false,why:strategyInstructions};
+    }
     if (input.reportId && !r) return { ok: false, why: `There is no report ${input.reportId} in this conversation.` };
     const said: string[] = [];
     if (!r) {
@@ -963,7 +983,11 @@ export const buildReport: Capability = {
       if (r.sections.some(s => s.unbacked?.length)) return { ok: false, why: 'The pack contains an unsupported figure. Check its evidence and rebuild before presenting it.' };
       r = { ...r, form: 'presentation', delivery: 'pack' };
     }
-    const basis = ctx.documentBasis ?? r.sourceNote;
+    if (strategy || r.strategy) {
+      if (r.form !== 'report' || r.delivery || !strategySections(r.sections)) return {ok:false,why:strategyInstructions};
+      r = {...r, strategy:r.strategy ?? {}, version:strategy && 'create' in strategy ? 1 : r.version};
+    }
+    const basis = r.strategy ? 'Proposed for discussion.' : ctx.documentBasis ?? r.sourceNote;
     const sourceNote = r.form === 'presentation' && basis === 'General operational guidance.' &&
       r.sections.some(s => s.kind === 'chart' && s.evidence?.length)
       ? 'Figures come from the sources listed with the charts.' : basis;

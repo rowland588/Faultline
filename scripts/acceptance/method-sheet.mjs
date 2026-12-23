@@ -66,13 +66,22 @@ await go(`#/project/${PD}`, 1800);
 ok(/All written/i.test(await plan().locator('.msheet-state').innerText()) && /5 of 5 written/i.test(await plan().locator('.msheet-state').innerText()), '4 all five written: “All written” in words');
 
 /* ---- 5 a client ---- */
+// The dev role is read on render. Visiting the identical hash can leave the owner's
+// mounted form in place. Boot each role, then open the same saved project.
+const projectRecord = () => page.evaluate(async id => (await import('/src/db.ts')).getProject(id), PD);
+const written = await projectRecord();
 await page.evaluate(() => localStorage.setItem('faultline.access.force', 'client'));
-await go(`#/project/${PD}`, 2000);
+await page.reload();
+await t.openBoard();
 {
   const boxes = await plan().locator('textarea, input').count();
   ok(boxes === 0 && (await words('.pdca-q[data-q="Plan"] .msheet-ro')) === 'Packs a minute at the packer', `5 a client reads the answers and writes nothing (${boxes} boxes)`);
 }
+ok(!!written && JSON.stringify(await projectRecord()) === JSON.stringify(written), '5 the client view leaves the whole project record unchanged');
 await page.evaluate(() => localStorage.removeItem('faultline.access.force'));
+await page.reload();
+await t.openBoard();
+ok((await plan().locator('textarea, input').count()) === 5, '5 returning to the owner restores the five answer fields');
 
 /* ---- 6 a phone ---- */
 await page.setViewportSize({ width: 375, height: 800 }); await go(`#/project/${PD}`, 1800);

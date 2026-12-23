@@ -1,3 +1,4 @@
+import { strategyIntent, strategyInstructions } from '../lib/data/strategy';
 import { assignmentInstructions } from '../lib/data/assignmentPlan';
 import { standardForm } from './standardForm';
 import { capacityFieldStudy, operationsWorksheet } from './operationsWorksheets';
@@ -46,6 +47,7 @@ export function writingRequest(words: string, previousReply?: string) {
   if (!start || /\bdashboards?\b/i.test(input)) return undefined;
   // A request for an instrument can describe only the job, with no format name.
   const goal = /^(?:something|a (?:way|tool)) (?:to|for) (?:investigat|diagnos|compar|measur|observ|record|understand|find out|check|assess)\w*\b/i.test(input.slice(start[0].length));
+  if (strategyIntent(input)==='create') return {brief:input,kind:'strategy A3',subject:input,html:false};
   if (!formats.test(input) && !goal) return undefined;
   const html = /\bhtml\b/i.test(input) && !/\b(?:without|skip|no)\s+(?:the\s+)?html\b/i.test(input);
   const brief = input.slice(start[0].length).replace(/\s*(?:,?\s+and\s+(?:then\s+)?|,\s*)(?:turn|convert|export|save|put|make)\b[^.?!]*\bhtml\b.*$/i, '').trim();
@@ -199,6 +201,7 @@ const visualStandard = 'Use lean manufacturing and visual management by default.
 const agreement = 'If this builds on a discussion, use the latest corrected agreement and its intended audience. Preserve what is still uncertain. Do not treat a proposed step as agreed. If the request depends on an agreement you cannot identify, ask one focused question.';
 
 export function writingGuidance(kind:string,brief='') {
+  if (kind==='strategy A3') return strategyInstructions;
   const teaching=documentPurpose(kind);
   const deck=presentationKind(kind);
   const full=/\b(?:full|comprehensive|detailed|in[- ]depth|course|workshop|manual|curriculum)\b/i.test(brief);

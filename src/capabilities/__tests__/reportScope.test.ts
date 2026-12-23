@@ -47,4 +47,36 @@ it('only lists and copies presentations in the same customer project even withou
   const output = (await getStudy('today'))?.facts as unknown as {reports:{title:string}[]};
   expect(output.reports).toHaveLength(1);
   expect(output.reports[0].title).toContain('Decision prior');
+  const { strategySource } = await import('../strategySource');
+  const { setActiveClient } = await import('../../lib/activeClient');
+  const { addCustomer } = await import('../../lib/customers');
+  await addCustomer('Ash');
+  await addCustomer('Elm');
+  setActiveClient('Elm');
+  const proposal = async (conversationId:string) => {
+    const created = await runCall({...ctx,conversationId,strategyDraft:{create:true}},
+      {id:'a3',name:'build_report',input:{form:'report',title:'Pilot',sections:
+        ['Purpose','Dispatch','Engineering','Stores','Support','Quality'].map(heading=>({kind:'text',heading,text:'Follow a decision.'}))}},
+      {confirmed:false});
+    if (!created.ok) throw Error(created.why);
+    return (created.data as {reportId:string}).reportId;
+  };
+  await proposal('c-prior');
+  const id = await proposal('prior');
+  expect(await strategySource('today','owner',true)).toBeUndefined();
+  const source = await strategySource('today','owner',false);
+  expect(source?.source).toEqual({conversation:'prior',id,version:1});
+  expect((await save('prior','build_report',{reportId:id,title:'Changed'})).ok).toBe(false);
+  if (!source) throw Error('Missing proposal');
+  const update = () => runCall({...ctx,strategyDraft:{source:source.source}},
+    {id:'edit',name:'build_report',input:{reportId:id,op:'replace',sectionId:source.report.sections[1].id,
+      section:{text:'Test with one shift.'}}},{confirmed:false});
+  setActiveClient('Ash');
+  expect((await update()).ok).toBe(false);
+  setActiveClient('Elm');
+  const second = await proposal('today');
+  expect(await strategySource('today','owner',false)).toBeUndefined();
+  expect((await update()).ok).toBe(false);
+  expect((await strategySource('today','owner',false,second))?.source.id).toBe(second);
+  setActiveClient('');
 },60000);

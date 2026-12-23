@@ -22,6 +22,7 @@ export interface CapCtx {
   actionOperation?: string;
   reportOperation?: string;
   documentBasis?: string;
+  strategyDraft?: import('../lib/data/strategy').StrategyRequest;
   // Selected in the active chat only, never supplied as a model argument.
   reportEdition?: import('../lib/data/mediaEdition').EditionTarget;
   documentPurpose?: 'training' | 'instruction' | 'sop';
