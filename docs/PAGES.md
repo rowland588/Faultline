@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Editing a chart in a downloaded presentation · 23 December 2026
+
+Choose **PowerPoint** on the current or an earlier presentation. For a simple Excel bar or column chart of up to four short categories, select the chart in PowerPoint and choose **Edit Data**. The embedded worksheet contains the plotted categories and figures. **Saved figures** identifies the baseline from Luna. External edits leave that table, the written findings and the saved conversation unchanged. To revise the source in Luna, update the chart and ask for a revised deck.
+
+When the chart needs the complete graphic to explain scope, missing values, comparisons or special annotations, PowerPoint retains that picture and the separate values slides.
+
 ## Checking an earlier proposal against corrected figures · 23 December 2026
 
 In a chat with a workbook chart, ask for a leadership presentation from that chart. After a correction, update the chart and ask for a revised presentation. On the original reply, open **View earlier slides**. Check the recommendation, expand **Explore the full chart** for the figures and download the earlier PowerPoint or PDF. Compare the version and calculation date with the revised copy. The current deck keeps its saved figures until revised.

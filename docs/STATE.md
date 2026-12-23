@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Edit the pilot chart in PowerPoint · 23 December 2026
+
+The two dd624dac PowerPoint files contained chart pictures and separate values slides. Neither included an editable chart or workbook. For a small, simple Excel bar or column chart, the deck now embeds only the plotted labels and values in a native chart and puts the saved figures alongside it. The saved baseline stays static during edits in PowerPoint. Charts with missing values, exclusions, comparisons or targets still use the full original graphic and value pages.
+
+Run luna-chart-editions to check the saved version, the PowerPoint chart cache, embedded sheet, adjacent numbers and PDF. Inspect the actual rendered slide, especially the order of horizontal bars. In the room demo use “Show the corrected chart” after “Compare the slide versions”. See [#221](https://github.com/rowland588/Faultline/issues/221) for the deployment record and remaining application checks.
+
 ## The pilot changes after a workbook correction · 23 December 2026
 
 On d2146569 a request for slides “from that chart” triggered board photo confirmation. A later change to a chart in place also left the earlier deck unavailable after reload. An explicit chart or workbook now goes through the ordinary conversation. Before changing a chart, dropping a referenced result or revising the report, Luna keeps the original presentation with its chart versions and supporting calculations. A revised edition cites the results it plots. Report search and copying between conversations use project and customer scope even without a factory. They check ownership and archive status.

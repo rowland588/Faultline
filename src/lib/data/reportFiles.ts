@@ -1,11 +1,12 @@
+import { editableBars } from './editableBars';
 import { assignmentKind } from './assignmentPlan';
 import { leanReading, readingSlides } from './leanReading';
 import { paperPlots, limitsNote } from './paperPlots';
 import { comparisonScale } from './comparisonProfile';
 import { learningMapSvg } from './learningMap';
 /* A CONVERSATION'S REPORT AS A FILE (docs/CONVERSATIONAL-DATA.md) — the same sections, poured as every Luna paper is poured
- * (lib/report/flow: blocks that measure themselves), or laid out as 16:9 slides (pptxgenjs, as the Story's deck). Each chart is the
- * conversation's own drawing (lib/data/chartSvg) made a picture; each table is the result's own groups; each finding carries its kind in
+ * (lib/report/flow: blocks that measure themselves), or laid out as 16:9 slides (pptxgenjs, as the Story's deck). Simple workbook bars use native PowerPoint charts.
+ * Other plots use the conversation’s drawing (lib/data/chartSvg). Each table is the result's own groups; each finding carries its kind in
  * words and the figures it rests on; a figure no result holds is printed with CHECK THIS beside it; a recommendation is printed as one.
  * The last page — or slide — says what every figure rests on: the source, the question, how many rows, worked by Luna's code.
  * Browser only (it draws pictures). */
@@ -31,7 +32,7 @@ const fmt = (v: number | string | null) => (v === null ? 'not recorded' : typeof
 
 type Picture = { dataUrl: string; width?: number; height?: number; why?: string; caption?: string; source?: string };
 /** Every chart the report shows, drawn once as a picture. A study slide uses that study's own picture. */
-async function pictures(i: ReportInputs): Promise<Map<string, Picture>> {
+async function pictures(i: ReportInputs, forSlides = false): Promise<Map<string, Picture>> {
   const out = new Map<string, Picture>();
   for (const s of i.report.sections) {
     if (s.kind !== 'chart') continue;
@@ -51,6 +52,7 @@ async function pictures(i: ReportInputs): Promise<Map<string, Picture>> {
     const spec = chartNow(c);
     const ser = seriesOf(spec, i.results);
     if ('why' in ser) { out.set(s.chartId, { dataUrl: '', why: ser.why }); continue; }
+    if (forSlides && nativePlot(i, spec, ser)) continue;
     const png = await svgToPng(chartSvg(spec, ser, { mainLabel: i.results.get(spec.resultId)?.title, compareLabel: spec.compareLabel ?? (spec.compareResultId ? i.results.get(spec.compareResultId)?.title : undefined) }));
     out.set(s.chartId, { dataUrl: png.dataUrl, width: png.width, height: png.height });
   }
@@ -396,9 +398,15 @@ export async function reportPdf(i: ReportInputs): Promise<Blob> {
 
 /* ------------------------------------------------------------------ the slides */
 const HEX = (c: string) => c.replace('#', '').toUpperCase();
+function nativePlot(i: ReportInputs, spec: ReturnType<typeof chartNow>, series: Series) {
+  if (i.report.form !== 'presentation' || i.report.delivery || i.results.get(spec.resultId)?.source.kind !== 'workbook') return;
+  if (plottedLines(series).some(line => line.length > 27)) return;
+  return editableBars(spec, series);
+}
+
 export async function reportDeck(i: ReportInputs): Promise<Blob> {
   const { default: PptxGenJS } = await import('pptxgenjs');
-  const [pics, stations] = await Promise.all([pictures(i), stationPictures(i.report)]);
+  const [pics, stations] = await Promise.all([pictures(i, true), stationPictures(i.report)]);
   const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_16x9';
   pptx.title = i.report.title;
@@ -519,7 +527,24 @@ export async function reportDeck(i: ReportInputs): Promise<Blob> {
       const finding = series && !('why' in series) ? series.finding : p?.caption;
       if (finding) sl.addText(finding, { x: M, y: 1.12, w: W - 2 * M, h: 0.72, fontFace: 'Calibri', fontSize: 18, bold: true, color: HEX(INK), fit: 'shrink' });
       y = finding ? 1.9 : 1.15;
-      if (p?.dataUrl) {
+      const plot = spec && series && !('why' in series) && nativePlot(i, spec, series);
+      if (plot && spec && series && !('why' in series)) {
+        const caption = [spec.title, series.unit].filter(Boolean).join(' · ');
+        sl.addText(caption, {x:M, y, w:5.8, h:0.32, margin:0, fontSize:13, bold:true, color:HEX(INK2), fit:'shrink'});
+        sl.addChart(pptx.ChartType.bar, [plot.data], {
+          x:M, y:y+0.36, w:5.8, h:4.78-y-0.36, barDir:plot.direction, barGapWidthPct:72,
+          chartColors:['117D79'], showLegend:false, showValue:true, dataLabelFontSize:12,
+          dataLabelFormatCode:plot.format, dataLabelColor:HEX(INK), dataLabelPosition:'outEnd',
+          catAxisLabelFontSize:12, catAxisLabelColor:HEX(INK), valAxisHidden:true,
+          valAxisMinVal:0, valGridLine:{style:'none'}, catGridLine:{style:'none'},
+        });
+        const rows = plottedLines(series).map(line => [{text:line}]);
+        sl.addTable([[{text:'Saved figures · v' + i.report.version,
+          options:{bold:true, fill:{color:'E6F6F4'}}}], ...rows], {
+          x:6.55, y:y+0.28, w:2.95, rowH:0.43, fontSize:12, color:HEX(INK),
+          border:{type:'solid',pt:0.5,color:HEX(LINE)}, autoPage:false,
+        });
+      } else if (p?.dataUrl) {
         const ratio = (p.height ?? 400) / (p.width ?? 720);
         const maxH = 4.82 - y;
         const h = Math.min(maxH, (W - 2 * M) * ratio);
@@ -529,7 +554,7 @@ export async function reportDeck(i: ReportInputs): Promise<Blob> {
       const sourceName = result?.source.name ?? p?.source;
       const source = sourceName ? `Source · ${sourceName}${result?.source.sheet ? ` › ${result.source.sheet}` : ''}` : '';
       if (source) sl.addText(source, { x: M, y: 4.86, w: W - 2 * M, h: 0.28, fontFace: 'Calibri', fontSize: 12, color: HEX(MUTED) });
-      if (!series || 'why' in series) continue;
+      if (plot || !series || 'why' in series) continue;
       const lines = plottedLines(series);
       for (let start = 0; start < lines.length; start += 10) {
         const page = slide(`${s.heading || 'Chart'} — values ${start + 1}–${Math.min(start + 10, lines.length)}`, 'CHART DATA');
