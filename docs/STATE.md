@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Carrying a weekly decision back to the shift · 23 December 2026
+
+On eb15ac18, the ordinary handover question in a new Aster Turbine Parts chat omitted the inconclusive Inspection trial. A scoped read now brings the original proposal for that department together with dated person reports, the open Stores dependency and a correction to the named offer. The weekly discussion remains separate from action ownership and proof of a result. A first implementation mistook “we asked Stores to agree who sends the list” for a question. Preserve this case and the unrelated volunteer control.
+
+Run the tier case in CLAUDE.md. The independent expectation is two untimed trays, one further Friday, two open decisions on the list and Priya offering to meet Lee. The Inspection workshop remains in week three and its review in week four. Check the saved proposal, action list, archived source, chat-only scope and same-name project. In the room demo follow the three-week option with “What is still open at handover?” then “Actually it was Maya who offered.” See #221 for the release checks. Replies and phone dimensions are simulated.
+
 ## Keeping the experiment when timing changes · 23 December 2026
 
 On 86650c88 a timing-only v3 compared v2 with v3, losing the original correction. The Brindle check now retains v1’s mismatch, v2’s B71 correction and B83 disagreement, plus a later report of a missing B90 tag. The team has no paired result to verify. The three-week schedule in v3 moves Coating to weeks 4–6 without changing the exercise. The workbook, guide, proposal and slides must reflect that timing while private reports stay in chat.

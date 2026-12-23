@@ -1,5 +1,13 @@
 # Faultline — page contracts
 
+## Returning to a weekly handover · 23 December 2026
+
+In a private programme project, describe the trial and the team’s choice. Name the department. Keep the weekly meeting discussion and offer of help with that trial. For example, Inspection tried a new route card position on two trays, but neither check was timed. They chose to repeat it on Friday. At the weekly review Stores still needed to agree who sends the clearance list and when. Sam volunteered to talk to Stores.
+
+In a new chat ask “What did the team choose, what still needs a decision from the other department and what should we check at the next handover?” Correct a name directly, for example “Priya offered to meet Stores, not Sam.” Include the earlier name so a later review can connect the correction to the offer. A volunteer for a conversation has no standing responsibility for the list.
+
+The review uses one identifiable discussion since the latest accessible proposal. If there are competing trials, name the department or supply the relevant accounts. Keep private commentary separate. The question leaves the programme, customer copies, approvals and tasks unchanged.
+
 ## Moving the review date · 23 December 2026
 
 After the team changes its trial, try “Revise the transformation programme to use three-week modules. Keep the department order and workshops unchanged.” Review the new timetable. Ask in a fresh project chat, “Compare the original Coating trial in our programme with the retry. Is it holding across shifts?”

@@ -1,3 +1,4 @@
+import { handoverEvidence } from '../colleague/programmeHandover';
 import { compareTrialEditions, trialQuotes } from '../colleague/programmeTrial';
 import { chosenClient } from '../lib/activeClient';
 import { isConversation } from '../colleague/conversation';
@@ -33,7 +34,7 @@ export async function programmeScope(cid:string, userId?:string) {
 }
 
 export async function programmeSource(cid:string, userId:string|undefined, currentOnly:boolean, selected?:string,
-  review?:{words:string;before:number;compare?:boolean}) {
+  review?:{words:string;before:number;compare?:boolean;handover?:string}) {
   const scope=await readScope(cid,userId);
   if(!scope)return;
   const records=scope.editions.filter(x=>!currentOnly||x.conversation===cid);
@@ -45,8 +46,10 @@ export async function programmeSource(cid:string, userId:string|undefined, curre
   // Never attach trial material to writes, earlier editions or competing drafts.
   const eligible=review && latest.length===1 && latest[0]===source;
   const chats=eligible ? scope.chats.filter(c=>!currentOnly||c.id===cid) : [];
+  const handover=eligible && review.handover
+    ? handoverEvidence(chats,source.report,review.handover,review.before) : undefined;
   const comparison=eligible && review.compare
     ? compareTrialEditions(records,source,chats,review.words,review.before) : undefined;
-  const quotes=eligible && !review.compare ? trialQuotes(chats,source.report,review.words,review.before) : [];
-  return {...source,quotes,comparison,selection:{folder:scope.folder,currentOnly,selected}};
+  const quotes=eligible && !review.compare && !review.handover ? trialQuotes(chats,source.report,review.words,review.before) : [];
+  return {...source,quotes,comparison,handover,selection:{folder:scope.folder,currentOnly,selected}};
 }

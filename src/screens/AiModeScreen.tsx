@@ -16,6 +16,7 @@ import { TrialReadings } from '../colleague/TrialReadings';
 import { requestedOrder, sequenceRequest } from '../lib/data/programmeSequence';
 import { cadence, changeCadence } from '../lib/data/programme';
 import { experimentDepartment, experimentInstructions, experimentRequest } from '../lib/data/programmeExperiment';
+import { handoverQuestion, needHandover } from '../colleague/programmeHandover';
 import { comparesTrials, trialQuestion } from '../colleague/programmeTrial';
 import { comparisonEvidence, asksAboutProgramme, needProgramme, programmeEvidence } from '../lib/data/programmeReview';
 import { programmeSource } from '../capabilities/programmeSource';
@@ -1841,8 +1842,10 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
       const named = photoLabels(asked);
       const images: { photo: string; data: string }[] = [];
       const compareTrials=comparesTrials(latestWords,!!chosenProgramme);
+      const handover=!compareTrials && (chosenProgramme || folderIdOf(chatBeforeAsk))
+        ? handoverQuestion(latestWords,history) : undefined;
       const proposalQuestion=revisable && !writing && !revision && !previousWalkQuestion(latestWords)
-        && (!target || target.kind==='convreport') && (compareTrials || asksAboutProgramme(latestWords,!!chosenProgramme));
+        && (!target || target.kind==='convreport') && (!!handover || compareTrials || asksAboutProgramme(latestWords,!!chosenProgramme));
       const isolated=proposalQuestion || editingTrial;
       const photoTurns = blank || isolated ? [] : site ? selectPhotoTurns(asked,request,site.subject,named) : asked.filter(x => x.kind === 'photo' && !x.struck && x.media);
       for (const t of photoTurns.slice(-TALK_LIMITS.images)) {
@@ -1953,11 +1956,13 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
         earlier,
         ...(proposalQuestion ? {
           programmeFocus: async () => {
-            if (target && !chosenProgramme) return needProgramme;
-            const source=await programmeSource(cid,ctx().userId,currentChatOnly(latestWords),chosenProgramme?.id,
-              {words:latestWords,compare:compareTrials,before:originalRequest?.at ?? input[0]?.at ?? at});
+            const missing=handover ? needHandover : needProgramme;
+            if (target && !chosenProgramme) return missing;
+            const source=await programmeSource(cid,ctx().userId,currentChatOnly(latestWords) || !!handover && currentChatOnly(handover),chosenProgramme?.id,
+              {words:latestWords,compare:compareTrials,handover,before:originalRequest?.at ?? input[0]?.at ?? at});
             if (!source || source.selection.folder!==recallFolder || sid.current!==cid ||
-                (chosenProgramme && source.report.version!==chosenProgramme.version)) return needProgramme;
+                (chosenProgramme && source.report.version!==chosenProgramme.version)) return missing;
+            if(handover)return source.handover ?? missing;
             if(compareTrials)return comparisonEvidence(source.comparison);
             return programmeEvidence(source.report,trialQuestion(latestWords)?source.quotes:undefined);
           },
