@@ -78,3 +78,58 @@ describe('Returning to the weekly decision',()=>{
     }
   });
 });
+
+describe('Bringing a decision back from the other department',()=>{
+  const raised='At the weekly tier meeting we asked Dispatch who will provide the batch release sheet and when.';
+  const board=conversation('board',1,anchor,decision,raised,offer);
+  const reply='Dispatch and Grinding agreed that the Grinding lead will bring the batch release sheet.';
+  const time='Grinding and Dispatch agreed to review the batch release sheet at eight.';
+  const seen='Dispatch and Grinding checked the batch release sheet at handover. The first copy was missing.';
+  const data=(chats:typeof notes[])=>JSON.parse(read(chats).split('\n').pop()!);
+
+  it('can ask about a response by partner and keeps a short follow-up local to the review',()=>{
+    const ask='What came back from Dispatch at the weekly tier meeting?';
+    const short='What came back from Dispatch?';
+    const history=[{kind:'typed',text:question},{kind:'said',heard:amend}] as ColleagueTurn[];
+    expect(handoverQuestion(ask,[])).toBe(ask);
+    expect(handoverQuestion(short,[])).toBeUndefined();
+    expect(handoverQuestion(short,history)).toContain('Dispatch');
+    expect(read([board,conversation('answer',7,reply)],ask)).toContain(reply);
+    expect(read([board,notes,conversation('answer',7,reply)],ask)).not.toContain(reply);
+    expect(read([board],ask.replace('Dispatch','Logistics'))).not.toContain(anchor);
+    const side=conversation('other',5,'Dispatch reported a failed trial of the forklift sign.');
+    expect(read([board,side],ask)).toContain('Ask for the department');
+    expect(handoverQuestion(short,[{kind:'typed',text:'In this chat, '+question}] as ColleagueTurn[])).toBeUndefined();
+  });
+  it('orders a partial answer, timing and a missing copy across visits without rewriting the issue',()=>{
+    const owner=conversation('answer',6,reply);
+    const timing=conversation('date',10,time);
+    const check=conversation('visit',14,seen);
+    const partial=data([board,owner]);
+    expect(partial.updates).toEqual([{day:'2026-11-07',source:'answer',words:reply,kind:'decision',correction:false}]);
+    const result=data([check,review,timing,owner,board]);
+    expect(result.reports.map((r: {words:string})=>r.words)).toEqual([anchor,decision,raised,offer,amend]);
+    expect(result.updates.map((r: {words:string})=>r.words)).toEqual([reply,time,seen]);
+    expect(result.updates[2]).toMatchObject({source:'visit',day:'2026-11-15',kind:'check'});
+    expect(read([owner,board])).toContain('not proof of delivery');
+    expect(read([board,check],question,at+14*86400000)).not.toContain(seen);
+  });
+  it('retains a dispute alongside a dated explicit correction',()=>{
+    const dispute='Grinding and Dispatch disputed the batch release sheet deadline.';
+    const corrected='Correction. Dispatch and Grinding agreed to review the batch release sheet at nine.';
+    const result=data([board,conversation('owner',7,time,dispute,corrected)]);
+    expect(result.updates.map((r: {correction:boolean})=>r.correction)).toEqual([false,false,true]);
+  });
+  it('excludes a namesake issue, inaccessible evidence, suggestions and unrelated decisions',()=>{
+    const unrelated=conversation('other',5,'Dispatch and Grinding agreed to a new paint colour.',
+      'Dispatch and Packing agreed a batch release sheet time.',
+      'Both teams agreed to it.', 'Private. '+reply, 'Could Dispatch and Grinding have agreed the batch release sheet?',
+      'Grinding and Dispatch might have agreed to issue the batch release sheet.',
+      {kind:'reply',text:reply},{text:reply,struck:true});
+    expect(data([board,unrelated,conversation('earlier',2,reply)]).updates).toEqual([]);
+    expect(read([unrelated,conversation('alone',8,reply)])).not.toContain(reply);
+  });
+  it('asks when two matching escalations could own the answer',()=>{
+    expect(read([conversation('duplicate',1,anchor,raised,raised),conversation('answer',9,reply)])).not.toContain(reply);
+  });
+});

@@ -224,6 +224,28 @@ describe('the register: a linked file is one file, however many times it has bee
     } finally { vi.useRealTimers(); }
   });
 
+  it('orders successive readings of one linked file within a single millisecond', async () => {
+    const { data, ctx } = await seed();
+    const { earlierReadings } = await import('../../lib/data/sources');
+    vi.useFakeTimers({toFake:['Date']});
+    try {
+      const at = Date.UTC(2026, 11, 23, 12);
+      vi.setSystemTime(at);
+      const first = await data.registerFile(ctx(), reading(0, {client:'Mill'}));
+      const second = await data.registerFile(ctx(), reading(1, {client:'Mill'}));
+      if (!first || !second) throw new Error('Missing linked reading');
+      expect([...earlierReadings([first,second])]).toEqual([first.id]);
+      const third = await data.registerFile(ctx(), reading(2, {versionOf:first.id}));
+      const other = await data.registerFile(ctx(), reading(3, {client:'Other'}));
+      const duplicate = await data.registerFile(ctx(), reading(2, {client:'Mill'}));
+      if (!third || !other) throw new Error('Missing later reading');
+      expect(duplicate?.id).toBe(third.id);
+      expect([first.at,second.at,third.at,other.at]).toEqual([at,at,at,at]);
+      expect([...earlierReadings([second,first,other,third])].sort()).toEqual([first.id,second.id].sort());
+      expect((await data.allSources()).filter(x=>x.facts.client==='Mill').map(x=>x.id)).toEqual([third.id,second.id,first.id]);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('a newer version is matched to its file by whose the file IS: a link connected on a line, with no customer written on it', async () => {
     const { data, db, w, ctx } = await seed();
     const first = await data.registerFile(ctx(), reading(0, { lineId: w.id }));

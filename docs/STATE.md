@@ -1,5 +1,15 @@
 # Luna — current state, 2 December 2026
 
+## Returning a weekly decision to the next shift · 23 December 2026
+
+In the Aster continuation on 63d28098 both departments had agreed who would send the list and when. A new handover still received only the five earlier messages. The tier check now covers that reply and a later missing copy in separate project chats. The agreement and subsequent check must stay distinct, with the corrected volunteer preserved. Exclude unrelated decisions by the same departments, marked private commentary and unavailable sources. Ask if the subject is ambiguous.
+
+Run the tier check in CLAUDE.md and the other programme cases. In the room demo follow the Maya correction with “What came back from Cutting?” The agreed rack is empty on nights. Use #221 for exact release and replay evidence. The checks exercise recorded evidence and controls with scripted model replies.
+
+### Linked file history · 23 December 2026
+
+Main run 51397605827 on 63d28098 reversed the earlier and latest linked workbook in one assertion. CI did not capture timestamps. Holding the clock still reproduced that reversal. A newly registered reading now records its place among successive same-millisecond readings for the same linked file and recorded customer. Preserve the original time and earlier copies. The test in data.test.ts includes an older explicit parent, a duplicate and another customer. Historical ties without an order and simultaneous writes on different devices remain unresolved.
+
 ## Carrying a weekly decision back to the shift · 23 December 2026
 
 On eb15ac18, the ordinary handover question in a new Aster Turbine Parts chat omitted the inconclusive Inspection trial. A scoped read now brings the original proposal for that department together with dated person reports, the open Stores dependency and a correction to the named offer. The weekly discussion remains separate from action ownership and proof of a result. A first implementation mistook “we asked Stores to agree who sends the list” for a question. Preserve this case and the unrelated volunteer control.

@@ -78,6 +78,12 @@ describe('Luna audience demonstration', () => {
     expect(correctedOffer?.analysis?.rows[1].value).toContain('Maya offered');
     expect(correctedOffer?.analysis?.rows[2]).toEqual(raised?.analysis?.rows[2]);
     expect(correctedOffer?.words).toContain('No task has been assigned');
+    const resultQuestion='What came back from Cutting?';
+    expect(demoVoiceChoice(resultQuestion)).toBe(true);
+    const returnedAnswer=await demoAnswer(correctedOffer!,resultQuestion);
+    expect(returnedAnswer?.analysis?.rows[0].value).toContain('marked rack');
+    expect(returnedAnswer?.analysis?.rows[1].value).toContain('empty space');
+    expect(correctedOffer?.analysis?.rows[1].value).toContain('still open');
     const compare = 'Compare the slide versions';
     expect(demoVoiceChoice(compare)).toBe(true);
     expect((await demoAnswer(sheet!,compare))?.words).toContain('View earlier slides');

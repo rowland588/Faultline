@@ -245,7 +245,6 @@ export async function registerFile(ctx: CapCtx, f: { fileId: string; fileName: s
     });
     return (await allSources()).find(s => s.id === had.id);
   }
-  const t = Date.now();
   /* A NEWER VERSION OF A FILE ALREADY LINKED (21 November, docs/LUNA-AGENT.md G2b): the same link or SharePoint file, read again
      because it changed. It is the same file to the person — so it keeps the name they gave it and what they said it is, the line or
      project it was placed on and whose it is; the version read before stays in the register as it was read. */
@@ -267,7 +266,12 @@ export async function registerFile(ctx: CapCtx, f: { fileId: string; fileName: s
   const whose = before ? (before.facts.client ?? '').trim() : owner;
   const conversationId = ctx.conversationId || before?.facts.conversationId;
   const folderId = f.folderId?.trim() || (ctx.conversationId ? folderIdOf((await getStudy(ctx.conversationId)) ?? { facts: {} }) : before?.facts.folderId);
+  const t = Date.now();
+  // The stated parent may be older than another reading of the same file.
+  // Use the newest peer for ordering only, retaining the parent's placement.
+  const peer = sameLink.find(x => x.at === t && (x.facts.client ?? '').trim().toLowerCase() === whose.toLowerCase());
   const facts: SourceFacts = {
+    ...(peer ? { readingOrder: (peer.facts.readingOrder ?? 0) + 1 } : {}),
     ...named, fileName: f.fileName, kind: f.kind, bytes: f.bytes, at: t, fileId: f.fileId, status: f.status,
     ...(before?.facts.description ? { description: before.facts.description, ...(before.facts.describedBy ? { describedBy: before.facts.describedBy } : {}) } : {}),
     ...(f.sheets ? { sheets: f.sheets } : {}), ...(f.notRead?.length ? { notRead: f.notRead } : {}), ...(whose ? { client: whose } : {}),

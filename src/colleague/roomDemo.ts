@@ -97,6 +97,7 @@ const treeReview = 'Example · Review connection';
 const treeDiscussion = 'Example · Engineering and Packaging reliability';
 const strategyExample = /^(?:please )?show (?:me )?(?:a |the )?strategy discussion$/i;
 const handoverReview = /^what is still open at handover[?]?$/i;
+const returnedDecision = /^what came back from cutting[?]?$/i;
 const correctOffer = /^actually,? it was maya who offered[.!]?$/i;
 const retimeTrial = /^what if we move to three-week modules[?]?$/i;
 const checkRepeat = /^is it holding across shifts[?]?$/i;
@@ -117,7 +118,7 @@ const boardRequest = /\b(?:build|show|make|create|design|draw|sketch) (?:me |us 
 const packRequest = /^(?:luna[, ]+)?(?:show|make|create|build) (?:me )?(?:the |an? )?(?:A3 )?investigation pack$/i;
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|kiln dashboard|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || discussTrees.test(s) || joinTrees.test(s) || reverseTrees.test(s) || moveBranch.test(s) || cancelTrees.test(s) || strategyExample.test(s) || oneConsultant.test(s) || recallPilot.test(s) || compareSlides.test(s) || programmeExample.test(s) || handoverReview.test(s) || correctOffer.test(s) || retimeTrial.test(s) || checkRepeat.test(s) || programmeTrial.test(s) || programmeReview.test(s) || reviseSequence.test(s) || wordGuide.test(s) || strategySheet.test(s) || correctedChart.test(s) || showObjectives.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|kiln dashboard|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || discussTrees.test(s) || joinTrees.test(s) || reverseTrees.test(s) || moveBranch.test(s) || cancelTrees.test(s) || strategyExample.test(s) || oneConsultant.test(s) || recallPilot.test(s) || compareSlides.test(s) || programmeExample.test(s) || handoverReview.test(s) || returnedDecision.test(s) || correctOffer.test(s) || retimeTrial.test(s) || checkRepeat.test(s) || programmeTrial.test(s) || programmeReview.test(s) || reviseSequence.test(s) || wordGuide.test(s) || strategySheet.test(s) || correctedChart.test(s) || showObjectives.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
@@ -365,10 +366,18 @@ export async function demoAnswer(
       {label:'Next handover',value:'Ask nights to find the kit and compare its tag with the record from days.'},
     ]},words:'Assembly wants another check. Cutting still needs to agree where to leave the kit. Bring the answer back to the daily huddle. Try “Actually it was Maya who offered.”'};
   }
+  if (returnedDecision.test(s) && state.analysis?.question==='Assembly · weekly handover review' &&
+      state.analysis.rows.some(row=>row.value.startsWith('Maya offered'))){
+    return {...state,playing:false,view:'analysis',analysis:{question:'Assembly · return to the next shift',rows:[
+      {label:'Reported agreement',value:'Cutting and Assembly chose the marked rack for the tagged kit.'},
+      {label:'First check',value:'Nights found an empty space. The location is agreed but the handover failed.'},
+      {label:'Ask at the huddle',value:'Trace the tag with both shifts. Where was the kit last seen, and what should we test next?'},
+    ]},words:'Maya brought the answer back. The team still needs to find out why the kit was missing before adopting the change.'};
+  }
   if (correctOffer.test(s) && state.analysis?.question==='Assembly · weekly handover review') {
     return {...state,playing:false,view:'analysis',analysis:{...state.analysis,rows:state.analysis.rows.map(row=>
       row.label==='With Cutting'?{...row,value:'Maya offered to discuss the location with Cutting. It is still open.'}:row)},
-      words:'Maya offered to talk to Cutting. The team still needs to agree the location and check the tag on nights. No task has been assigned.'};
+      words:'Maya offered to talk to Cutting. The team still needs to agree the location and check the tag on nights. No task has been assigned. Try “What came back from Cutting?”'};
   }
   if (retimeTrial.test(s) && state.analysis?.question==='Assembly · can we rely on the new check?') {
     return {...state,playing:false,view:'analysis',analysis:{question:'Three-week option · Assembly in weeks 4–6',rows:[
