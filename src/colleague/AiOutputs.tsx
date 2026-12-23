@@ -1,3 +1,5 @@
+import { strategyPage } from '../lib/data/strategy';
+import { Sheet } from './work/Sheet';
 import { leanReading } from '../lib/data/leanReading';
 import { lessonReading } from '../lib/data/learningMap';
 /* A CHART AND A REPORT IN THE CONVERSATION (10 November, docs/CONVERSATIONAL-DATA.md) — drawn where the step that made them is, from the
@@ -201,7 +203,7 @@ export function ReportCard({ historical, documentView = false, report, version, 
         : as === 'html'
         ? (await import('../lib/data/reportHtml')).reportHtml({ ...input, pictures: await (await import('../lib/data/studyPicture')).studyPictures(output), ...(output.sections.some(s => s.photos?.length) ? { images: await (await import('../lib/data/reportPhotos')).reportPhotoImages(output, (await import('../lib/data/reportPhotos')).HTML_PHOTO_BUDGET) } : {}) })
         : as === 'pdf' ? await (await import('../lib/data/reportFiles')).reportPdf(input) : await (await import('../lib/data/reportFiles')).reportDeck(input);
-      const edition = report.form === 'presentation' ? ' v' + report.version : '';
+      const edition = report.strategy || report.form === 'presentation' ? ' v' + report.version : '';
       await deliverBlob(blob, `${safe(report.title)}${edition}.${as}`, { keep: as === 'pdf' });
       if (as === 'html') {
         try {
@@ -212,6 +214,19 @@ export function ReportCard({ historical, documentView = false, report, version, 
       } else setSaid(as === 'pdf' ? 'The PDF is made — kept under Saved copies too.' : as === 'docx' ? 'The Word document is ready.' : 'The slides are made.');
     } catch (e) { setSaid(e instanceof Error ? e.message : 'It could not be made.'); } finally { setBusy(''); }
   };
+  const strategy = strategyPage(report);
+  if (strategy) return (
+    <div className="ai-out ai-report" data-report={report.id} data-report-version={report.version}>
+      <p className="ai-out-k">Strategy proposal · A3 · Version {report.version}</p>
+      <p className="ai-out-t">{report.title}</p>
+      <Sheet client="Strategy proposal" page={strategy} />
+      <span className="ai-out-acts">
+        <button type="button" className="btn btn-sm" data-report-pdf disabled={!!busy} onClick={()=>void make('pdf')}>Download A3 PDF</button>
+        <button type="button" className="btn btn-sm" data-report-pptx disabled={!!busy} onClick={()=>void make('pptx')}>Editable PowerPoint</button>
+      </span>
+      {said && <p role="status" className="sub">{said}</p>}
+    </div>
+  );
   if (report.delivery === 'pack' && !documentView) return <AnalysisPack report={report} charts={charts} results={results} onPresent={onPresent} download={make} busy={busy} status={said} />;
   const hero = documentView && guideFigure(report);
   const opening = !documentView && textDocument(report) ? report.sections[0] : undefined;
@@ -392,7 +407,7 @@ export function ReportDocument({ historical, report, results, charts, conversati
     <article className="ai-doc" data-report-doc={report.id}>
       {historical && <p className="sub">Earlier version · read only</p>}
       <ReportCard historical={historical} documentView report={report} version={report.version} latest results={results} charts={charts} conversationId={conversationId} {...(by ? { by } : {})} {...(onPresent ? { onPresent } : {})} />
-      {report.sections.map(s => {
+      {!strategyPage(report) && report.sections.map(s => {
         const c = s.kind === 'chart' && s.chartId ? charts.get(s.chartId) : undefined;
         const res = s.kind === 'table' && s.resultId ? results.get(s.resultId) : undefined;
         return (

@@ -84,9 +84,13 @@ async function stationPictures(report: ConvReport) {
 export async function reportPdf(i: ReportInputs): Promise<Blob> {
   /* a report with a look prints in the app's own faces (lib/savePdf embeds them); every other report is poured as it always was */
   const [{ jsPDF }, flow, blocks, lean, { bandPage }, kit] = await Promise.all([
-    i.report.look ? import('../savePdf').then(m => m.loadPdfLib()) : import('jspdf'), import('../report/flow'), import('../report/blocks'), import('../report/lean'), import('../lean'), import('../reportKit'),
+    i.report.look || i.report.strategy ? import('../savePdf').then(m => m.loadPdfLib()) : import('jspdf'), import('../report/flow'), import('../report/blocks'), import('../report/lean'), import('../lean'), import('../reportKit'),
   ]);
   const { SIZE, box, heading, rows, text, wrap, font } = blocks;
+  if (i.report.strategy && i.report.form==='report') {
+    const {strategyPdf} = await import('./strategyFiles');
+    return strategyPdf(i.report,new jsPDF({orientation:'landscape',unit:'pt',format:'a3'}));
+  }
   if(assignmentKind(i.report.sections[0]?.heading??'')){
     const {assignmentPaper}=await import('./assignmentPaper');
     const paper=assignmentPaper(new jsPDF({orientation:'landscape',unit:'pt',format:'a3'}),i.report,i.printed);
@@ -405,6 +409,10 @@ function nativePlot(i: ReportInputs, spec: ReturnType<typeof chartNow>, series: 
 }
 
 export async function reportDeck(i: ReportInputs): Promise<Blob> {
+  if (i.report.strategy && i.report.form==='report') {
+    const {strategySlides} = await import('./strategyFiles');
+    return strategySlides(i.report);
+  }
   const { default: PptxGenJS } = await import('pptxgenjs');
   const [pics, stations] = await Promise.all([pictures(i, true), stationPictures(i.report)]);
   const pptx = new PptxGenJS();

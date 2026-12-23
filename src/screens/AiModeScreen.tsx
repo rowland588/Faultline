@@ -13,6 +13,8 @@ import { instrumentGap, draftLabels } from '../colleague/manufacturingDesign';
 import { documentDesign, fitDocumentSections } from '../colleague/documentDesign';
 import { followTrial, readTrial, trialRequest, trialTranscription, type TrialReading } from '../colleague/paperTrial';
 import { TrialReadings } from '../colleague/TrialReadings';
+import { strategyIntent } from '../lib/data/strategy';
+import { strategySource } from '../capabilities/strategySource';
 import { openDocumentRevision, revisionContext } from '../colleague/documentRevision';
 import { columnQuestion } from '../lib/immediate/lossReport';
 import { LunaPaused } from '../colleague/LunaPaused';
@@ -1741,9 +1743,20 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
       const restricted = !!site || blank;
       const modelTurns = continuation ? asked.map(turn => turn.id === originalRequest?.id
         ? {...turn,text:request,heard:request} : turn) : asked;
-      const revision = !site && !writing && sid.current === cid
+      const intent = !restricted && !factsBeforeAsk.note && strategyIntent(request);
+      const open = !site && !writing && sid.current === cid
         ? openDocumentRevision(request, target, reports, artifacts) : undefined;
-      const turnContext = () => ({...ctx(), readingWords: latestWords});
+      const selectedProposal = intent === 'revise' && target?.kind === 'convreport' && sid.current === cid
+        ? reports.find(r => r.strategy && target.id === r.id + '@' + r.version) : undefined;
+      const strategy = intent === 'revise' || open?.report.strategy
+        ? await strategySource(cid, ctx().userId, currentChatOnly(request), open?.report.strategy ? open.report.id : selectedProposal?.id)
+        : undefined;
+      if ((intent === 'revise' || open?.report.strategy) && !strategy)
+        return await pause('Open the strategy proposal you want to change so I can keep the other conditions intact.');
+      const strategyDraft = strategy ? {source:strategy.source} : writing && writing.kind==='strategy A3' ? {create:true as const} : undefined;
+      const revision = strategy ? {report:strategy.report,html:false} : open;
+      const turnContext = () => ({...ctx(), readingWords: latestWords, strategyDraft});
+
       const workingPreferences = () => blank ? manufacturingBrief(request) : [houseRulesText(houseRulesNow()), preferencesText(), practiceHint(session?.user.id, request), meetingRecall(request, asked), manufacturingBrief(request)].filter(Boolean).join('\n');
       const gallery = graphsRequested(request) || /\b(?:diagrams|forms|documents|reports)\b/i.test(request);
       const named = photoLabels(asked);
@@ -1761,6 +1774,7 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
       const focusedConversation = async (focus = conversationFocus(cid, focusExtra, ctx())) => {
         const base = await focus;
         if (revision) {
+          if (strategy) return revisionContext(strategy.report) + '\nReplace only the requested section. The original proposal stays in its chat.\n' + base;
           const study = await getStudy(cid);
           const current = study && outputsOfConversation(study).reports.find(r => r.id === revision.report.id);
           return current ? revisionContext(current) + '\n' + base : base;
@@ -1897,6 +1911,8 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
         invoke: (body, onText) => invokeColleague(body, onText, controller?.signal, writing ? 120000 : 45000),
         describe: name => { const c = capabilityByName(name); return c ? { kind: c.kind, title: c.title } : undefined; },
         run: async (call, confirmed) => {
+          if (strategyDraft && (call.name !== 'build_report' || reportNumber > 0))
+            return {ok:false,why:'Keep this a proposal. Use build_report for the A3 draft only.'};
           if (blank && (digital ? call.name!=='create_sheet' :
             call.name!=='build_report' || !scopedOutput(call,new Set<string>()) || (call.input as {from?:string})?.from))
             return {ok:false,why:'Use only '+(digital?'create_sheet':'build_report')+' to design a new blank form from this brief.'};
@@ -2024,7 +2040,7 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
       if (end.ok) {
         /* A TREND IS A PICTURE (colleague/autoChart): the turn worked out a series over time, or a graph was asked for, and Luna drew
            nothing — the app draws it from that result through make_chart itself, shown on this turn; no second answer is asked for */
-        if (writing && !end.stopped && !stopAsk.current && !delivered()) {
+        if (writing && !strategyDraft && !end.stopped && !stopAsk.current && !delivered()) {
           const draft = writingFromReply(end.reply, writing.subject + ' ' + writing.kind);
           if (draft && presentationKind(writing.kind)) draft.form = 'presentation';
           const fitted = draft && fitDocumentSections(request,writing.kind,draft.sections);

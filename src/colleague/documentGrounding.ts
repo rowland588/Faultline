@@ -81,7 +81,10 @@ export function authorBrief(words: string, turns: readonly ColleagueTurn[]) {
     request = pending.request + (words.trim() ? '\n' + words : '');
   }
   const writing = writingRequest(request, last?.text);
+  // A proposal for our team is a design brief. Keep requests grounded when the user specifies evidence.
   const subject = writing && siteSubject(request);
+  if (writing?.kind === 'strategy A3' && subject && /^(teams?|shifts?|sites?|factories|factory)$/i.test(subject) &&
+      !sourcesMentioned.test(request) && !namesFile(request)) return {request,writing};
   if (!subject) return { request, writing };
   const olderNote = [...turns].reverse().find(t => !t.struck && (t.kind === 'typed' || t.kind === 'said') &&
     fold(t.text ?? t.heard ?? '').includes(fold(subject)) && description(t.text ?? t.heard ?? ''));

@@ -27,8 +27,13 @@ describe('Luna audience demonstration', () => {
     expect(demoVoiceChoice(question)).toBe(true);
     expect((await demoAnswer(options!,question))?.words).toContain('who can coach');
     expect((await demoAnswer(revised!,question))?.words).toContain('my proposal');
+    expect(demoVoiceChoice('Show the strategy A3')).toBe(true);
+    const sheet = await demoAnswer(revised!, 'Show the strategy A3');
+    expect(sheet?.analysis?.rows[1].value).toContain('One coach supports Production');
+    expect(sheet?.words).toContain('editable PowerPoint');
     const compare = 'Compare the slide versions';
     expect(demoVoiceChoice(compare)).toBe(true);
+    expect((await demoAnswer(sheet!,compare))?.words).toContain('View earlier slides');
     const versions = await demoAnswer(revised!,compare);
     expect(versions?.analysis?.rows[2].value).toContain('Production first');
     expect(versions?.words).toContain('View earlier slides');

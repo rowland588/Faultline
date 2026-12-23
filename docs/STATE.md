@@ -1,5 +1,13 @@
 # Luna — current state, 2 December 2026
 
+## A strategy proposal from chat · 23 December 2026
+
+Ask for a landscape strategy A3 in an ordinary conversation. The report card uses the lever tree layout with one purpose, five conditions and one or two proposed departmental steps under each. The same layout drives a one-page PDF and an editable PowerPoint slide. No factory setup or spreadsheet is needed. The draft stays in the conversation. It does not start a live lever tree, create private tasks or enable customer display.
+
+In another chat in the same active project, ask to revise one condition on the strategy A3. The app checks scope on lookup and again at save, links the new copy to the originating conversation, report and version, and leaves the earlier proposal available. If there's no clear match, open the intended proposal first. Outside a project the lookup stays in this conversation.
+
+Run `scripts/acceptance/luna-strategy-a3.mjs` with the local acceptance harness and Poppler. It scripts the colleague, downloads both formats, reads the files back and checks the saved versions, the same-name neighbouring project and private task list at desktop and phone widths. Set LUNA_A3_DIR to retain copies for visual inspection. The room demo includes “Show the strategy A3”.
+
 ## Edit the pilot chart in PowerPoint · 23 December 2026
 
 The two dd624dac PowerPoint files contained chart pictures and separate values slides. Neither included an editable chart or workbook. For a small, simple Excel bar or column chart, the deck now embeds only the plotted labels and values in a native chart and puts the saved figures alongside it. The saved baseline stays static during edits in PowerPoint. Charts with missing values, exclusions, comparisons or targets still use the full original graphic and value pages.

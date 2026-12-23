@@ -151,7 +151,7 @@ export interface ReportSent { to: string; name?: string; at: number; subject: st
 /** A report's look: 'investigation' is the trusted investigation report's LUNA cover and cards (lib/data/investigation). */
 /** A report's cover: the kicker over the title, meta pills, a drawing, and up to three key numbers to fill the page's lower half. */
 export interface ReportCover { kicker: string; meta: string[]; drawing?: ReportDrawing; figures?: ReportCalc[] }
-export interface ConvReport { look?: 'investigation'; cover?: ReportCover; savedOperations?: string[]; delivery?: 'pack'; purpose?: 'training' | 'instruction' | 'sop' | 'briefing'; derivedFrom?: { id: string; version: number; title: string; kind: 'briefing' | 'presentation' }; sourceNote?: string; id: string; title: string; form: 'report' | 'presentation'; sections: ReportSection[]; at: number; updated: number; version: number; sent?: ReportSent[] }
+export interface ConvReport { strategy?: { from?: import('./strategy').StrategyRef }; look?: 'investigation'; cover?: ReportCover; savedOperations?: string[]; delivery?: 'pack'; purpose?: 'training' | 'instruction' | 'sop' | 'briefing'; derivedFrom?: { id: string; version: number; title: string; kind: 'briefing' | 'presentation' }; sourceNote?: string; id: string; title: string; form: 'report' | 'presentation'; sections: ReportSection[]; at: number; updated: number; version: number; sent?: ReportSent[] }
 export function documentLabel(report: ConvReport) {
   if (report.form === 'presentation') return 'Presentation';
   if (report.purpose === 'briefing') return 'Team briefing';

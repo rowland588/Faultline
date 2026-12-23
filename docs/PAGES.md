@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Strategy A3 in Luna chat · 23 December 2026
+
+“Draft a strategy A3 for our shift handover” gives the author a landscape proposal to review and download. Purpose sits above five conditions for success and the proposed steps. PDF is for print and PowerPoint keeps text and shapes editable. Edits made outside Luna stay in the downloaded file.
+
+“Revise the strategy A3. Change just the coaching condition and its step so Dispatch pilots first.” A single replacement saves a separate edition in this chat. Reload to review it or return to the original conversation to see the earlier proposal. If several proposals qualify, select one in its own chat before requesting the change.
+
 ## Editing a chart in a downloaded presentation · 23 December 2026
 
 Choose **PowerPoint** on the current or an earlier presentation. For a simple Excel bar or column chart of up to four short categories, select the chart in PowerPoint and choose **Edit Data**. The embedded worksheet contains the plotted categories and figures. **Saved figures** identifies the baseline from Luna. External edits leave that table, the written findings and the saved conversation unchanged. To revise the source in Luna, update the chart and ask for a revised deck.
