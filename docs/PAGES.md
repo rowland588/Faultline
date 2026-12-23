@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Checking an earlier proposal against corrected figures · 23 December 2026
+
+In a chat with a workbook chart, ask for a leadership presentation from that chart. After a correction, update the chart and ask for a revised presentation. On the original reply, open **View earlier slides**. Check the recommendation, expand **Explore the full chart** for the figures and download the earlier PowerPoint or PDF. Compare the version and calculation date with the revised copy. The current deck keeps its saved figures until revised.
+
+The earlier view appears when Luna could keep the complete edition and its evidence within the conversation history limit. It re-exports the saved content. Retain the original file for an exact issued copy. In the room demo try **Show the corrected chart** after comparing slide versions.
+
 ## Continuing a project discussion · 23 December 2026
 
 Open the project, choose **Project overview** and expand **Project instructions**. Add or edit the guidance and choose **Save instructions**. It belongs to the project and can be read by people with project access. Keep personal notes separate. **Download overview** includes the project goal and omits this field.

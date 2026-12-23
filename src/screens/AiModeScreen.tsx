@@ -5,7 +5,7 @@ import {filingRequest,fileFromChat,filedProof} from '../colleague/work/collectio
 import {manufacturingBrief} from '../colleague/manufacturing';
 import {VoicePhoto} from '../colleague/VoiceThread';
 import {opensPartnerWalk,startPartner} from '../colleague/walkPartner';
-import { earlierDecks } from '../lib/data/earlierDecks';
+import { earlierDecks, editionInputs, reportInputs } from '../lib/data/earlierDecks';
 import { selectEdition } from '../lib/data/mediaEdition';
 import { availableBooks, captureWork, pendingRequest, prepareWork, recoveredDocument, retryWords, sameFiles, workChanged, workRef, type PreparedWork } from '../colleague/workBrief';
 import { conversionSource } from '../colleague/creationPlan';
@@ -4406,9 +4406,9 @@ function ReplyTurn({ t, request, here, words, live, hands, onCard, onSuggest, on
           const prior = !latestHere && outs.history.find(d => d.id === id && d.version === Number(v));
           if (rep && prior) return <details key={r.id} className="ai-guide-lesson" data-report-step={id}>
             <summary>View earlier slides · {prior.title} · version {prior.version}</summary>
-            <ReportDocument historical report={prior} results={outs.results} charts={outs.charts} by={outs.by} />
+            <ReportDocument historical report={prior} {...editionInputs(prior)} by={outs.by} />
           </details>;
-          return rep ? <div key={r.id}><ReportCard report={rep} version={Number(v) || rep.version} latest={latestHere} results={outs.results} charts={outs.charts} conversationId={conversationId} {...(outs.by ? { by: outs.by } : {})} {...(latestHere && onPresent ? { onPresent: () => onPresent(rep.id) } : {})} />{latestHere && beside}</div> : null;
+          return rep ? <div key={r.id}><ReportCard report={rep} version={Number(v) || rep.version} latest={latestHere} {...reportInputs(rep, outs)} conversationId={conversationId} {...(outs.by ? { by: outs.by } : {})} {...(latestHere && onPresent ? { onPresent: () => onPresent(rep.id) } : {})} />{latestHere && beside}</div> : null;
         })}
         {!t.answering && (t.text || made.length > 0) && conversationId && <details className={used.length ? "ai-working" : "ai-message-options"} data-reply-faultline onToggle={e => { if (e.currentTarget.open) setActionsLoaded(true); }}><summary aria-label="Actions for this reply">{used.length ? "Action and evidence" : "⋯"}</summary>{actionsLoaded && <><CreateAction sources={[
           {kind:'conversation',id:conversationId,part:t.id,href:`/ai?c=${encodeURIComponent(conversationId)}`,label:'Luna conversation',how:'ai',excerpt:t.text?.slice(0,1200)},
@@ -4762,9 +4762,9 @@ function workOutput(work: WorkRef, outs?: Outs, onPresent?: (reportId: string) =
   if (work.kind === 'result') { const r = outs.results.get(id); return r ? <ResultTable result={r} /> : <p className="sub">That result is not in this conversation any more.</p>; }
   if (work.kind === 'chart') { const c = outs.charts.get(id); return c ? <ChartCard chart={c} version={Number(v) || c.versions.length} results={outs.results} animated /> : <p className="sub">That chart is not in this conversation any more.</p>; }
   const rep = outs.reports.find(x => x.id === id);
-  const prior = rep && outs.history.find(d => d.id === id && d.version === Number(v));
-  if (prior) return <ReportDocument historical report={prior} results={outs.results} charts={outs.charts} by={outs.by} />;
-  return rep ? <>{v && Number(v) !== rep.version && <p className="sub">This source was linked at version {v}. The report below is the current version, {rep.version}.</p>}<ReportDocument report={rep} results={outs.results} charts={outs.charts} conversationId={conversationId} {...(outs.by ? { by: outs.by } : {})} {...(onPresent ? { onPresent: () => onPresent(rep.id) } : {})} /></> : <p className="sub">That report is not in this conversation any more.</p>;
+  const prior = rep && Number(v) !== rep.version && outs.history.find(d => d.id === id && d.version === Number(v));
+  if (prior) return <ReportDocument historical report={prior} {...editionInputs(prior)} by={outs.by} />;
+  return rep ? <>{v && Number(v) !== rep.version && <p className="sub">This source was linked at version {v}. The report below is the current version, {rep.version}.</p>}<ReportDocument report={rep} {...reportInputs(rep, outs)} conversationId={conversationId} {...(outs.by ? { by: outs.by } : {})} {...(onPresent ? { onPresent: () => onPresent(rep.id) } : {})} /></> : <p className="sub">That report is not in this conversation any more.</p>;
 }
 
 function WorkPane({ work, outs, conversationId, open, onClose, onGone, onPresent, extra, label, conversationPane, onReturnToDashboards }: { onReturnToDashboards?:()=>void; work: WorkRef; extra?: JSX.Element; label?: string; outs?: Outs; conversationId?: string; open: boolean; onClose: () => void; onGone: () => void; onPresent?: (reportId: string) => void; conversationPane?: boolean }) {

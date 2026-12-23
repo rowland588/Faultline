@@ -5,6 +5,7 @@
  * (facts.sessionFocus) tells Luna what is on screen (M1). */
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { dataVersion, getStudy, onDataChange, patchStudy } from '../db';
+import { earlierDecks, editionInputs } from '../lib/data/earlierDecks';
 import { outputsOfConversation } from '../capabilities/data';
 import { ReportPresentBody } from '../colleague/AiOutputs';
 import { clearSessionFocus, factsOfConversation, isConversation, setSessionFocus } from '../colleague/conversation';
@@ -71,12 +72,15 @@ export function LunaReportPresent() {
   const outs = useMemo(() => {
     if (!study) return null;
     const o = outputsOfConversation(study);
+    const current = o.reports.find(r => r.id === reportId);
+    const pinned = current && earlierDecks(study.facts).find(d => d.id === reportId && d.version === current.version);
+    if (pinned) return { ...editionInputs(pinned), reports:o.reports };
     return {
       results: new Map(o.results.map((r: DataResult) => [r.id, r])),
       charts: new Map(o.charts.map((c: Chart) => [c.id, c])),
       reports: o.reports,
     };
-  }, [study]);
+  }, [study, reportId]);
 
   const report: ConvReport | undefined = outs?.reports.find(r => r.id === reportId);
   const updating = study ? factsOfConversation(study).sectionUpdating : undefined;

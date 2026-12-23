@@ -67,6 +67,8 @@ export function photoDocIntent(text: string, ctx: IntentContext = {}): PhotoInte
   const made = /^(?:make|draft|write|build|prepare)(?: me)?(?: (?:an|a|the))? (.+)$/i.exec(s);
   if (made && !/^report\b/i.test(made[1])) {
     const rest = made[1].trim();
+    // An explicit data source wins even after a board was read in this chat.
+    if (/\bfrom (?:this|that|the) (?:chart|graph|workbook|spreadsheet|table|dashboard|data|result)s?\b/i.test(rest)) return;
     const known = templateByWords(rest);
     /* “this workbench” is not the board. Only a board, a photo, a meeting, or “from that”. */
     const fromBoard = /\b(?:board|whiteboard|flip ?chart|tier board|photo|photos|picture|pictures)\b/i.test(rest)

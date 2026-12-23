@@ -49,6 +49,8 @@ describe('what he says', () => {
     expect(photoDocIntent('Luna, read this board')?.kind).toBe('read');
     expect(photoDocIntent('make the document', { hasReading: true })?.kind).toBe('make');
     expect(photoDocIntent('make the document')).toBeUndefined();
+    expect(photoDocIntent('Make a leadership presentation from that chart. Propose the East handover pilot.')).toBeUndefined();
+    expect(photoDocIntent('Make an agenda from this workbook', {hasReading:true})).toBeUndefined();
     expect(photoDocIntent('make an agenda from that')).toMatchObject({ kind: 'make', templateId: 'agenda' });
     expect(photoDocIntent('make an agenda', { hasReading: true })).toMatchObject({ kind: 'make', templateId: 'agenda' });
     expect(photoDocIntent('make a SIPOC for this meeting')).toMatchObject({ kind: 'make', templateId: 'sipoc' });

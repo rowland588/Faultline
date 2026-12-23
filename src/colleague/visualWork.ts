@@ -27,7 +27,7 @@ export function findingLine(refs: readonly CapRef[], outputs: VisualOutputs): st
       }
     }
     if (ref.kind === 'convreport') {
-      const report = outputs.reports.find(r => r.id === id);
+      const report = outputs.reports.find(r => r.id === id && (!version || r.version === Number(version)));
       for (const section of report?.sections ?? []) for (const evidence of section.evidence ?? []) results.add(evidence);
     }
   }
@@ -63,7 +63,8 @@ export function visualsOf(turn: ColleagueTurn, request: string, outs: VisualOutp
     if (s.status !== 'done') continue;
     for (const ref of s.refs) {
       if (ref.kind === 'convreport') {
-        const report = outs.reports.find(r => r.id === ref.id.split('@')[0]);
+        const [id, version] = ref.id.split('@');
+        const report = outs.reports.find(r => r.id === id && (!version || r.version === Number(version)));
         if (report?.sections.length) reports.set(report.id, report);
       }
       if (ref.kind === 'study' && /^\/(?!\/)/.test(ref.href) && (s.name === 'make_record' || s.name === 'write_document' || s.name === 'show_work')) forms.set(ref.id, ref);
