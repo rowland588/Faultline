@@ -1,10 +1,16 @@
 # Faultline — page contracts
 
+## Revising a department sequence · 23 December 2026
+
+In project chat, describe what happened and ask “Swap Inspection and Packing in the programme.” Alternatively, move a named department before or after another, first or last. The order and workshops follow the new edition. The proposed handover draws on the preceding department’s evidence to bring. Check the dependencies and the original workshop wording with the teams. Luna does not infer a successful trial or regenerate their decisions. A new edition requires its own review before each customer download.
+
+The private request stays in the chat. A source reference links the new proposal to the original. The PowerPoint, printable proposal, participant workbook and facilitator guide follow the same schedule. Printing to PDF uses the reviewed HTML. No calendar bookings, task assignments or customer messages follow from a revision.
+
 ## Programme in Luna chat · 23 December 2026
 
 A transformation programme opens in the ordinary chat document pane. The sequence shows one department at a time. Open a department to compare the proposed habit, workshop, experiment, evidence, review and daily check. The private editable roadmap is PowerPoint. Review proposal shows the customer prospectus. Choose Participant workbook or Facilitator guide to review those print copies. Each download requires approval of the displayed copy. Browser print uses A4. The diagnostic question, private title and transcript stay outside these print views.
 
-The first version supports two to five departments with five conditions and a common two or three week cadence. A cadence change in the same project preserves the workshops. Other redesigns need a fresh draft. An ambiguous project needs a selected programme. Approval to download does not approve the plan on behalf of a team. The original conversation keeps its edition.
+The first version supports two to five departments with five conditions and a common two or three week cadence. Cadence and sequence changes in the same project preserve the workshops. Other redesigns need a fresh draft. An ambiguous project needs a selected programme. Approval to download does not approve the plan on behalf of a team. The original conversation keeps its edition.
 
 ## Luna guide downloads · 23 December 2026
 

@@ -96,6 +96,7 @@ const cancelTrees = /^(?:luna[, ]+)?(?:please )?cancel (?:that|the) connection$/
 const treeReview = 'Example · Review connection';
 const treeDiscussion = 'Example · Engineering and Packaging reliability';
 const strategyExample = /^(?:please )?show (?:me )?(?:a |the )?strategy discussion$/i;
+const reviseSequence = /^(?:please )?swap cutting and assembly[?]?$/i;
 const programmeExample = /^show (?:me )?(?:the )?transformation programme[?]?$/i;
 const wordGuide = /^show (?:me )?(?:the )?handover guide[?]?$/i;
 const strategySheet = /^show (?:me )?(?:the )?(?:strategy A3|A3 strategy)[?]?$/i;
@@ -110,7 +111,7 @@ const boardRequest = /\b(?:build|show|make|create|design|draw|sketch) (?:me |us 
 const packRequest = /^(?:luna[, ]+)?(?:show|make|create|build) (?:me )?(?:the |an? )?(?:A3 )?investigation pack$/i;
 export function demoVoiceChoice(words: string) {
   const s = words.trim().replace(/[.!?]+$/, '');
-  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|kiln dashboard|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || discussTrees.test(s) || joinTrees.test(s) || reverseTrees.test(s) || moveBranch.test(s) || cancelTrees.test(s) || strategyExample.test(s) || oneConsultant.test(s) || recallPilot.test(s) || compareSlides.test(s) || programmeExample.test(s) || wordGuide.test(s) || strategySheet.test(s) || correctedChart.test(s) || showObjectives.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
+  return /\b(?:build a shift pack|check trial impact|edit a saved tree|order economics|kiln dashboard|returned waste sheet|client brief|client copy|sound check|voice check|audio check)\b/i.test(s) || discussTrees.test(s) || joinTrees.test(s) || reverseTrees.test(s) || moveBranch.test(s) || cancelTrees.test(s) || strategyExample.test(s) || oneConsultant.test(s) || recallPilot.test(s) || compareSlides.test(s) || programmeExample.test(s) || reviseSequence.test(s) || wordGuide.test(s) || strategySheet.test(s) || correctedChart.test(s) || showObjectives.test(s) || pressBoardRequest.test(s) || boardRequest.test(s) || packRequest.test(s) || briefingRequest(s) || !!filmRequest(s)?.ofThis || !!filmRequest(s)?.document || askOutcome.test(s) || addFollowup.test(s) || /^(?:luna[, ]+)?(?:show (?:me )?(?:the )?(?:original |source )?(?:records?|evidence)|(?:make|create|save) (?:me )?(?:a |the )?(?:shift )?handover|save (?:the |this )?(?:tracker|dashboard|sop)|next|continue|jams?|film|labels?|finish (?:the )?demo)$/i.test(
     s,
   );
 }
@@ -351,12 +352,19 @@ export async function demoAnswer(
       {label:'One pilot',value:'Test first, watch for gaps between teams'},
     ]},words:'At Wye Sample, Production and Engineering keep losing decisions at handover. Running two pilots could help the teams agree what a good handover looks like. Starting with one gives the team more coaching. How many people can support the change?'};
   }
+  if (reviseSequence.test(s) && state.analysis?.question==='Cabinet kits that fit first time · proposed sequence') {
+    return {...state, playing:false, view:'analysis',analysis:{question:'Revised proposal · trace the poor fit back to Cutting',rows:[
+      {label:'Weeks 1–2 · Planning',value:'Trace the current drawing with the saw operator.'},
+      {label:'Weeks 3–4 · Assembly',value:'Use that drawing to record a joint that binds on a sample kit.'},
+      {label:'Weeks 5–6 · Cutting',value:'Use the fit record to check a matching sample against the drawing.'},
+    ]},words:'If the first check missed a poor fit, let Assembly show the symptom before Cutting tests the cause. Ask both teams what evidence would change their minds. This is a proposal for them to review.'};
+  }
   if (programmeExample.test(s)) {
     return {...state, playing:false, view:'analysis',analysis:{question:'Cabinet kits that fit first time · proposed sequence',rows:[
       {label:'Weeks 1–2 · Planning',value:'Trace a drawing change with the saw operator. Try a release card.'},
       {label:'Weeks 3–4 · Cutting',value:'Use the current drawing to check a sample joint with Assembly.'},
       {label:'Weeks 5–6 · Assembly',value:'Match the fit record to the drawing and decide what to change.'},
-    ]}, words:'One consultant works with one team at a time. The team chooses what to try and brings the evidence back. In a private project, draft a transformation programme and then ask to revise the transformation programme to three-week modules. Check the new reviews before approving a proposal for download.'};
+    ]}, words:'One consultant works with one team at a time. The team chooses what to try and brings the evidence back. Suppose the first check missed a poor fit. Try “Swap Cutting and Assembly”. In a private project you can also ask to revise the transformation programme to three-week modules.'};
   }
   if (wordGuide.test(s)) {
     return {...state, playing:false, view:'analysis',analysis:{question:'Batch ticket handover · proposal',rows:[

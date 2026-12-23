@@ -45,6 +45,11 @@ describe('Luna audience demonstration', () => {
     const programme=await demoAnswer(guide!, 'Show the transformation programme');
     expect(programme?.analysis?.rows.map(r=>r.label)).toEqual(['Weeks 1–2 · Planning','Weeks 3–4 · Cutting','Weeks 5–6 · Assembly']);
     expect(programme?.words).toContain('team chooses');
+    expect(demoVoiceChoice('Swap Cutting and Assembly')).toBe(true);
+    const reordered=await demoAnswer(programme!, 'Swap Cutting and Assembly');
+    expect(reordered?.analysis?.rows.map(r=>r.label)).toEqual(['Weeks 1–2 · Planning','Weeks 3–4 · Assembly','Weeks 5–6 · Cutting']);
+    expect(reordered?.words).toContain('proposal');
+    expect(programme?.analysis?.rows[1].label).toContain('Cutting');
     const compare = 'Compare the slide versions';
     expect(demoVoiceChoice(compare)).toBe(true);
     expect((await demoAnswer(sheet!,compare))?.words).toContain('View earlier slides');

@@ -1,3 +1,4 @@
+import { reorderedModules } from '../lib/data/programmeSequence';
 import { programmeSource, programmeScope } from './programmeSource';
 import { readProgramme, programmeInstructions } from '../lib/data/programme';
 import { strategySource } from './strategySource';
@@ -1005,13 +1006,17 @@ export const buildReport: Capability = {
     if (draft) {
       const {source,weeks}=draft;
       if (source) {
-        const current=await programmeSource(c.s.id,ctx.userId,source.conversation===c.s.id,
-          source.conversation===c.s.id?source.id:undefined);
+        const {selection,sequence}=draft;
+        const current=selection && await programmeSource(c.s.id,ctx.userId,selection.currentOnly,selection.selected);
         if (!current?.report.programme || current.report.id!==source.id || current.report.version!==source.version ||
-            current.conversation!==source.conversation || ![2,3].includes(weeks) || input.sections?.length)
+            current.selection.folder!==selection?.folder || current.conversation!==source.conversation ||
+            ![2,3].includes(weeks) || input.sections?.length)
           return {ok:false,why:'The programme or project changed. Reopen the draft.'};
+        const prior=current.report.programme;
+        const modules=sequence?reorderedModules(prior,sequence.order):prior.modules;
+        if(!modules)return {ok:false,why:'The department list changed. Reopen the draft.'};
         r={...r,title:current.report.title,version:source.version+1,
-          programme:{...current.report.programme,weeks,from:source}};
+          programme:{...prior,weeks,from:source,modules,sequenceTurn:sequence?.turn}};
       } else {
         const programme=readProgramme(r.sections,weeks);
         if(!programme || r.title.length>80)return {ok:false,why:programmeInstructions};
@@ -1039,6 +1044,8 @@ export const buildReport: Capability = {
       if (!saved || saved.version!==final.version || JSON.stringify(saved.programme)!==JSON.stringify(final.programme))
         return {ok:false,why:'I could not verify this edition. Reopen the project to check it.'};
       const receipt=savedReportReceipt(saved);
+      if (receipt.ok && saved.programme?.sequenceTurn)
+        return {...receipt,says:'Saved version '+saved.version+' as a proposal. '+saved.programme.modules.map(m=>m.name).join(' → ')+'. Check the revised handovers with the teams before adopting them.'};
       return receipt.ok?{...receipt,says:'Saved a private programme proposal, version '+saved.version+'. The teams decide what to try.'}:receipt;
     }
     if (revising) {

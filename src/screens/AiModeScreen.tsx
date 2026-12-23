@@ -13,6 +13,7 @@ import { instrumentGap, draftLabels } from '../colleague/manufacturingDesign';
 import { documentDesign, fitDocumentSections } from '../colleague/documentDesign';
 import { followTrial, readTrial, trialRequest, trialTranscription, type TrialReading } from '../colleague/paperTrial';
 import { TrialReadings } from '../colleague/TrialReadings';
+import { requestedOrder, sequenceRequest } from '../lib/data/programmeSequence';
 import { cadence, changeCadence } from '../lib/data/programme';
 import { programmeSource } from '../capabilities/programmeSource';
 import { strategyIntent } from '../lib/data/strategy';
@@ -1752,18 +1753,29 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
         ? {...turn,text:request,heard:request} : turn) : asked;
       const programme=writing?.kind==='transformation programme';
       const weeks=programme ? cadence(request) ?? 2 : undefined;
-      const revisedWeeks=!restricted && !factsBeforeAsk.note ? changeCadence(request) : undefined;
+      const chosenProgramme=target?.kind==='convreport'?reports.find(r=>r.programme&&target.id===r.id+'@'+r.version):undefined;
+      const revisable=!restricted && !factsBeforeAsk.note && !programme;
+      const sequence=revisable && sequenceRequest(request,!!chosenProgramme);
+      const revisedWeeks=revisable ? (sequence?cadence(request):changeCadence(request)) : undefined;
       if (programme && (!weeks||restricted||factsBeforeAsk.note))
         return await pause('For a private programme draft, describe the departments and choose two or three weeks per module in chat.');
-      if (revisedWeeks!==undefined) {
-        if (!revisedWeeks)return await pause('I can change the cadence separately. Should every module run for two or three weeks?');
-        const selected=target?.kind==='convreport'?reports.find(r=>r.programme&&target.id===r.id+'@'+r.version):undefined;
-        const record=await programmeSource(cid,ctx().userId,currentChatOnly(request),selected?.id);
+      if (sequence || revisedWeeks!==undefined) {
+        if (revisedWeeks===0)return await pause('Should every module run for two or three weeks? I have left the programme unchanged.');
+        const record=target?.kind==='convreport'&&!chosenProgramme?undefined:
+          await programmeSource(cid,ctx().userId,currentChatOnly(request),chosenProgramme?.id);
         if (!record?.report.programme)return await pause('Open the programme you want to revise so I can keep the other drafts intact.');
-        if (record.report.programme.weeks===revisedWeeks)return await pause('That edition already uses this cadence.');
-        if (stopAsk.current || controller?.signal.aborted)return;
+        const plan=record.report.programme;
+        const order=sequence?requestedOrder(plan,request):undefined;
+        const turn=originalRequest?.id ?? newest?.id;
+        if(sequence && (!order||!turn))
+          return await pause('Which departments should change places? The current order is '+plan.modules.map(m=>m.name).join(' → ')+'. I have left the programme unchanged.');
+        const nextWeeks=revisedWeeks??plan.weeks;
+        if (plan.weeks===nextWeeks && (!order||order.every((name,i)=>plan.modules[i].name===name)))
+          return await pause('That edition already uses this order and cadence.');
+        if (stopAsk.current || controller?.signal.aborted || sid.current!==cid)return;
         const source={conversation:record.conversation,id:record.report.id,version:record.report.version};
-        const result=await runCall({...ctx(),conversationId:cid,reportOperation:rid+':cadence',programmeDraft:{weeks:revisedWeeks,source}},
+        const draft={weeks:nextWeeks,source,selection:record.selection,sequence:order&&turn?{order,turn}:undefined};
+        const result=await runCall({...ctx(),conversationId:cid,reportOperation:rid+(sequence?':sequence':':cadence'),programmeDraft:draft},
           {id:rid,name:'build_report',input:{title:record.report.title}},{confirmed:false});
         if(!result.ok)return await pause(result.why);
         await pause(result.says+' The original is unchanged.',result.show);
