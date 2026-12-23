@@ -15,6 +15,7 @@ import { followTrial, readTrial, trialRequest, trialTranscription, type TrialRea
 import { TrialReadings } from '../colleague/TrialReadings';
 import { requestedOrder, sequenceRequest } from '../lib/data/programmeSequence';
 import { cadence, changeCadence } from '../lib/data/programme';
+import { asksAboutProgramme, needProgramme, programmeEvidence } from '../lib/data/programmeReview';
 import { programmeSource } from '../capabilities/programmeSource';
 import { strategyIntent } from '../lib/data/strategy';
 import { strategySource } from '../capabilities/strategySource';
@@ -144,7 +145,7 @@ import {
 import { isNote, noteDayBreak, noteDayLabel, noteKeeps, placeAlready, placeOffer, recordsRoom, startsNote, stopsRoom, wantsDocument } from '../colleague/note';
 import { WalkCamera } from '../colleague/WalkCamera';
 import { LiveWalkBar } from '../colleague/LiveWalkBar';
-import { WalkButtons, customerHistory, incomingChat } from '../colleague/WalkButtons';
+import { WalkButtons, customerHistory, incomingChat, visibleChat } from '../colleague/WalkButtons';
 import { walksIn, continueLabel, placeAnswer, planWalk, readWalkChoice, readWalkIntent, saysNo, saysYes, walkWelcome, type WalkRef, type WalkReply, type WalkStart } from '../colleague/walks';
 import { attachPhotoCaption, decideWalk, fitWalkPhoto, readWalkCue, walkPhotoRecord, walkReceipt, type WalkVoiceMode } from '../colleague/liveWalk';
 import { JOB_WRITES_BATCH, colleagueLoop, invokeColleague, type Prepared, type Step } from '../colleague/colleagueAsk';
@@ -354,6 +355,15 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   /* a conversation named by the address while the screen is alive (a link to #/ai?c=…, the exam's Open the exam conversation) — opened */
   const cQ = route.query.get('c') ?? '';
   const lastC = useRef(cQ);
+  // A saved chat URL carries only its conversation ID. Re-establish the
+  // project in the drawer before New chat, with the same checks as a link
+  // opened while switching customers. Never trust a folder from a URL here.
+  useEffect(() => {
+    if (!cQ || cQ!==open.id || folderQ || slot!=='page' || !shown || !cs.ready || !all || !folders) return;
+    if (parseRoute(window.location.hash).query.get('c')!==cQ) return;
+    const chat=visibleChat(cQ,{viewer:session?.user.id,cs,all,folders});
+    setViewFolder(chat && folderIdOf(chat));
+  },[cQ,open.id,folderQ,slot,shown,cs,all,folders,session?.user.id]);
   useEffect(() => {
     if (cQ && cQ !== lastC.current && cQ !== open.id) setOpen({ key: uid(), id: cQ });
     lastC.current = cQ;
@@ -1818,7 +1828,9 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
       }
       const photosKeys = asked.filter(x => x.kind === 'photo' && x.media).map(x => ({ label: named.get(x.id) ?? 'P0', key: x.media?.blobKey ?? '', said: photoSaid(named.get(x.id) ?? 'P0', x as WalkTurn) }));
       /* remaining small talk skips files / Today; a work ask starts them now so the first gateway round does not wait in a line */
-      const fastStart = !site && !images.length && (!!fastChatKind(latestWords) || asksForChatRecall(latestWords));
+      const programmeReview = revisable && !writing && !revision && !images.length && !previousWalkQuestion(latestWords)
+        && (!target || target.kind==='convreport') && asksAboutProgramme(latestWords,!!chosenProgramme);
+      const fastStart = programmeReview || !site && !images.length && (!!fastChatKind(latestWords) || asksForChatRecall(latestWords));
       const focusExtra = { preferredName: chosenName, ...(screenRef.current ? { screen: screenRef.current } : {}), names: nameOf, placeKind: (x: string) => isAreaPlace(places.find(w => w.id === x)) ? 'area' : 'line', photos: photosKeys };
       const focusedConversation = async (focus = conversationFocus(cid, focusExtra, ctx())) => {
         const base = await focus;
@@ -1917,7 +1929,15 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
         ...(restricted ? {turns: [{role:'person' as const,text:[request,note && !request.includes(note) ? 'My description: '+note : ''].filter(Boolean).join('\n'),at:new Date(at).toISOString()}]} : conversationInput(modelTurns, named)),
         worked: restricted ? [] : workedInCode(asked),
         earlier,
-        ...(!restricted && previousWalkQuestion(latestWords) ? {
+        ...(programmeReview ? {
+          programmeFocus: async () => {
+            if (target && !chosenProgramme) return needProgramme;
+            const source=await programmeSource(cid,ctx().userId,currentChatOnly(latestWords),chosenProgramme?.id);
+            if (!source || source.selection.folder!==recallFolder || sid.current!==cid ||
+                (chosenProgramme && source.report.version!==chosenProgramme.version)) return needProgramme;
+            return programmeEvidence(source.report);
+          },
+        } : !restricted && previousWalkQuestion(latestWords) ? {
           recallFocus: async () => {
             // A combined question is still read-only, but needs both the walk and the displayed edition.
             if (target?.kind === 'artifact' && referencesReview(latestWords)) return focusedConversation();

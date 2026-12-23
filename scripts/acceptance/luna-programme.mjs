@@ -256,7 +256,52 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
     assert.deepEqual((await saved(one.conversationId)).facts.reports,[original]);
     assert.deepEqual((await saved(two.conversationId)).facts.reports,[updated]);
     assert.deepEqual(await todos(),initialTodos);
+    const review='For our revised transformation programme, what was the Packing team going to try, which weeks, and what evidence should we discuss before deciding to keep, adapt or stop?';
+    const askReview=async (question,folder,expected)=>{
+      const n=requests.length;
+      const reply='Review response '+n+'.';
+      if(expected)answers.push({ok:true,reply:'',assistant:{v:1},calls:[
+        {id:'unrequested',name:'build_report',input:{title,sections,form:'report'}},
+        {id:'unrelated',name:'recall',input:{query:'other chats'}},
+      ]});
+      answers.push({ok:true,reply});
+      await page.locator('.ai-box:visible').first().fill(question);
+      await button('Send').click();
+      await chat.getByText(reply,{exact:false}).first().waitFor({timeout:20000});
+      const {focus,conversationId}=requests[n];
+      const facts=(await saved(conversationId)).facts;
+      assert.equal(facts.folderId,folder);
+      assert.equal(facts.reports?.length??0,0);
+      assert.equal(facts.actions.length,0);
+      assert.ok(!focus.includes('Violet Orchid')&&!focus.includes(diagnosis));
+      if(expected){
+        const proposed=JSON.parse(focus.split("\n").at(-1));
+        assert.equal(proposed.title,title);
+        assert.equal(proposed.version,2);
+        assert.deepEqual(proposed.modules.map(m=>[m.name,m.workshopWeek,m.reviewWeek]),
+          [['Forming',1,2],['Packing',3,4],['Inspection',5,6]]);
+        assert.equal(proposed.modules[1].practice,modules[2][6]);
+        assert.equal(proposed.modules[1].evidence,modules[2][7]);
+        assert.equal(proposed.modules[1].review,modules[2][8]);
+        assert.match(focus,/Nothing here establishes a team decision/);
+        assert.equal(requests.length,n+2);
+        assert.deepEqual(requests[n+1].pending.results.map(r=>[r.id,r.ok]),[['unrequested',false],['unrelated',false]]);
+      }else{
+        assert.match(focus,/No matching proposal/);
+        assert.ok(!focus.includes(purpose));
+      }
+      assert.deepEqual(await todos(),initialTodos);
+    };
+    if(sequence){
+      await returnToChat();
+      await startLunaChat(page);
+      await askReview(review,'pilot',true);
+      await askReview('In this chat, which weeks does our programme propose for Packing?','pilot',false);
+      assert.deepEqual((await saved(one.conversationId)).facts.reports,[original]);
+      assert.deepEqual((await saved(two.conversationId)).facts.reports,[updated]);
+    }
     await t.go('#/ai?folder=other');
+    if(sequence)await askReview(review,'other',false);
     const n=requests.length;
     await page.locator('.ai-box:visible').first().fill(revise);
     await button('Send').click();

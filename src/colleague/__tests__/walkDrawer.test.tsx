@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { customerHistory, incomingChat } from '../WalkButtons';
+import { customerHistory, incomingChat, visibleChat } from '../WalkButtons';
 import { newLunaFolder } from '../lunaFolder';
 import { walksIn, planWalk } from '../walks';
 import { clientScope } from '../../lib/activeClient';
@@ -60,6 +60,17 @@ describe('Following a chat link during a customer switch', () => {
   const chat = newConversation({ id: 'other', at: 1, client: 'Vale', folderId: 'p', name: 'Handover', ownerId: 'me' });
   const folder = newLunaFolder({ id: 'p', at: 1, client: 'Vale', name: 'Operations' });
   const state = { cs, openId: 'old', viewer: 'me', all: [chat], folders: [folder] };
+  it('restores only a visible project in the active scope, including personal projects',()=>{
+    const personal=newConversation({id:'private',at:1,folderId:'p',name:'Draft',ownerId:'me'});
+    const project=newLunaFolder({id:'p',at:1,name:'Plan',ownerId:'me'});
+    const personalScope={...state,cs:{...cs,client:''},all:[personal],folders:[project]};
+    expect(visibleChat('private',personalScope)).toBe(personal);
+    expect(visibleChat('other',state)).toBeUndefined();
+    expect(visibleChat('private',{...personalScope,cs})).toBeUndefined();
+    expect(visibleChat('private',{...personalScope,folders:[folder]})).toBeUndefined();
+    expect(visibleChat('private',{...personalScope,viewer:'another'})).toBeUndefined();
+    expect(visibleChat('private',{...personalScope,folders:[{...project,deletedAt:1}]})).toBeUndefined();
+  });
   it('identifies only a fresh link in the incoming customer history', () => {
     expect(incomingChat('other', 'Vale', state)).toBe(chat);
     expect(incomingChat('other', 'Wye', state)).toBeUndefined();

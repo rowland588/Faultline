@@ -1,3 +1,4 @@
+import { asksAboutProgramme,needProgramme,programmeEvidence } from '../programmeReview';
 import { writingRequest } from '../../../colleague/knowledgeDocuments';
 import { describe,expect,it } from 'vitest';
 import { cadence,changeCadence,programmeRequest,readProgramme,schedule } from '../programme';
@@ -30,6 +31,20 @@ describe('Private transformation proposals',()=>{
     for (const wrong of [fields.slice(1),['Unrelated',...fields.slice(1)],[...fields.slice(0,-1),'Review in week two']])
       expect(readProgramme([...sections.slice(0,-1),text('Dispatch',wrong.join('\n'))],2)).toBeUndefined();
     expect(readProgramme([...sections,sections[3]],2)).toBeUndefined();
+  });
+  it('reads a saved proposal without treating a request for work or general advice as recall',()=>{
+    expect(asksAboutProgramme('When is the review in our revised programme?')).toBe(true);
+    expect(asksAboutProgramme('What evidence should we bring?',true)).toBe(true);
+    for(const words of ['What evidence should a transformation programme include?',
+      'Move Dispatch first in the programme and update the workshops.',
+      'Which weeks are in our programme? Export the roadmap.',
+      'What is a trust habit?'])expect(asksAboutProgramme(words),words).toBe(false);
+    const report={title:'Doors',version:3,programme:{...readProgramme(sections,3)!,sequenceTurn:'secret'},sourceNote:'Internal'} as ConvReport;
+    const evidence=programmeEvidence(report);
+    expect(evidence).toContain('"reviewWeek":9');
+    expect(evidence).toContain('"practice":"Choose a trial"');
+    expect(evidence).not.toMatch(/secret|Internal|Private doubt/);
+    expect(programmeEvidence({...report,programme:undefined})).toBe(needProgramme);
   });
   it('recomputes every review without changing module decisions or exporting private context',async()=>{
     const original=readProgramme(sections,2)!;

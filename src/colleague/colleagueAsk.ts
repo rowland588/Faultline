@@ -366,6 +366,8 @@ export interface LoopAsk {
   /** Built for the first work round of this answer. Later rounds reuse it unless set_focus (or kin) moved the subject. */
   focus: () => Promise<string> | string;
   recallFocus?: () => Promise<string>;
+  /** A single saved programme supplies all records permitted for this question. */
+  programmeFocus?: () => Promise<string>;
   today: string;
   conversationId?: string;
   /** How I work — read once per question (lib/preferences preferencesText), so a line remembered meanwhile goes next time. */
@@ -416,7 +418,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
   ];
   const lastPerson = [...ask.turns].reverse().find(t => t.role === 'person');
   const personText = ask.personText ?? lastPerson?.text ?? '';
-  const recall = asksForChatRecall(personText);
+  const recall = !!ask.programmeFocus || asksForChatRecall(personText);
   const discussion = discussionOnly(personText);
   const readOnlyReason = recall ? 'This is a recall question.' : discussion ? 'The person asked to discuss this without making changes.' : undefined;
   const lossDiscovery = !recall && asksWhichLoss(personText)
@@ -424,7 +426,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
     : '';
   const groupedShare = /\b(?:share|proportion|percent(?:age)?|fraction)\b/i.test(personText)
     && /\b(?:each|every|per|by|breakdown|split|break down)\b/i.test(personText);
-  const fastStart = !deps.proposalReplacements && !ask.images?.length && !lastPerson?.photo && !!fastChatKind(personText);
+  const fastStart = !ask.programmeFocus && !deps.proposalReplacements && !ask.images?.length && !lastPerson?.photo && !!fastChatKind(personText);
   const mergeSug = (gateway: readonly string[]) => followUpSuggestions(ran, gateway);
   /* the steps that ran in this answer, by name */
   const ran = new Set<string>();
@@ -496,8 +498,9 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
          A pending work round reuses this answer's first focus unless the subject moved. */
       let focus: string;
       if (recall) {
-        focus = ask.recallFocus
-          ? await (heldFocus ??= ask.recallFocus())
+        const evidence = ask.programmeFocus ?? ask.recallFocus;
+        focus = evidence
+          ? await (heldFocus ??= evidence())
           : 'The person is asking what was said. Answer from this conversation. If the detail is missing, ask for it. Leave all work and plan steps as they stand.';
       } else if (fastStart) {
         focus = pending ? await ask.focus() : '';
@@ -619,7 +622,7 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
          turns those results into the answer. Out of time, or stopped before the round, she says how far she got. */
       if (round === MAX_ROUNDS && deps.stopped?.()) break;
       const results: CallResult[] = await runRoundCalls(a.calls, deps, readOnlyReason,
-        recall && (!!ask.recallFocus || currentChatOnly(personText)));
+        ask.programmeFocus ? 'programme' : recall && (!!ask.recallFocus || currentChatOnly(personText)));
       outcomes.push(...results);
       for (const r of results) {
         if (r.ok) { held.push({ says: r.says, data: r.data }); completedThisTurn.push(r.says); legOk += 1; }
@@ -719,7 +722,7 @@ export function orderCalls(calls: readonly CapCall[]): CapCall[] {
   return [...docs, ...restBefore, calls[send], ...restAfter];
 }
 
-async function runRoundCalls(calls: CapCall[], deps: LoopDeps, readOnlyReason?: string, boundedRecall = false): Promise<CallResult[]> {
+async function runRoundCalls(calls: CapCall[], deps: LoopDeps, readOnlyReason?: string, boundedRecall: boolean | 'programme' = false): Promise<CallResult[]> {
   const jobBatch: ReadyWrite[] = [];
   const results: CallResult[] = [];
   const flushBatch = () => flushJobWriteBatch(jobBatch, deps, results);
@@ -737,7 +740,7 @@ async function runRoundCalls(calls: CapCall[], deps: LoopDeps, readOnlyReason?: 
     const d = deps.describe(call.name);
     // The selected chat or project already supplies the allowed evidence.
     // A read-only search can otherwise widen the scope after the first round.
-    if (boundedRecall && call.name === 'recall') {
+    if (boundedRecall === 'programme' || (boundedRecall && call.name === 'recall')) {
       const says = 'Stay within the supplied conversation evidence. Ask for the missing detail if needed.';
       await deps.onStep({ call, title: d?.title ?? 'Find earlier conversations', kind: 'read', status: 'refused', says, refs: [] });
       results.push({ id: call.id, ok: false, says });
