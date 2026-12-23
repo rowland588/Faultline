@@ -51,6 +51,16 @@ const log = () => page.evaluate(async w => (await (await import('/src/db.ts')).l
 const study = i => page.evaluate(async k => (await import('/src/db.ts')).getStudy(k), i);
 const minsBy = (l, c) => Math.round(l.filter(o => o.c === c).reduce((t, o) => t + o.ms, 0) / 600) / 100;
 const open = async i => { await page.goto(`${BASE}/#/calc/workstation-stops/${i}`); await tick(2500); const d = page.locator('[data-stops-done]'); if (!(await d.evaluate(e => e.open))) await d.locator('summary').click(); await tick(300); };
+// Advancing the tool clock does not wait for IndexedDB subscriptions or lazy pages.
+const settledText = async (locator, ready) => {
+  const until = Date.now() + 10000;
+  let value = flat(await locator.innerText());
+  while (!ready(value) && Date.now() < until) {
+    await tick(100);
+    value = flat(await locator.innerText());
+  }
+  return value;
+};
 const says = async () => flat(await page.locator('[data-stops-line-says]').innerText());
 
 /* ---- 1 · only in the record ---- */
@@ -68,7 +78,9 @@ const sealerJam = l.find(o => o.a === 'Sealer' && o.c === 'Jam');
 ok(sealerJam && sealerJam.ms === 600000 && sealerJam.at === T0 + 60000 && sealerJam.timing === 'stopwatch', '2 a stop is as timed: its workstation the machine, its start and its ten minutes', JSON.stringify(sealerJam));
 ok(l.every(o => o.note === 'From Stops across workstations — Cellox stops'), '2 each says the record it came from');
 ok(l.every(o => /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(o.id)), '2 each id is a uuid the cloud will take');
-ok((await says()) === 'On Line 7’s stop log: 6 stops from this record, kept in step as you time more, change a reason or take one off. Its Pareto and its 6M read them.', '2 the page says they are on the line’s log', await says());
+const expectedLog = 'On Line 7’s stop log: 6 stops from this record, kept in step as you time more, change a reason or take one off. Its Pareto and its 6M read them.';
+const logText = await settledText(page.locator('[data-stops-line-says]'), text => text === expectedLog);
+ok(logText === expectedLog, '2 the page says they are on the line’s log', logText);
 ok((await study(id)).facts.lineStops?.ids.length === 6 && (await study(id)).facts.lineStops.lineId === ws, '2 the record keeps which stops it sent');
 ok(await page.locator('[data-stops-to-line]').count() === 0 && await page.locator('[data-stops-line-pareto]').count() === 1, '2 the button gives way to the line’s Pareto');
 
@@ -95,13 +107,13 @@ ok(/6 stops from this record/.test(await says()), '5 the page counts it', await 
 
 /* ---- 6 · the line's Pareto and a 6M on the line ---- */
 await page.locator('[data-stops-line-pareto]').click(); await tick(2500); await page.waitForTimeout(1500); await tick(1500);
-let body = flat(await page.locator('body').innerText());
+let body = await settledText(page.locator('body'), text => /Jam/.test(text) && /No film/.test(text));
 ok(/Jam/.test(body) && /No film/.test(body), '6 the line’s Pareto page names the reasons timed in the tool');
 await page.goto(`${BASE}/#/sixm?line=${ws}`); await tick(2000);
 await page.locator('[data-sixm-name]').fill('Stops at Cellox');
 await page.locator('[data-sixm-start]').click(); await tick(3000);
 await tick(1500); await page.waitForTimeout(1200); await tick(1200);   /* a 6M starts on its Pareto */
-body = flat(await page.locator('main').innerText());
+body = await settledText(page.locator('main'), text => /Jam/.test(text) && /No film/.test(text));
 ok(/Jam/.test(body) && /No film/.test(body), '6 a 6M started on the line reads the same reasons on its Pareto', body.slice(0, 300));
 
 /* ---- 7 · taken off the line ---- */

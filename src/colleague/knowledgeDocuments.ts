@@ -1,3 +1,4 @@
+import { programmeRequest, programmeInstructions } from '../lib/data/programme';
 import { strategyIntent, strategyInstructions } from '../lib/data/strategy';
 import { assignmentInstructions } from '../lib/data/assignmentPlan';
 import { standardForm } from './standardForm';
@@ -40,6 +41,7 @@ export function writingRequest(words: string, previousReply?: string) {
   const answer = previousReply === reportTopicQuestion && !/^(?:cancel|stop|no|never mind)\b/i.test(requested);
   const input = (answer && !/^(?:make|build|create|write|draft)\b/i.test(requested)
     ? (formats.test(requested) ? 'write ' : 'write a report on ') + requested : requested).replace(/\b(?:documnet|documet)\b/gi, 'document').replace(/\b(?:trainining|trainning|trianing)\b/gi, 'training').replace(/(?:,?\s+please|\s+for me)$/i, '');
+  if(programmeRequest(input,formats))return {brief:input,kind:'transformation programme',subject:input,html:false};
   const start = /^(?:make|build|create|prepare|draft|write|produce|design|develop|generate|give)\s+(?:(?:me|us)\s+)?/i.exec(input);
   if (/^write (?:this|that|it) up as (?:a |the )?(?:line )?(?:walk|talk) report$/i.test(input)) return undefined;
   // Operational reports are generated from the saved record by make_report.
@@ -201,6 +203,7 @@ const visualStandard = 'Use lean manufacturing and visual management by default.
 const agreement = 'If this builds on a discussion, use the latest corrected agreement and its intended audience. Preserve what is still uncertain. Do not treat a proposed step as agreed. If the request depends on an agreement you cannot identify, ask one focused question.';
 
 export function writingGuidance(kind:string,brief='') {
+  if(kind==='transformation programme')return programmeInstructions;
   if (kind==='strategy A3') return strategyInstructions;
   const teaching=documentPurpose(kind);
   const deck=presentationKind(kind);

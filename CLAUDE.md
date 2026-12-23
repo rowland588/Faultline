@@ -2004,6 +2004,7 @@ The CI full release gate runs `scripts/gate.sh` in explicit phases on separate r
 node scripts/acceptance/luna-chat-home.mjs
 node scripts/acceptance/luna-context-recall.mjs
 node scripts/acceptance/luna-stream-reading.mjs
+node scripts/acceptance/luna-programme.mjs  # Rehearse one consultant, two cadences and print approval across project chats
 node scripts/acceptance/luna-word-process.mjs  # Reopen a chat guide and inspect its editable Word steps and version
 node scripts/acceptance/luna-strategy-a3.mjs  # Private proposal, paired edits, incomplete replies, PDF and editable slide round trip. Requires Poppler.
 node scripts/acceptance/luna-chart-editions.mjs  # Both weekly editions, native PowerPoint chart, embedded workbook, saved figures and PDF downloads
