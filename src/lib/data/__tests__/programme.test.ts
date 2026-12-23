@@ -1,3 +1,4 @@
+import { writingRequest } from '../../../colleague/knowledgeDocuments';
 import { describe,expect,it } from 'vitest';
 import { cadence,changeCadence,programmeRequest,readProgramme,schedule } from '../programme';
 import { proposalPages,printableProposal } from '../programmePrint';
@@ -11,6 +12,11 @@ const sections=[
   ...['Planning','Mixing','Packing'].map(name=>text(name,fields.join('\n'))),
 ];
 describe('Private transformation proposals',()=>{
+  it('distinguishes drafting a programme from teaching or presenting it',()=>{
+    expect(writingRequest('Build a training guide on The improvement programme — ideas, projects and savings over time')?.kind).toBe('training guide');
+    expect(writingRequest('Draft a presentation about our transformation roadmap')?.kind).toBe('presentation');
+    expect(writingRequest('Draft a transformation programme with workshops and training')?.kind).toBe('transformation programme');
+  });
   it('keeps ordinary debate out of authoring and resolves only a clear cadence',()=>{
     expect(programmeRequest('Should we have a transformation programme?')).toBe(false);
     expect(programmeRequest('Draft our transformation programme')).toBe(true);

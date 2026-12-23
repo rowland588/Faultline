@@ -41,7 +41,7 @@ export function writingRequest(words: string, previousReply?: string) {
   const answer = previousReply === reportTopicQuestion && !/^(?:cancel|stop|no|never mind)\b/i.test(requested);
   const input = (answer && !/^(?:make|build|create|write|draft)\b/i.test(requested)
     ? (formats.test(requested) ? 'write ' : 'write a report on ') + requested : requested).replace(/\b(?:documnet|documet)\b/gi, 'document').replace(/\b(?:trainining|trainning|trianing)\b/gi, 'training').replace(/(?:,?\s+please|\s+for me)$/i, '');
-  if(programmeRequest(input))return {brief:input,kind:'transformation programme',subject:input,html:false};
+  if(programmeRequest(input,formats))return {brief:input,kind:'transformation programme',subject:input,html:false};
   const start = /^(?:make|build|create|prepare|draft|write|produce|design|develop|generate|give)\s+(?:(?:me|us)\s+)?/i.exec(input);
   if (/^write (?:this|that|it) up as (?:a |the )?(?:line )?(?:walk|talk) report$/i.test(input)) return undefined;
   // Operational reports are generated from the saved record by make_report.

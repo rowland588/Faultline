@@ -24,8 +24,14 @@ export const programmeInstructions = [
 ].join(' ');
 
 const subject = /\b(?:transformation|improvement|change) (?:program(?:me)?|roadmap|blueprint)\b/i;
-export function programmeRequest(input:string) {
-  return subject.test(input) && /^(?:make|build|create|prepare|draft|write|produce|design|develop|generate|give)\b/i.test(input)
+export function programmeRequest(input:string, formats?:RegExp) {
+  const topic=input.search(subject);
+  if (topic<0) return false;
+  // A programme can be the subject of a different deliverable, including
+  // an existing catalogue lesson. Respect the requested format first.
+  const before=input.slice(0,topic);
+  if (formats?.test(before) || /\b(?:about|covering|explaining|critique of|summary of|introduction to)\b/i.test(before))return false;
+  return /^(?:make|build|create|prepare|draft|write|produce|design|develop|generate|give)\b/i.test(input)
     && !/\b(?:avoid|don't|don’t|do not|instead of|no programme|about the|critique of)\b/i.test(input);
 }
 
