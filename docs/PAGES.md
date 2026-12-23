@@ -4,7 +4,7 @@
 
 “Draft a strategy A3 for our shift handover” gives the author a landscape proposal to review and download. Read from purpose to five conditions for success and the proposed steps. Narrow screens show the whole page with the same wording in a readable list underneath. PDF is for print and PowerPoint keeps text and shapes editable. Edits made outside Luna stay in the downloaded file.
 
-“Revise the strategy A3. Change just the coaching condition and its step so Dispatch pilots first.” A single replacement saves a separate edition in this chat. Reload to review it or return to the original conversation to see the earlier proposal. If several proposals qualify, select one in its own chat before requesting the change.
+“Revise the strategy A3. Change just the coaching condition and its step so Dispatch pilots first.” For paired changes, try “Revise the strategy A3. Pilot Dispatch first in condition 2 and report back on Friday in condition 4.” Check both changes in the same new edition, PDF and editable PowerPoint. If the proposed replacements cannot be matched, the app asks for clarification. Reload to review it or return to the original conversation to see the earlier proposal. If several proposals qualify, select one in its own chat before requesting the change.
 
 ## Editing a chart in a downloaded presentation · 23 December 2026
 

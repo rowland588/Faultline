@@ -1,5 +1,5 @@
 import { strategySource } from './strategySource';
-import { strategyInstructions, strategySections } from '../lib/data/strategy';
+import { reviseStrategy, strategyInstructions, strategySections } from '../lib/data/strategy';
 import { recallHistory } from './recallScope';
 import { alignEvidence, retainDecks } from '../lib/data/earlierDecks';
 import { makeEdition } from '../lib/data/mediaEdition';
@@ -930,18 +930,27 @@ export const buildReport: Capability = {
     const strategy = ctx.strategyDraft;
     if (r?.strategy && !strategy)
       return {ok:false,why:'Open the strategy A3 and request a revision so the original is preserved.'};
-    if (strategy && 'source' in strategy) {
+    const revising = strategy && 'source' in strategy;
+    if (revising) {
       const {source} = strategy;
-      if (input.reportId !== source.id || input.op !== 'replace' || input.sections || input.title || input.delivery ||
-          (input.form && input.form !== 'report')) return {ok:false,why:'Replace just the requested condition in the strategy draft.'};
+      const edits = [input];
+      for (const raw of strategy.additional ?? []) {
+        const checked = buildReport.validate(raw);
+        if (!checked.ok) return {ok:false,why:checked.why};
+        edits.push(checked.input as ReportIn);
+      }
+      if (edits.some(e => (e.reportId && e.reportId !== source.id) || e.op !== 'replace' ||
+          e.sections || e.after || e.title || e.delivery || (e.form && e.form !== 'report')))
+        return {ok:false,why:'Use one replacement for each section of this proposal.'};
       const current = await strategySource(c.s.id, ctx.userId, source.conversation === c.s.id,
         source.conversation === c.s.id ? source.id : undefined);
       if (!current || current.source.conversation !== source.conversation || current.source.id !== source.id ||
           current.source.version !== source.version) return {ok:false,why:'The strategy or its project changed. Reopen the intended proposal.'};
       // An independent edition in this chat. Never change the originating record or inherit delivery details.
-      const {title,sections,version} = current.report;
-      r = {id:'D'+uid().slice(0,6), title, sections, form:'report', version, at:ctx.now, updated:ctx.now,
-        strategy:{from:source}};
+      const sections = reviseStrategy(current.report, edits, ctx.readingWords ?? '');
+      if (!sections) return {ok:false,why:'The changes could not be matched to distinct sections.'};
+      r = {id:'D'+uid().slice(0,6), title:current.report.title, sections, form:'report', version:source.version+1,
+        at:ctx.now, updated:ctx.now, strategy:{from:source}};
     } else if (strategy && (input.reportId || input.op || input.delivery || input.form==='presentation')) {
       return {ok:false,why:strategyInstructions};
     }
@@ -956,7 +965,7 @@ export const buildReport: Capability = {
       if (input.form && input.form !== r.form) { const t = applyReportOp(r, { op: 'form', form: input.form }, res, ch, () => `S${uid().slice(0, 5)}`, ctx.now); if (t.ok) { r = t.r; said.push(t.says); } }
     }
     /* (`op: add` with the sections given together and no single section means those sections — not a refusal) */
-    if (input.op && !(input.op === 'add' && !input.section && input.sections?.length)) {
+    if (!revising && input.op && !(input.op === 'add' && !input.section && input.sections?.length)) {
       const op: ReportOp | undefined =
         input.op === 'add' ? (input.section?.kind && input.section.heading ? { op: 'add', section: { ...(input.section as ReportSection) }, ...(input.after ? { after: input.after } : {}) } : undefined)
           : input.op === 'replace' ? (input.sectionId ? { op: 'replace', sectionId: input.sectionId, section: input.section ?? {} } : undefined)
@@ -1000,6 +1009,16 @@ export const buildReport: Capability = {
       return { reports: [...x.reports.filter(y => y.id !== final.id), final] };
     });
     if (committed !== final) return savedReportReceipt(committed);
+    if (revising) {
+      const stored = await getStudy(c.s.id);
+      const saved = stored && outputsOf(stored).reports.find(x=>x.id===committed.id);
+      if (!saved || saved.version !== strategy.source.version+1 || saved.strategy?.from?.id !== strategy.source.id ||
+          saved.sections.some((s,i)=>s.id!==final.sections[i]?.id || s.text!==final.sections[i]?.text ||
+            s.heading!==final.sections[i]?.heading) || saved.sections.length!==final.sections.length)
+        return {ok:false,why:'I could not verify the saved strategy. Reopen the conversation to check it.'};
+      const receipt = savedReportReceipt(saved);
+      if (receipt.ok) return {...receipt,says:'Saved version '+saved.version+' of “'+saved.title+'”. The previous version is unchanged.'};
+    }
     const flagged = final.sections.filter(s => s.unbacked?.length);
     return { ok: true, says: `${said.join(' ')} — ${final.form} “${final.title}” [report ${final.id}] v${final.version}, ${plural(final.sections.length, 'section')}: ${final.sections.map(s => `${s.heading} [${s.id}, ${s.kind}]`).join('; ') || 'none yet'}.${flagged.length ? ` Check this on ${flagged.map(s => `“${s.heading}” (${s.unbacked?.join(', ')})`).join('; ')} — figures not in its results.` : ''} The person downloads it from its card in the conversation.`, refs: [{ kind: 'convreport', id: `${final.id}@${final.version}`, label: final.title, href: '' }], show: { kind: 'convreport', id: `${final.id}@${final.version}`, label: final.title, href: '' }, data: { reportId: final.id, version: final.version } };
   },
