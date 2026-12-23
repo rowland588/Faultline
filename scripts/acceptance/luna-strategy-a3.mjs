@@ -47,23 +47,35 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
     const chat=page.locator('.ai-turns:visible').first();
     const saved=id=>page.evaluate(async id=>(await import('/src/db.ts')).getStudy(id),id);
     const button=name=>page.getByRole('button',{name,exact:true});
-    const send=async(words,input)=>{
+    const back=button('Back to the conversation');
+    const returnToChat=async()=>{
+      if(width===390 && await back.isVisible()) await back.click();
+    };
+    const send=async(words,input,priorCount=0)=>{
       const n=requests.length;
       if(input)answers.push({ok:true,reply:'',assistant:{v:1},calls:[{id:'draft'+n,name:'build_report',input}]});
       answers.push({ok:true,reply:'Reviewed draft '+n+'.'});
       await page.locator('.ai-box:visible').first().fill(words);
       await button('Send').click();
 
-      if(input)await chat.locator('[data-report]').first().waitFor({timeout:18000});
-      else await chat.getByText('Reviewed draft '+n+'.',{exact:false}).first().waitFor();
+      await chat.locator('[data-report]').nth(priorCount).waitFor();
+      if(width===390)await back.waitFor();
       answers.length=0;
       assert.ok(requests[n]);
       return requests[n];
     };
     const check=async revised=>{
-      const card=chat.locator('[data-report]').last();
+      const pane=page.locator('[data-work-made]:visible [data-report]');
+      const card=width===390 && await back.isVisible() ? pane.last() : chat.locator('[data-report]').last();
       const preview=card.locator('[data-purpose-sheet]');
       await preview.waitFor();
+      const sheet=card.locator('.mw-sheet');
+      assert.ok(await sheet.evaluate(el=>el.clientWidth>0 && el.scrollWidth<=el.clientWidth+1),'The sheet needs horizontal scrolling');
+      if(width===390){
+        const list=card.locator('.strategy-reading:visible');
+        assert.equal(await list.locator('li').count(),5);
+        assert.ok((await list.innerText()).includes(revised?change.text:sections[2].text));
+      }
       const contains=words=>{
         const text=words.replace(/\s+/g,' ');
         for(const s of sections.map((s,i)=>i===2&&revised?change:s)) {
@@ -98,10 +110,12 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
     assert.ok(JSON.stringify(one).includes('six text sections'), 'No A3 authoring guidance');
     assert.ok(await chat.locator('[data-purpose-sheet]').count(),'No one-page strategy preview in project chat');
     await check(false);
+    await returnToChat();
     await startLunaChat(page);
     const two=await send(revise,{reportId:original.id,op:'replace',sectionId:original.sections[2].id,section:change});
     assert.notEqual(two.conversationId,one.conversationId);
     assert.ok(JSON.stringify(two).includes(original.sections[2].id));
+    await returnToChat();
     await page.reload();
     await check(true);
     const after=(await saved(two.conversationId)).facts;
@@ -115,6 +129,19 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
     assert.equal(await chat.locator('[data-report-present]').count(),0);
     assert.deepEqual(copy.sections,original.sections.map((s,i)=>i===2?{...s,...change}:s));
     assert.deepEqual((await saved(one.conversationId)).facts.reports,[original]);
+    assert.ok(!(await chat.innerText()).includes('Email this to the site manager'));
+    const review={kind:'text',heading:'Teams verify the change',text:'Trace two decisions on Friday.'};
+    const third=await send('Change just the review step on this proposal. Trace two decisions on Friday.',
+      {reportId:copy.id,op:'replace',sectionId:copy.sections[5].id,section:review},1);
+    assert.equal(third.conversationId,two.conversationId);
+    const versions=(await saved(two.conversationId)).facts.reports;
+    assert.equal(versions.length,2);
+    assert.deepEqual(versions.find(r=>r.id===copy.id),copy);
+    const latest=versions.find(r=>r.id!==copy.id);
+    assert.equal(latest.version,3);
+    assert.deepEqual(latest.strategy.from,{conversation:two.conversationId,id:copy.id,version:2});
+    assert.deepEqual(latest.sections,copy.sections.map((s,i)=>i===5?{...s,...review}:s));
+    await returnToChat();
     await t.go('#/ai?c='+one.conversationId);
     await check(false);
     await t.go('#/ai?folder=other');

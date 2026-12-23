@@ -1,3 +1,4 @@
+import './strategyPreview.css';
 import { strategyPage } from '../lib/data/strategy';
 import { Sheet } from './work/Sheet';
 import { leanReading } from '../lib/data/leanReading';
@@ -219,7 +220,18 @@ export function ReportCard({ historical, documentView = false, report, version, 
     <div className="ai-out ai-report" data-report={report.id} data-report-version={report.version}>
       <p className="ai-out-k">Strategy proposal · A3 · Version {report.version}</p>
       <p className="ai-out-t">{report.title}</p>
-      <Sheet client="Strategy proposal" page={strategy} />
+      <div className="strategy-preview">
+        <Sheet client="Strategy proposal" page={strategy} />
+        <div className="strategy-reading">
+          <p><strong>Purpose</strong> {strategy.outcome}</p>
+          <ol>
+            {strategy.branches.map(({condition, steps}) => <li key={condition}>
+              <strong>{condition}</strong>
+              {steps.map((step, index) => <div key={index}>{step}</div>)}
+            </li>)}
+          </ol>
+        </div>
+      </div>
       <span className="ai-out-acts">
         <button type="button" className="btn btn-sm" data-report-pdf disabled={!!busy} onClick={()=>void make('pdf')}>Download A3 PDF</button>
         <button type="button" className="btn btn-sm" data-report-pptx disabled={!!busy} onClick={()=>void make('pptx')}>Editable PowerPoint</button>

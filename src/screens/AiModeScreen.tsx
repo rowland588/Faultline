@@ -1744,8 +1744,17 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
       const modelTurns = continuation ? asked.map(turn => turn.id === originalRequest?.id
         ? {...turn,text:request,heard:request} : turn) : asked;
       const intent = !restricted && !factsBeforeAsk.note && strategyIntent(request);
+      // On a phone the sheet closes before the consultant can type. Resolve "this
+      // proposal" only from the immediately preceding reply in this conversation.
+      const preceding = history[history.length-1];
+      const previousOutputs = !target && !restricted && !factsBeforeAsk.note && !preceding?.struck &&
+        preceding?.kind === 'reply' && /\b(?:this|that) (?:proposal|strategy|A3|condition|step)\b/i.test(request)
+        ? preceding.used?.filter(step => step.status === 'done').flatMap(step => step.refs) : undefined;
+      const lastOutput = previousOutputs?.length === 1 ? previousOutputs[0] : undefined;
+      const proposal = lastOutput?.kind === 'convreport' && reports.some(r => r.strategy && lastOutput.id === r.id + '@' + r.version)
+        ? lastOutput : null;
       const open = !site && !writing && sid.current === cid
-        ? openDocumentRevision(request, target, reports, artifacts) : undefined;
+        ? openDocumentRevision(request, target ?? proposal, reports, artifacts) : undefined;
       const selectedProposal = intent === 'revise' && target?.kind === 'convreport' && sid.current === cid
         ? reports.find(r => r.strategy && target.id === r.id + '@' + r.version) : undefined;
       const strategy = intent === 'revise' || open?.report.strategy
@@ -2075,7 +2084,7 @@ function Conversation({ lines, linesRead, projects, artifacts, workspaceRequest,
         const replyWords = confirmed || presentLead(end.reply, offeringPresent);
         await changeTurn(patchStudy, cid, rid, t => {
           const { answering: _a, why: _w, ...rest } = t; void _a; void _w;
-          const suggestions = discovery ? lossChoices.map(c => c.label) : offerGraph
+          const suggestions = strategyDraft ? [] : discovery ? lossChoices.map(c => c.label) : offerGraph
             ? (offeringPresent ? [...PRESENT_CHIPS] : [GRAPH_OFFER, ...end.suggestions.filter(x => !/graph|chart/i.test(x))].slice(0, 3))
             : end.suggestions;
           return { ...rest, ...(dashboardRef ? {artifactId:dashboardRef.id} : {}), ...(lossChoices.length ? { lossChoices } : {}), ...(jobKept ? { job: jobKept } : {}), text: replyWords || 'Done.', ...(suggestions.length ? { suggestions } : {}), ...(end.unsure.length ? { unsure: end.unsure } : {}), ...(end.checked ? { checked: end.checked } : {}), ...(end.model ? { model: end.model } : {}), timing: end.timing };

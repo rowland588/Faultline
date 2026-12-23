@@ -1,0 +1,28 @@
+/* Keep the printed sheet in view even in the narrow work pane.
+   Show the same wording at reading size below it when space is tight. */
+.strategy-preview {
+  container-type: inline-size;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.strategy-preview .mw-sheet svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  max-height: none;
+}
+
+.strategy-reading { display: none; }
+
+@container (max-width: 700px) {
+  .strategy-reading {
+    display: block;
+    font-size: 1rem;
+    line-height: 1.45;
+  }
+  .strategy-reading ol { padding-inline-start: 1.4em; }
+  .strategy-reading li { margin-bottom: .8em; }
+  .strategy-reading li::marker { font-weight: 700; }
+}
