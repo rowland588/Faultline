@@ -1,4 +1,4 @@
-import { experimentInstructions, experimentModules } from '../lib/data/programmeExperiment';
+import { evidenceInstructions, experimentInstructions, experimentModules } from '../lib/data/programmeExperiment';
 import { reorderedModules } from '../lib/data/programmeSequence';
 import { programmeSource, programmeScope } from './programmeSource';
 import { readProgramme, programmeInstructions } from '../lib/data/programme';
@@ -1011,7 +1011,8 @@ export const buildReport: Capability = {
     if (draft) {
       const {source,weeks}=draft;
       if (source) {
-        const {selection,sequence,experiment}=draft;
+        const {selection,sequence,experiment,reviseEvidence}=draft;
+        const instructions=reviseEvidence?evidenceInstructions:experimentInstructions;
         const current=selection && await programmeSource(c.s.id,ctx.userId,selection.currentOnly,selection.selected);
         if (!current?.report.programme || current.report.id!==source.id || current.report.version!==source.version ||
             current.selection.folder!==selection?.folder || current.conversation!==source.conversation ||
@@ -1021,10 +1022,10 @@ export const buildReport: Capability = {
         const [part]=r.sections;
         if(experiment && (weeks!==prior.weeks || sequence || r.sections.length!==1 || part.kind!=='text' ||
             part.heading?.trim()!==experiment || !part.text || part.unbacked?.length))
-          return {ok:false,why:experimentInstructions};
-        const modules=experiment?experimentModules(prior,experiment,part.text??''):
+          return {ok:false,why:instructions};
+        const modules=experiment?experimentModules(prior,experiment,part.text??'',reviseEvidence):
           sequence?reorderedModules(prior,sequence.order):prior.modules;
-        if(experiment && !modules)return {ok:false,why:experimentInstructions};
+        if(experiment && !modules)return {ok:false,why:instructions};
         if(!modules)return {ok:false,why:'The department list changed. Reopen the draft.'};
         const unchanged={...prior};
         delete unchanged.sequenceTurn;

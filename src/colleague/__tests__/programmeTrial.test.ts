@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newConversation } from '../conversation';
 import { compareTrialEditions, comparesTrials, trialQuotes } from '../programmeTrial';
-import { experimentDepartment, experimentModules, experimentRequest } from '../../lib/data/programmeExperiment';
+import { revisesEvidence, experimentDepartment, experimentModules, experimentRequest } from '../../lib/data/programmeExperiment';
 import type { ConvReport } from '../../lib/data/outputs';
 import type { Programme } from '../../lib/data/programme';
 
@@ -43,6 +43,19 @@ describe('Revisiting a proposed experiment',()=>{
       expect(experimentRequest(q,true)).toBe(false);
     for(const q of ['Revise the Painter trial','Revise the Cut and Paint experiment',edit+' Swap Paint and Cut.'])
       expect(experimentDepartment(plan,q)).toBeUndefined();
+  });
+  it('limits a paired change to practice and evidence, only when requested',()=>{
+    const request='Adapt the Paint trial and evidence to collect in our programme. Keep the review.';
+    expect(experimentDepartment(plan,request)).toBe('Paint');
+    expect(revisesEvidence(request)).toBe(true);
+    expect(revisesEvidence(edit+' Keep the evidence.')).toBe(false);
+    expect(experimentDepartment(plan,'Change the Paint trial and evidence and Cut trial')).toBeUndefined();
+    const lines='Choose a tagged panel\nBring the tag and a copy of each call';
+    expect(experimentModules(plan,'Paint',lines)).toBeUndefined();
+    expect(experimentModules(plan,'Paint',replacement,true)).toBeUndefined();
+    expect(experimentModules(plan,'Paint',lines+'\nApproved',true)).toBeUndefined();
+    expect(experimentModules(plan,'Paint',lines,true)).toEqual([
+      {...plan.modules[0],practice:'Choose a tagged panel',evidence:'Bring the tag and a copy of each call'},plan.modules[1]]);
   });
   it('amends one exercise, preserving the original and all other departments',()=>{
     const updated=experimentModules(plan,'Paint',replacement);

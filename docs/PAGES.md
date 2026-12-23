@@ -1,5 +1,11 @@
 # Faultline — page contracts
 
+## Changing what a team will test and bring back · 23 December 2026
+
+Ask what still needs a decision at handover to discuss the reports without changing the programme. When the team wants an alternative, ask “Revise only the Inspection experiment and the evidence to bring in our programme. Let the team choose how to record receipt with Stores.” The new private proposal keeps the existing review and confirmation. Open each view and review it before downloading a customer copy.
+
+In a new chat in that project, ask what came back from Stores at the weekly review. Earlier reports explain the change. Check for observations after the change before claiming any improvement. Keep the department names and subject clear. Missing or competing sources can require clarification.
+
 ## Bringing an answer back to the huddle · 23 December 2026
 
 When two departments answer a question raised at a weekly review, name both departments and the specific item. For example, “Inspection and Stores agreed that the Inspection lead will send the cleared tray list by noon on Friday.” Then tell Luna what someone actually saw. “Stores and Inspection checked the cleared tray list at noon. The copy was missing.”

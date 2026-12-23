@@ -67,7 +67,7 @@ export function comparesTrials(words:string,open=false) {
     /\b(?:compare|before and after|retried|retry|original|previous|earlier|holding across|still holding)\b/i.test(q);
 }
 
-type Edition={conversation:string;report:ConvReport};
+export type Edition={conversation:string;report:ConvReport};
 
 function parentOf(records:Edition[],source:Edition) {
   const child=source.report;
@@ -96,28 +96,48 @@ function cadenceOnly(parent:ConvReport,child:ConvReport) {
     });
 }
 
-// Walk only exact links still visible in this project and read scope.
-// The schedule may be newer than the experiment that teams are reviewing.
+// A change of dates is not a new trial. Follow only exact links in
+// the caller's visible editions. Never guess a missing parent by title.
+function startOfActivity(records:Edition[],source:Edition) {
+  let current=source;
+  let parent=parentOf(records,current);
+  while(parent && cadenceOnly(parent.report,current.report)){
+    current=parent;
+    parent=parentOf(records,current);
+  }
+  return {current:current.report,parent};
+}
+
+export function handoverWindow(records:Edition[],source:Edition) {
+  const {current,parent}=startOfActivity(records,source);
+  const a=parent?.report.programme,b=current.programme;
+  if(!parent || !a || !b || b.sequenceTurn || a.weeks!==b.weeks ||
+    a.purpose!==b.purpose || a.diagnosis!==b.diagnosis ||
+    JSON.stringify(a.conditions)!==JSON.stringify(b.conditions) ||
+    a.modules.length!==b.modules.length)return {current};
+
+  // Only the practice plus its supporting instructions may have changed,
+  // and only for one department. Reordering invalidates the handover.
+  let changed:string|undefined;
+  for(const [i,old] of a.modules.entries()){
+    const next=b.modules[i];
+    const trial=old.practice!==next.practice;
+    if(trial && changed)return {current};
+    for(const key of Object.keys(old) as (keyof typeof old)[]){
+      if(old[key]!==next[key] && !(trial && ['practice','evidence','review','sustain'].includes(key)))return {current};
+    }
+    if(trial)changed=old.name;
+  }
+  return changed ? {current,changed,prior:startOfActivity(records,parent).current} : {current};
+}
+
 export function compareTrialEditions(records:Edition[],source:Edition,chats:ToolStudy[],words:string,before:number) {
   const latest=source.report;
   if(!latest.programme || !(latest.at<before))return;
-  let current=latest;
-  let parent=parentOf(records,source);
-  while(parent && cadenceOnly(parent.report,current)){
-    current=parent.report;
-    parent=parentOf(records,parent);
-  }
+  const {current,parent}=startOfActivity(records,source);
   if(!parent || !current.programme)return;
-  let prior=parent.report;
-  // A timing edit before the retry must not hide the original reports either.
-  while(prior.programme?.from){
-    const earlier=parentOf(records,parent);
-    if(!earlier)return;
-    if(!cadenceOnly(earlier.report,prior))break;
-    parent=earlier;
-    prior=parent.report;
-  }
-  if(!prior.programme)return;
+  const {current:prior,parent:earlier}=startOfActivity(records,parent);
+  if(!prior.programme || (prior.programme.from && !earlier))return;
   const mentions=current.programme.modules.filter(m=>tokens(words).includes(tokens(m.name)));
   const changed=current.programme.modules.filter(m=>prior.programme?.modules.some(p=>p.name===m.name && p.practice!==m.practice));
   const inferred=/\bthis (?:trial|experiment)\b/i.test(words);

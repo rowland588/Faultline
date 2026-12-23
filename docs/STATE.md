@@ -1,5 +1,11 @@
 # Luna — current state, 2 December 2026
 
+## Two missed handovers and a new experiment · 23 December 2026
+
+Aster Turbine Parts on 0470aba1 lost both missing lists in “What still needs a decision at handover?” Separate tests lost the two earlier checks at an activity revision and a later observation after a timing change. Exercise the tier case in CLAUDE.md. Confirm the proposal stays private and unchanged during discussion. On request change only Inspection’s exercise and evidence in v2. Keep the review, daily management link, other departments and original proposal intact.
+
+A handover review follows the exact visible programme parent, separating the earlier failed checks from reports after the new proposal. An agreement to change does not establish that it worked. A timing change alone adds no evidence. Check the original printable proposal, reopen the revision and review the participant, facilitator and proposal copies separately. In the integrated room example follow “What came back from Cutting?” with “Try a receipt check”. Release and isolated replay evidence belongs in #221. Model replies are scripted.
+
 ## Returning a weekly decision to the next shift · 23 December 2026
 
 In the Aster continuation on 63d28098 both departments had agreed who would send the list and when. A new handover still received only the five earlier messages. The tier check now covers that reply and a later missing copy in separate project chats. The agreement and subsequent check must stay distinct, with the corrected volunteer preserved. Exclude unrelated decisions by the same departments, marked private commentary and unavailable sources. Ask if the subject is ambiguous.
