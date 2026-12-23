@@ -1470,8 +1470,11 @@ export const earlierReports: Capability = {
   allowed: anyone,
   async run(ctx, input: { words?: string }): Promise<CapResult> {
     const here = ctx.conversationId ? await getStudy(ctx.conversationId) : undefined;
+    // Reads are available before a chat opens, but there is no scope for a search yet.
     if (!here || here.deletedAt || (here.ownerId && here.ownerId !== ctx.userId) ||
-        (here.facts as { archivedChat?:boolean }).archivedChat) return { ok:false, why:'Open a conversation first.' };
+        (here.facts as { archivedChat?:boolean }).archivedChat) {
+      return { ok:true, refs:[], says:'Open a conversation to search its project for earlier reports.', data:{reports:[]} };
+    }
     const history = await reportHistory(here, ctx.userId);
     const words = (input.words ?? '').toLowerCase().split(/\s+/).filter(w => w.length > 2);
     const out: { conversation: string; id: string; title: string; updated: number; sections: number; form: string }[] = [];

@@ -31,6 +31,12 @@ it('only lists and copies presentations in the same customer project even withou
       }
     }
   }
+  for (const conversationId of [undefined,'missing','archived','otherOwner']) {
+    const read = await runCall({...ctx,level:'client',conversationId},
+      {id:'find',name:'earlier_reports',input:{}},{confirmed:false});
+    expect(read).toMatchObject({ok:true,refs:[],data:{reports:[]}});
+    if (read.ok) expect(read.says).not.toContain('Decision');
+  }
   const list = await save('today','earlier_reports',{});
   if (!list.ok) throw Error(list.why);
   expect((list.data as {reports:{conversation:string}[]}).reports.map(r=>r.conversation)).toEqual(['prior']);
