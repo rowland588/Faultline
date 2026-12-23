@@ -7,7 +7,7 @@ import type { Programme } from '../../lib/data/programme';
 
 const day=Date.UTC(2026,11,17);
 const question='In our programme, what happened in the Paint trial?';
-const report={at:day,programme:{modules:[{name:'Paint',practice:'Keep a tag'},{name:'Cut'}]}} as ConvReport;
+const report={at:day,programme:{weeks:2,modules:[{name:'Paint',practice:'Keep a tag'},{name:'Cut'}]}} as ConvReport;
 const plan=report.programme as Programme;
 const edit='Adapt the Paint trial in the programme. Compare changes across shifts.';
 const replacement='Invite the teams to pick a reference tag\nAgree whether to keep it\nCheck another rack at the daily meeting';
@@ -58,7 +58,7 @@ describe('Comparing the trial before and after a programme revision',()=>{
   const when=(n:number)=>day+n*86400000;
   const previous={conversation:'start',report:{...report,id:'a',version:1}};
   const current={conversation:'new',report:{...report,id:'b',version:2,at:when(3),programme:{
-    ...plan,from:{conversation:'start',id:'a',version:1},
+    ...plan,weeks:2,from:{conversation:'start',id:'a',version:1},
     modules:[{...plan.modules[0],practice:'Match a tag'},plan.modules[1]],
   }}};
   const words='Why did we change this experiment, what happened when we retried it, and is it holding across shifts?';
@@ -79,6 +79,37 @@ describe('Comparing the trial before and after a programme revision',()=>{
     expect(result?.current.reports.map(q=>q.words)).toEqual([follow]);
     expect(result?.current.practice).toBe('Match a tag');
     expect(result?.previous.practice).toBe('Keep a tag');
+  });
+  const timing={conversation:'later',report:{...current.report,id:'c',version:3,at:when(5)+100,programme:{
+    ...current.report.programme,weeks:3,from:{conversation:'new',id:'b',version:2},
+  }}};
+  it('uses the experiment boundary even if the consultant later changes the cadence',()=>{
+    const result=compareTrialEditions([timing,previous,current],timing,[chat],words,when(7));
+    expect(result?.schedule).toEqual({version:3,weeks:3});
+    expect(result?.previous.reports.map(q=>q.words)).toEqual([old,correction]);
+    expect(result?.current.version).toBe(2);
+    expect(result?.current.reports.map(q=>q.words)).toEqual([follow,'The Paint trial passed.']);
+  });
+  it('includes accounts before a cadence edit that preceded the retry',()=>{
+    const intermediate={...current,report:{...current.report,at:when(2),programme:{
+      ...current.report.programme,weeks:3,modules:plan.modules,
+    }}};
+    const retry={...timing,report:{...timing.report,at:when(3)}};
+    const result=compareTrialEditions([previous,intermediate,retry],retry,[chat],words,when(6));
+    expect(result?.previous.version).toBe(1);
+    expect(result?.previous.reports.map(q=>q.words)).toEqual([old,correction]);
+    expect(result?.current.version).toBe(3);
+    expect(result?.current.reports.map(q=>q.words)).toEqual([follow]);
+  });
+  it('will not cross a missing or duplicate link or mistake a reorder for a retry',()=>{
+    const query='Compare the original Paint trial in our programme with the retry.';
+    for(const chain of [[timing,current],[timing,previous],[timing,previous,current,current]]){
+      expect(compareTrialEditions(chain,timing,[chat],query,when(7))).toBeUndefined();
+    }
+    const reorder={...timing,report:{...timing.report,programme:{...timing.report.programme,
+      modules:[...timing.report.programme.modules].reverse(),
+    }}};
+    expect(compareTrialEditions([previous,current,reorder],reorder,[chat],query,when(7))).toBeUndefined();
   });
   it('never substitutes a namesake, missing, ambiguous, wrong-version or later source',()=>{
     for(const records of [[],[previous,previous],[{...previous,conversation:'elsewhere'}],

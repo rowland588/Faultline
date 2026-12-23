@@ -332,7 +332,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   /* THE WALKS (10 December): the buttons, and the words "continue our walk in U3 divider" — see colleague/walks */
   const cs = useClientScope();
   const localChats = useMemo(() => customerHistory(all, cs, viewFolder), [all, cs, viewFolder]);
-  const { session } = useSession();
+  const { session, loading: sessionLoading } = useSession();
   const historyStateForSwitch = { cs, all, folders, openId: open.id, viewer: session?.user.id };
   const switchRef = useRef(historyStateForSwitch);
   switchRef.current = historyStateForSwitch;
@@ -360,12 +360,18 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
   // A saved chat URL carries only its conversation ID. Re-establish the
   // project in the drawer before New chat, with the same checks as a link
   // opened while switching customers. Never trust a folder from a URL here.
+  const restoringChat=!!cQ && cQ===open.id && !folderQ && slot==='page' && shown &&
+    parseRoute(window.location.hash).query.get('c')===cQ;
+  const scopeReady=!sessionLoading && !!(cs.ready && all && folders);
+  const restoredChat=restoringChat && scopeReady ? visibleChat(cQ,{viewer:session?.user.id,cs,all,folders}) : undefined;
+  const restoredFolder=restoredChat && folderIdOf(restoredChat);
+  // The conversation can render before its owner and the project list resolve.
+  // Don't start an unfiled chat during that interval, or trust a URL as authority.
+  const newChatPending=restoringChat && (!scopeReady || viewFolder!==restoredFolder);
   useEffect(() => {
-    if (!cQ || cQ!==open.id || folderQ || slot!=='page' || !shown || !cs.ready || !all || !folders) return;
-    if (parseRoute(window.location.hash).query.get('c')!==cQ) return;
-    const chat=visibleChat(cQ,{viewer:session?.user.id,cs,all,folders});
-    setViewFolder(chat && folderIdOf(chat));
-  },[cQ,open.id,folderQ,slot,shown,cs,all,folders,session?.user.id]);
+    if (restoringChat && scopeReady && parseRoute(window.location.hash).query.get('c')===cQ)
+      setViewFolder(restoredFolder);
+  },[restoringChat,scopeReady,restoredFolder,cQ]);
   useEffect(() => {
     if (cQ && cQ !== lastC.current && cQ !== open.id) setOpen({ key: uid(), id: cQ });
     lastC.current = cQ;
@@ -572,7 +578,7 @@ export function AiModeScreen({ route: given, shown = true, slot = 'page', page, 
     workspaceRequest.current=true;
     setOverviewId(undefined);setViewFolder(undefined);
     setOpen({key:uid()});navReplace('/ai');
-  }} onTools={() => { setListSheet(false); nav('/tools'); }} onReports={() => { setListSheet(false); nav('/ai/reports'); }} onDashboards={() => {setListSheet(false);nav(dashboardShelfHref(viewFolder));}} onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder)); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} onPick={pick} onNewNote={startNote} onStartWalk={() => startWalk()} onResumeWalk={resumeWalk} onArtifact={(cid, aid) => { const chat = all?.find(s => s.id === cid); pick(chat?.id); const q = new URLSearchParams(); if (chat) q.set('c', chat.id); else if (viewFolder) q.set('folder', viewFolder); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} />;
+  }} onTools={() => { setListSheet(false); nav('/tools'); }} onReports={() => { setListSheet(false); nav('/ai/reports'); }} onDashboards={() => {setListSheet(false);nav(dashboardShelfHref(viewFolder));}} onOverview={folder => { if ((folder.facts as LunaFolderFacts).faultlineProjectId === folder.id) void ensureProjectFolder(folder.id, customerOfFolder(folder)); setListSheet(false); setOverviewId(folder.id); }} all={all} folders={folders} openId={open.id} viewFolder={viewFolder} newChatPending={newChatPending} onPick={pick} onNewNote={startNote} onStartWalk={() => startWalk()} onResumeWalk={resumeWalk} onArtifact={(cid, aid) => { const chat = all?.find(s => s.id === cid); pick(chat?.id); const q = new URLSearchParams(); if (chat) q.set('c', chat.id); else if (viewFolder) q.set('folder', viewFolder); q.set('work', 'artifact:' + aid); nav('/ai?' + q.toString()); }} onOpenFolder={openFolder} onGone={id => { if (id === open.id) pick(); }} />;
   const pageName = pageScope?.kind === 'line' ? lines.find(x => x.id === pageScope.wsId)?.name : pageScope?.kind === 'project' ? projects.find(x => x.id === pageScope.projectId)?.name : undefined;
   const pageWords = page ? describePage(page) : undefined;
   const screen = slot === 'panel' && page ? `${pageName ? `${pageName} — ` : ''}${pageWords ? `${pageWords}, ` : ''}the page at ${typeof window !== 'undefined' ? window.location.hash : ''}${pageScope?.kind === 'line' ? ` [line ${pageScope.wsId}]` : pageScope?.kind === 'project' ? ` [project ${pageScope.projectId}]` : ''}` : undefined;

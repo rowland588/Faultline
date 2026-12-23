@@ -1,5 +1,15 @@
 # Faultline — page contracts
 
+## Moving the review date · 23 December 2026
+
+After the team changes its trial, try “Revise the transformation programme to use three-week modules. Keep the department order and workshops unchanged.” Review the new timetable. Ask in a fresh project chat, “Compare the original Coating trial in our programme with the retry. Is it holding across shifts?”
+
+The latest schedule and the experiment can have different version numbers. Luna follows visible copies with identical work and changed timing back to the change in practice. A later report still belongs in the discussion. An extra week on the schedule adds no evidence. Revisit the decision with the shifts that tried it. Each revised proposal and each audience copy still needs its own review.
+
+Try the fictional Brindle Steel Panels example. In the [original proposal](examples/brindle/original-proposal.pdf) each shift chooses a sample. In the [amended proposal](examples/brindle/amended-proposal.pdf) both shifts check the same tagged panel. In the [nine-week proposal](examples/brindle/proposal.pdf) the Coating review moves to week six. The [editable PowerPoint](examples/brindle/roadmap.pptx) shows the consultant’s draft. The [participant workbook](examples/brindle/participant-workbook.pdf) and [facilitator guide](examples/brindle/facilitator-guide.pdf) use the same third edition. All are demonstration files for discussion.
+
+When reopening a saved chat, New chat briefly waits for Luna to check its project. Opening an inaccessible conversation cannot grant project context.
+
 ## Comparing the original trial with a retry · 23 December 2026
 
 In a private project, ask “Why did we change this experiment, what happened when we retried it, and is it holding across shifts?” If several departments changed, name the one you mean, for example “Compare the Coating trials in our programme before and after the change.”

@@ -62,6 +62,11 @@ describe('Luna audience demonstration', () => {
     const repeatTrial=await demoAnswer(trialReview!,'Is it holding across shifts?');
     expect(repeatTrial?.analysis?.rows[1].value).toContain('no paired result from nights');
     expect(repeatTrial?.words).toContain('repeated checks');
+    const timing='What if we move to three-week modules?';
+    expect(demoVoiceChoice(timing)).toBe(true);
+    const retimed=await demoAnswer(repeatTrial!,timing);
+    expect(retimed?.analysis?.question).toContain('weeks 4–6');
+    expect(retimed?.words).toContain('missing night result');
     expect(programme?.analysis?.rows[1].label).toContain('Cutting');
     const compare = 'Compare the slide versions';
     expect(demoVoiceChoice(compare)).toBe(true);

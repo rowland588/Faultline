@@ -195,7 +195,7 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
       const bytes=await readFile(await dl.path());
       const parts=unzipSync(new Uint8Array(bytes));
       for(const [file,data] of Object.entries(parts)){
-        if(file.endsWith('.xml'))assert.ok(!strFromU8(data).includes('Violet Orchid'));
+        if(file.endsWith('.xml'))assert.doesNotMatch(strFromU8(data),/Violet Orchid|panel B83|panel was B71/);
       }
       const slide=i=>strFromU8(parts['ppt/slides/slide'+i+'.xml']);
       for(const [i,m] of expected.entries()){
@@ -216,7 +216,7 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
       assert.ok(!(await preview.innerText()).includes('Violet Orchid'));
       const [proposal]=await Promise.all([page.waitForEvent('download'),card.locator('[data-client-download]').click()]);
       const html=await readFile(await proposal.path(),'utf8');
-      assert.ok(!/Violet Orchid|<script|<iframe/i.test(html));
+      assert.ok(!/Violet Orchid|panel B83|panel was B71|<script|<iframe/i.test(html));
       for(const [i,m] of expected.entries()){
         for(const field of [2,6,8,9])assert.ok(html.includes(m[field]));
         assert.ok(html.includes(m[0]+'  /  '+spans[i]));
@@ -225,7 +225,7 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
       for(const span of spans)assert.ok(html.includes(span));
       assert.ok(html.includes('Version '+report.version));
       if(process.env.PROOF)await proposal.saveAs(process.env.PROOF+report.version+'.html');
-      if(report.version===2){
+      if(report.version>=2){
         for(const view of ['Participant workbook','Facilitator guide']){
           await card.locator('select').selectOption({label:view});
           assert.equal(await card.locator('[data-client-download]').count(),0);
@@ -233,8 +233,8 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
           await preview.waitFor();
           const [copy]=await Promise.all([page.waitForEvent('download'),card.locator('[data-client-download]').click()]);
           const body=await readFile(await copy.path(),'utf8');
-          assert.ok(body.includes(view+' · '+report.id+' · Version 2'));
-          assert.ok(!body.includes(diagnosis)&&!body.includes('Violet Orchid'));
+          assert.ok(body.includes(view+' · '+report.id+' · Version '+report.version));
+          assert.ok(!body.includes(diagnosis)&&!/Violet Orchid|panel B83|panel was B71/.test(body));
           for(const [i,m] of expected.entries()){
             assert.ok(body.includes(m[0]+'  /  '+spans[i]));
             if(view==='Facilitator guide')assert.ok(body.includes(m[4]));
@@ -357,6 +357,33 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
         assert.equal(record.reports?.length??0,0);
         assert.equal(record.actions.length,0);
       }
+      await startLunaChat(page);
+      const cadence=await send('Revise the transformation programme to use three-week modules. Keep the department order and workshops unchanged.');
+      const third=(await saved(cadence.conversationId)).facts.reports[0];
+      assert.equal(third.version,3);
+      assert.equal(third.programme.weeks,3);
+      assert.deepEqual(third.programme.from,{conversation:req.conversationId,id:updated.id,version:2});
+      assert.deepEqual(third.programme.modules,updated.programme.modules);
+      await check(third,['Weeks 1–3','Weeks 4–6','Weeks 7–9'],[3,6,9],expected);
+      await page.reload();
+      await chat.locator('[data-programme]').waitFor();
+      await returnToChat();
+      await startLunaChat(page);
+      const another='Nights reported a missing tag during the Coating retry on panel B90.';
+      await say(another);
+      await startLunaChat(page);
+      const retry=await say('Compare the original Coating trial in our programme with the retry. Why did we change the experiment, and is it holding across shifts?');
+      assert.ok(retry.focus.includes(correction),'Lost original correction after only cadence changed');
+      const after=read(retry);
+      assert.deepEqual(after.schedule,{version:3,weeks:3});
+      assert.deepEqual(after.previous,comparison.previous);
+      assert.equal(after.current.version,2);
+      assert.deepEqual(after.current.reports.map(q=>q.words),[retried,amended,disputed,decision,another]);
+      assert.ok(!JSON.stringify(retry).includes('Violet Orchid'));
+      assert.deepEqual((await saved(one.conversationId)).facts.reports,[original]);
+      assert.deepEqual((await saved(req.conversationId)).facts.reports,[updated]);
+      assert.deepEqual((await saved(cadence.conversationId)).facts.reports,[third]);
+      assert.equal((await saved(retry.conversationId)).facts.actions.length,0);
       // Archive only the synthetic source chat. Its trial quotes are in a separate chat.
       await page.evaluate(async id=>{
         const db=await import('/src/db.ts');
@@ -366,14 +393,14 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
       await startLunaChat(page);
       const closed=await say(why);
       assert.match(closed.focus,/cannot compare/i);
-      for(const excluded of [day,night,retried,correction,original.id,modules[1][6]])assert.ok(!JSON.stringify(closed).includes(excluded));
+      for(const excluded of [day,night,retried,another,correction,original.id,modules[1][6]])assert.ok(!JSON.stringify(closed).includes(excluded));
       assert.deepEqual((await saved(req.conversationId)).facts.reports,[updated]);
       await t.go('#/ai?folder=other');
       const other=await say(why);
       assert.match(other.focus,/No matching proposal/);
       assert.ok(!other.focus.includes(purpose)&&!other.focus.includes(day));
       assert.deepEqual(await todos(),initialTodos);
-      console.log(width,title,'PASS cross-shift trial, correction, team choice, amended activity and reviewed copies');
+      console.log(width,title,'PASS cross-shift trial, correction, team choice, amended activity, later timing change and reviewed copies');
       continue;
     }
 
