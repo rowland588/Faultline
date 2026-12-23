@@ -68,6 +68,16 @@ describe('Luna audience demonstration', () => {
     expect(retimed?.analysis?.question).toContain('weeks 4–6');
     expect(retimed?.words).toContain('missing night result');
     expect(programme?.analysis?.rows[1].label).toContain('Cutting');
+    const handover='What is still open at handover?';
+    expect(demoVoiceChoice(handover)).toBe(true);
+    const raised=await demoAnswer(retimed!,handover);
+    const offerChange='Actually it was Maya who offered.';
+    expect(demoVoiceChoice(offerChange)).toBe(true);
+    const correctedOffer=await demoAnswer(raised!,offerChange);
+    expect(raised?.analysis?.rows[1].value).toContain('Jo offered');
+    expect(correctedOffer?.analysis?.rows[1].value).toContain('Maya offered');
+    expect(correctedOffer?.analysis?.rows[2]).toEqual(raised?.analysis?.rows[2]);
+    expect(correctedOffer?.words).toContain('No task has been assigned');
     const compare = 'Compare the slide versions';
     expect(demoVoiceChoice(compare)).toBe(true);
     expect((await demoAnswer(sheet!,compare))?.words).toContain('View earlier slides');

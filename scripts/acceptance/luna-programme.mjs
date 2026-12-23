@@ -5,9 +5,36 @@ import {unzipSync,strFromU8} from 'fflate';
 import {openApp} from '../lib/tocBrowser.mjs';
 import {startLunaChat} from '../lib/lunaContext.mjs';
 
+const tier=process.env.LUNA_PROGRAMME_TIER==='1';
 const panel=process.env.LUNA_PROGRAMME_TRIAL==='1';
 const sequence=!panel && process.env.LUNA_PROGRAMME_SEQUENCE==='1';
-const {title,purpose,diagnosis,modules,sections,first,revise}=panel?panelCase():sequence?glassCase():cabinetCase();
+const {title,purpose,diagnosis,modules,sections,first,revise}=tier?bladeCase():panel?panelCase():sequence?glassCase():cabinetCase();
+
+function bladeCase(){
+  const title='Aster Turbine Parts';
+  const purpose='Keep every blade traceable from machining to release.';
+  const diagnosis='Could a hidden route card delay a tray even when its heat number is correct?';
+  const conditions=['Clear identity','Visible release','Trusted handover','Timely challenge','Repeatable checks'];
+  const modules=[
+    ['Machining',conditions[0],'Make the heat number easy to find.','I can point to the tray before I sign the card.',
+      'Start at the point where the tray receives its identity.','Follow a blade from its drawing to the tray.',
+      'Choose a tray and trace its heat number.','Bring the card and a trace record.',
+      'Test whether the next operator can identify the blade.','Ask a colleague to repeat the check at handover.'],
+    ['Inspection',conditions[1],'Check identity before release.','I can invite the next shift to question a match.',
+      'Use the tray and card from Machining.','Rehearse the route card check with both shifts.',
+      'Try the agreed card position on a supervised run.','Bring matched tray references and check times.',
+      'Compare the results and choose whether to repeat or adapt the check.',
+      'Raise unresolved obstacles from the daily huddle at the weekly tier meeting.'],
+    ['Stores',conditions[2],'Match cleared trays to the release list.','I can query a missing tray without blame.',
+      'Confirm the release with Inspection.','Reconcile a sample tray and its clearance entry.',
+      'Ask a volunteer to check the list against the next tray.','Bring a sample entry and the matching tray identity.',
+      'Check for a missed release and choose a response.','Review a handover at the next daily huddle.'],
+  ];
+  const sections=[['Purpose',purpose],['Question',diagnosis],['Conditions',...conditions],...modules]
+    .map(([heading,...lines])=>({kind:'text',heading,text:lines.join('\n')}));
+  const first='Draft a transformation programme for Aster Turbine Parts. Help one consultant work through Machining, Inspection and Stores in two-week modules to protect blade traceability.';
+  return {title,purpose,diagnosis,modules,sections,first};
+}
 
 function cabinetCase(){
   const title='Cedar Works • Fewer return visits';
@@ -258,7 +285,7 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
       assert.equal(requests.length,before);
       assert.deepEqual((await saved(one.conversationId)).facts.reports,[original]);
     }
-    if(panel){
+    if(panel||tier){
       const say=async(words)=>{
         const n=requests.length,reply='Test response '+String.fromCharCode(65+n)+'.';
         answers.push({ok:true,reply});
@@ -267,6 +294,78 @@ for(const width of (process.env.WIDTH?[+process.env.WIDTH]:[1440,390])) {
         await chat.getByText(reply,{exact:false}).first().waitFor({timeout:20000});
         return requests[n];
       };
+      if(tier){
+        const observation='Our Inspection trial was inconclusive. We clipped the route card to the front. Only two trays went through before the stop and neither check was timed.';
+        const choice='The Inspection team chose to keep the clips for one more Friday and time the checks before deciding on a standard.';
+        const pending='At the weekly tier meeting we asked Stores to agree who sends the cleared tray list and when. Both points remain open.';
+        const offer='Sam volunteered to meet Lee from Stores about the list.';
+        const correction='I got the name wrong. Priya offered to meet Lee, not Sam. Nobody has agreed to send the list.';
+        const question='What did the team choose, what still needs a decision from the other department and what should we check at the next handover?';
+        const trial=await say(observation);
+        for(const note of [choice,pending,offer,'Private. Violet Orchid fears the tier meeting will become a blame session.',
+          'Machining reported a late delivery of coolant.'])await say(note);
+        await page.reload();
+        await chat.getByText('Machining reported a late delivery of coolant.').first().waitFor();
+        await startLunaChat(page);
+        const review=await say(question);
+        const verify=q=>{
+          for(const expected of [observation,choice,pending,offer,modules[1][7]])
+            assert.ok(q.focus.includes(expected),'Handover is missing '+expected);
+          for(const excluded of ['Violet Orchid','coolant','Test response',diagnosis])
+            assert.ok(!JSON.stringify(q).includes(excluded),excluded);
+          assert.match(q.focus,/read only/i);
+          assert.match(q.focus,/volunteer/i);
+        };
+        verify(review);
+        const corrected=await say(correction);
+        verify(corrected);
+        assert.ok(!corrected.focus.includes(correction));
+        await page.reload();
+        await chat.getByText(correction).first().waitFor();
+        await startLunaChat(page);
+        const before=requests.length;
+        answers.push({ok:true,reply:'',assistant:{v:1},calls:[
+          {id:'extra',name:'build_report',input:{title,sections,form:'report'}},
+          {id:'outside',name:'recall',input:{query:'other projects'}},
+        ]});
+        const later=await say('For our programme, what did Inspection decide, what is still open with Stores and who volunteered at the tier meeting?');
+        verify(later);
+        assert.equal(requests.length,before+2);
+        assert.deepEqual(requests[before+1].pending.results.map(r=>[r.id,r.ok]),[['extra',false],['outside',false]]);
+        const data=JSON.parse(later.focus.split('\n').at(-1));
+        assert.deepEqual(data.reports.map(q=>q.words),[observation,choice,pending,offer,correction]);
+        assert.deepEqual(data.reports.map(q=>q.source),Array(4).fill(trial.conversationId).concat(review.conversationId));
+        assert.equal(data.reports.at(-1).correction,true);
+        assert.equal(data.version,1);
+        assert.equal(data.module.name,'Inspection');
+        assert.equal(data.module.workshop,modules[1][5]);
+        assert.equal(data.module.span,'Weeks 3–4');
+        assert.equal(data.module.review,modules[1][8]);
+        const here=await say('In this chat, '+question);
+        assert.ok(!here.focus.includes(offer)&&!here.focus.includes(correction));
+        for(const id of [trial.conversationId,review.conversationId,later.conversationId]){
+          const facts=(await saved(id)).facts;
+          assert.equal(facts.actions.length,0);
+          assert.equal(facts.reports?.length??0,0);
+        }
+        await page.evaluate(async id=>{
+          const db=await import('/src/db.ts');
+          const source=await db.getStudy(id);
+          await db.putStudy({...source,facts:{...source.facts,archivedChat:true}});
+        },trial.conversationId);
+        await startLunaChat(page);
+        const missing=await say(question);
+        assert.match(missing.focus,/ask for/i);
+        for(const words of [observation,pending,correction,offer])assert.ok(!JSON.stringify(missing).includes(words));
+        await t.go('#/ai?folder=other');
+        const other=await say(question);
+        assert.match(other.focus,/ask for the department/i);
+        assert.ok(!JSON.stringify(other).includes(purpose)&&!other.focus.includes(offer));
+        assert.deepEqual((await saved(one.conversationId)).facts.reports,[original]);
+        assert.deepEqual(await todos(),initialTodos);
+        console.log(width,title,'PASS weekly decision, outstanding handover, corrected volunteer, archive and project scope');
+        continue;
+      }
       const question='In our revised programme, what did the Coating trial actually show across shifts, what did the team decide and what evidence is still missing?';
       const day='Day shift reported that the Coating trial in our programme passed. They thought the booth caused the thin patch.';
       const night='Night shift disputed the Coating trial result. They found a thin patch under the bench lamp.';
