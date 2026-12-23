@@ -2,7 +2,7 @@
 
 ## Picking up a decision in a new project chat · 23 December 2026
 
-On 9286984 a new project chat saved under the right folder but “What did we decide about the rollout?” omitted the correction from a week-old discussion. A dedicated recall path now uses dated words from the person's other conversations in that project. It groups a statement with a subsequent correction, keeps a bounded selection and asks for clarification when needed. It excludes notes, assistant replies, struck words and archived conversations. The existing walk path keeps priority. “In this chat” keeps the original conversation-only path.
+On 9286984 a new project chat saved under the right folder but “What did we decide about the rollout?” omitted the correction from a week-old discussion. A dedicated recall path now uses dated words from the person's other conversations in that project. It groups a statement with successive corrections, keeps a bounded selection and asks for clarification when needed. It excludes notes, assistant replies, struck words and archived conversations. The existing walk path keeps priority. “In this chat” keeps the original conversation-only path. A requested search of earlier chats cannot expand a bounded recall question.
 
 Project overview → Project instructions stores reusable guidance with the project. Make access to the project the boundary for what you put here. The overview PDF still uses the goal and omits instructions. No new tables or provider changes. The room example distinguishes a proposed pilot from an agreement. Ask “Show a strategy discussion”, “We only have one consultant”, then “What did we decide about the pilot?”
 

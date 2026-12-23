@@ -15,6 +15,7 @@ Object.assign(history.facts, { turns: [
   { id: 'a', at, kind: 'typed', text: 'We agreed a phased rollout starting with Packing.' },
   { id: 'b', at: at + 1, kind: 'reply', text: 'Excluded guess' },
   { id: 'c', at: at + 86400000, kind: 'said', heard: 'Actually, Dispatch goes first.' },
+  { id: 'date', at: at + 86400002, kind: 'typed', text: 'Correction. Make that Tuesday.' },
   { id: 'd', at: at + 86400001, kind: 'typed', text: 'Correction. Excluded struck detail.', struck: true },
 ] });
 
@@ -26,6 +27,7 @@ it('keeps a later spoken correction with the original decision and excludes note
   expect(context).toContain('2026-12-11');
   expect(context).toContain('Packing');
   expect(context).toContain('Dispatch goes first');
+  expect(context).toContain('Make that Tuesday');
   expect(context).not.toMatch(/excluded/i);
   expect(projectRecall(folder, [note], 'What did we decide?')).toMatch(/No matching/);
   expect(currentChatOnly('What did we agree in this conversation?')).toBe(true);

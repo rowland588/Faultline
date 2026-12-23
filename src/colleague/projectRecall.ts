@@ -33,11 +33,13 @@ export function projectRecall(folder: ToolStudy, studies: readonly ToolStudy[], 
       return text && Number.isFinite(new Date(t.at).getTime()) ? [{ at: t.at, text }] : [];
     });
     for (let i = 0; i < turns.length; i++) {
+      const start = i;
       const first = turns[i];
       while (i + 1 < turns.length && revisionWords(turns[i + 1].text)) i++;
       const latest = turns[i];
+      const chain = turns.slice(start, i + 1);
       let score = 0;
-      for (const word of terms(first.text + ' ' + latest.text)) score += query.has(word) ? 3 : related.has(word) ? 1 : 0;
+      for (const word of terms(chain.map(t => t.text).join(' '))) score += query.has(word) ? 3 : related.has(word) ? 1 : 0;
       const revised = first !== latest || revisionWords(first.text);
       const settled = decision.test(first.text) && !first.text.endsWith('?');
       if (!settled && !revised && !score) continue;
@@ -45,8 +47,9 @@ export function projectRecall(folder: ToolStudy, studies: readonly ToolStudy[], 
         const excerpt = t.text.length > 440 ? t.text.slice(0, 230) + ' … ' + t.text.slice(-200) : t.text;
         return new Date(t.at).toISOString().slice(0, 10) + ' ' + JSON.stringify(excerpt);
       };
-      const line = JSON.stringify(study.name.slice(0, 100)) + ' ' + quote(first) +
-        (latest !== first ? ' → Later correction ' + quote(latest) : '');
+      // A later date change need not repeat a corrected department or owner.
+      const title = (facts.named || study.name).slice(0, 100);
+      const line = JSON.stringify(title) + ' ' + chain.map(quote).join(' → Later correction ');
       rows.push({ at: latest.at, score: score + Number(settled) + Number(revised), line });
     }
   }

@@ -27,6 +27,7 @@ import { colleagueReply, fastChatKind } from '../tools/colleague/colleagueAssist
 import type { CapCall, CapRef, CapResult, ColleagueJob } from '../capabilities/types';
 import { asksWhichLoss } from './presentAsk';
 import { discussionOnly } from './acts';
+import { currentChatOnly } from './projectRecall';
 import { asksForChatRecall, conversationWindow, historyNotice } from './conversationWindow';
 import type { GatewayTurn } from './conversation';
 import { briefJobClose, JOB_CLOSE_WORDS, jobOpen, jobStands, wordCount } from './job';
@@ -599,7 +600,8 @@ export async function colleagueLoop(ask: LoopAsk, deps: LoopDeps): Promise<LoopE
          When another go can follow, what it found is handed on. When this is the last go and time remains, one close ask
          turns those results into the answer. Out of time, or stopped before the round, she says how far she got. */
       if (round === MAX_ROUNDS && deps.stopped?.()) break;
-      const results: CallResult[] = await runRoundCalls(a.calls, deps, readOnlyReason);
+      const results: CallResult[] = await runRoundCalls(a.calls, deps, readOnlyReason,
+        recall && (!!ask.recallFocus || currentChatOnly(personText)));
       outcomes.push(...results);
       for (const r of results) {
         if (r.ok) { held.push({ says: r.says, data: r.data }); completedThisTurn.push(r.says); legOk += 1; }
@@ -699,7 +701,7 @@ export function orderCalls(calls: readonly CapCall[]): CapCall[] {
   return [...docs, ...restBefore, calls[send], ...restAfter];
 }
 
-async function runRoundCalls(calls: CapCall[], deps: LoopDeps, readOnlyReason?: string): Promise<CallResult[]> {
+async function runRoundCalls(calls: CapCall[], deps: LoopDeps, readOnlyReason?: string, boundedRecall = false): Promise<CallResult[]> {
   const jobBatch: ReadyWrite[] = [];
   const results: CallResult[] = [];
   const flushBatch = () => flushJobWriteBatch(jobBatch, deps, results);
@@ -715,6 +717,14 @@ async function runRoundCalls(calls: CapCall[], deps: LoopDeps, readOnlyReason?: 
     }
     const job = await readJob(deps);
     const d = deps.describe(call.name);
+    // The selected chat or project already supplies the allowed evidence.
+    // A read-only search can otherwise widen the scope after the first round.
+    if (boundedRecall && call.name === 'recall') {
+      const says = 'Stay within the supplied conversation evidence. Ask for the missing detail if needed.';
+      await deps.onStep({ call, title: d?.title ?? 'Find earlier conversations', kind: 'read', status: 'refused', says, refs: [] });
+      results.push({ id: call.id, ok: false, says });
+      continue;
+    }
     if (readOnlyReason && d && d.kind !== 'read') {
       const says = readOnlyReason + ' The proposed change was not made.';
       await deps.onStep({ call, title: d.title, kind: d.kind, status: 'refused', says, refs: [] });
